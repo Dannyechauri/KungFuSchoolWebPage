@@ -717,6 +717,21 @@ export function DataManagementPage() {
       else payload[column.name] = value
     }
 
+    if (table === 'cursos_agendados') {
+      const startAt = String(payload.fecha_hora ?? '')
+      const endAt = String(payload.fecha_hora_fin ?? '')
+      const startDate = startAt.slice(0, 10)
+      const endDate = endAt.slice(0, 10)
+      if (startDate && endDate && startDate !== endDate) {
+        setError('Cada registro de agenda debe ser una sesión de un solo día. Añade otra sesión para el siguiente día y reutiliza el mismo curso.')
+        return
+      }
+      if (startAt && endAt && endAt <= startAt) {
+        setError('La hora de fin debe ser posterior a la hora de inicio.')
+        return
+      }
+    }
+
     setIsSaving(true)
     setError(null)
     try {
