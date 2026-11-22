@@ -691,6 +691,8 @@ export function DataManagementPage() {
     : rows
 
   function selectTable(name: string) {
+    // La carga depende del cambio de tabla: volver a pulsar la actual la dejaría vacía y cargando.
+    if (name === table) return
     setIsLoading(true)
     setError(null)
     setRows([])

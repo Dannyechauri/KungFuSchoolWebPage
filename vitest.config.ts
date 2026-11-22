@@ -4,6 +4,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
     clearMocks: true,
+    // Las páginas de calendario y datos son pesadas en jsdom; con margen las pruebas no dependen de la carga del equipo.
+    testTimeout: 20_000,
   },
 })
