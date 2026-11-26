@@ -1,4 +1,4 @@
-const apiUrl = ''
+const apiUrl = import.meta.env.VITE_API_URL || 'https://kungfubackendservice-production.up.railway.app'
 
 export class ApiRequestError extends Error {
   readonly status: number
