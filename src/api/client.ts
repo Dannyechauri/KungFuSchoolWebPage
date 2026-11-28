@@ -1,4 +1,4 @@
-const apiUrl = ''
+const apiUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/u, '')
 
 export class ApiRequestError extends Error {
   readonly status: number

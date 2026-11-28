@@ -49,6 +49,8 @@ Cada ordenador debe instalar sus propias dependencias. No copiar `node_modules/`
 
 `npm run dev` prepara el entorno completo: comprueba que los puertos 8000 y 8080 estén libres, crea si hace falta la base PostgreSQL local `kungfu_school_dev`, arranca el backend Node, aplica las migraciones y carga datos de demostración completos solo la primera vez. Después arranca el front en http://127.0.0.1:8000/.
 
+Si el front y el backend se despliegan como servicios separados, configura `VITE_API_URL` en el servicio del front con el origen público del backend, por ejemplo `https://mi-backend.up.railway.app` (sin `/api` al final). Configura `CORS_ORIGINS` en el backend con el origen público exacto del front. `VITE_API_URL` es pública y se incorpora al bundle del navegador; no pongas credenciales ahí. Si se deja vacía, el front usa rutas relativas y el proxy local de Vite sigue enviando `/api` a `127.0.0.1:8080`.
+
 El backend escucha en todas las interfaces de red (puerto 8080), así que la app Android puede conectarse: desde el emulador con `http://10.0.2.2:8080` y desde un móvil en la misma wifi con `http://IP-del-ordenador:8080`.
 
 La base queda en el ordenador entre arranques, también los cambios que se hagan durante las pruebas. El lanzador únicamente acepta una base local y se niega a adoptar una base con ese nombre si no fue creada por él. No borra ni reinicializa datos.
@@ -85,7 +87,7 @@ Ante `EBADENGINE`, comprobar las versiones indicadas por el error e instalar el 
 - Los scripts de npm deben funcionar en ambos sistemas. Evitar comandos exclusivos de Bash o PowerShell; si hace falta automatización adicional, escribirla en Node y comprobarla en ambos sistemas.
 - `.gitattributes` normaliza los archivos de texto a LF y reserva CRLF para posibles lanzadores `.bat` o `.cmd`. No hace falta cambiar la configuración global de Git.
 - Usar exactamente las mismas mayúsculas y minúsculas en los nombres de archivo y sus imports.
-- Las credenciales de PostgreSQL usadas por el lanzador local se guardan en `.env.dev.local`. El lanzador entrega las variables al backend Node; no se guardan en el front ni en variables `VITE_*`.
+- Las credenciales de PostgreSQL usadas por el lanzador local se guardan en `.env.dev.local`. El lanzador entrega las variables al backend Node; no se guardan en el front ni en variables `VITE_*`. `VITE_API_URL` es la excepción: solo debe contener el origen público del backend.
 
 ## Primeros archivos
 
