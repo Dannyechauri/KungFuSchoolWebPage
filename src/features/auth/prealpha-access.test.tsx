@@ -7,6 +7,7 @@ import { CalendarManagementPage } from '../calendar/CalendarManagementPage'
 import { AppLayout } from '../../layouts/AppLayout'
 import { AuthProvider } from './AuthProvider'
 import { AuthContext, type AuthUser } from './authContext'
+import { version } from '../../../package.json'
 
 const mockedFetch = vi.fn()
 
@@ -43,7 +44,7 @@ describe('acceso de prealfa en la web', () => {
     renderLayout('INSTRUCTOR')
 
     expect(screen.getByRole('link', { name: /calendario/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi desempeño/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /inicio/i })).toBeNull()
   })
@@ -53,14 +54,19 @@ describe('acceso de prealfa en la web', () => {
 
     expect(screen.getByRole('link', { name: /inicio/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi desempeño/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
+  })
+
+  it('muestra la versión de la web en la navegación', () => {
+    renderLayout('USER')
+    expect(screen.getByText(`v${version} · Herramienta de administración`)).toBeTruthy()
   })
 
   it('ofrece Mi ficha a alumnos e instructores', () => {
     renderLayout('USER')
     expect(screen.getByRole('link', { name: /mi ficha/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi desempeño/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
     cleanup()
 
     renderLayout('INSTRUCTOR')

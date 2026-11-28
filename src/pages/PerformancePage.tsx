@@ -252,7 +252,7 @@ export function PerformancePage() {
   return (
     <section className="max-w-6xl">
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Entrenamiento</p>
-      <h1 className="m-0 text-4xl font-bold text-ink md:text-5xl">Mi desempeño</h1>
+      <h1 className="m-0 text-4xl font-bold text-ink md:text-5xl">Mi rendimiento</h1>
       <p className="mt-3 max-w-2xl text-base leading-7 text-muted">
         Registra tu práctica diaria y pide a dos o más personas que confirmen la sesión.
       </p>

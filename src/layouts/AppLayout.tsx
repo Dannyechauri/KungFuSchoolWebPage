@@ -4,11 +4,12 @@ import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
 import { PasswordChangeForm } from '../features/auth/PasswordChangeForm'
 import { canViewSchoolData, hasOwnProfile } from '../features/auth/permissions'
+import { version } from '../../package.json'
 
 const navigationItems = {
   home: { to: '/', label: 'Inicio', icon: '館' },
   calendar: { to: '/calendario', label: 'Calendario', icon: '日' },
-  performance: { to: '/mi-desempeno', label: 'Mi desempeño', icon: '功' },
+  performance: { to: '/mi-desempeno', label: 'Mi rendimiento', icon: '功' },
   profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '形' },
   data: { to: '/datos', label: 'Datos', icon: '録' },
 }
@@ -129,7 +130,7 @@ export function AppLayout() {
 
         <div className="mt-auto pt-4">
           <p className="m-0 rounded-panel border border-white/15 bg-white/6 p-4 text-sm text-cream-muted">
-            v0 · Herramienta de administración
+            v{version} · Herramienta de administración
           </p>
         </div>
       </aside>
