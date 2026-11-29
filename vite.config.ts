@@ -7,9 +7,11 @@ import { defineConfig } from 'vite'
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080'
 
 // Dominios con los que se puede abrir `vite preview`: el público que Railway asigna
-// al servicio y, si hace falta, otros en PREVIEW_ALLOWED_HOSTS separados por comas.
+// al servicio, el de su comprobación de salud y, si hace falta, otros en
+// PREVIEW_ALLOWED_HOSTS separados por comas.
 const previewAllowedHosts = [
   process.env.RAILWAY_PUBLIC_DOMAIN,
+  process.env.RAILWAY_ENVIRONMENT ? 'healthcheck.railway.app' : undefined,
   ...(process.env.PREVIEW_ALLOWED_HOSTS ?? '').split(','),
 ].map((host) => host?.trim()).filter((host): host is string => Boolean(host))
 
