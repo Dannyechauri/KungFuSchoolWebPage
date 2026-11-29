@@ -6,6 +6,13 @@ import { defineConfig } from 'vite'
 // destino del proxy /api se configura con API_PROXY_TARGET.
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080'
 
+// Dominios con los que se puede abrir `vite preview`: el público que Railway asigna
+// al servicio y, si hace falta, otros en PREVIEW_ALLOWED_HOSTS separados por comas.
+const previewAllowedHosts = [
+  process.env.RAILWAY_PUBLIC_DOMAIN,
+  ...(process.env.PREVIEW_ALLOWED_HOSTS ?? '').split(','),
+].map((host) => host?.trim()).filter((host): host is string => Boolean(host))
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
@@ -20,7 +27,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 8000,
     strictPort: true,
-    allowedHosts: ['kungfuschoolwebpagerailway-production.up.railway.app'],
+    allowedHosts: previewAllowedHosts,
     proxy: {
       '/api': { target: apiProxyTarget, changeOrigin: true },
     },

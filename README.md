@@ -49,7 +49,18 @@ Cada ordenador debe instalar sus propias dependencias. No copiar `node_modules/`
 
 `npm run dev` prepara el entorno completo: comprueba que los puertos 8000 y 8080 estén libres, crea si hace falta la base PostgreSQL local `kungfu_school_dev`, arranca el backend Node, aplica las migraciones y carga datos de demostración completos solo la primera vez. Después arranca el front en http://127.0.0.1:8000/.
 
-Si el front y el backend se despliegan como servicios separados, configura `VITE_API_URL` en el servicio del front con el origen público del backend, por ejemplo `https://mi-backend.up.railway.app` (sin `/api` al final). Configura `CORS_ORIGINS` en el backend con el origen público exacto del front. `VITE_API_URL` es pública y se incorpora al bundle del navegador; no pongas credenciales ahí. Si se deja vacía, el front usa rutas relativas y el proxy local de Vite sigue enviando `/api` a `127.0.0.1:8080`.
+### Despliegue en Railway
+
+El front se publica desde `main` como un servicio propio. Railway compila con `npm run build` en el paso de build; el servicio arranca con `npm run preview -- --host 0.0.0.0 --port $PORT` (sin volver a compilar) y usa `/` como comprobación de salud, así que la versión anterior sigue atendiendo hasta que la nueva responde.
+
+El navegador habla siempre con el propio dominio del front: `vite preview` reenvía `/api` al backend por la red privada de Railway. Configura en el servicio del front:
+
+- `API_PROXY_TARGET` con la dirección interna del backend, por ejemplo `http://<servicio-backend>.railway.internal:8080`.
+- No definas `VITE_API_URL` en producción. La sesión usa una cookie `SameSite=Lax`; si el navegador llamara directamente a otro dominio (`*.up.railway.app` cuenta como sitios distintos), la cookie no se enviaría y el login no se mantendría.
+
+El dominio público del servicio se acepta automáticamente (`RAILWAY_PUBLIC_DOMAIN`). Para servirlo con otro dominio, añádelo a `PREVIEW_ALLOWED_HOSTS`, separados por comas.
+
+`VITE_API_URL` solo sirve para pruebas locales en las que el front y el backend compartan sitio. Es pública y se incorpora al bundle del navegador; no pongas credenciales ahí. Si se deja vacía, el front usa rutas relativas y el proxy local de Vite envía `/api` a `127.0.0.1:8080`.
 
 El backend escucha en todas las interfaces de red (puerto 8080), así que la app Android puede conectarse: desde el emulador con `http://10.0.2.2:8080` y desde un móvil en la misma wifi con `http://IP-del-ordenador:8080`.
 
@@ -131,6 +142,6 @@ El entorno se ha comprobado localmente en macOS. La instalación y ejecución en
 
 Cuando terminemos la primera página, la probaremos en el PC de sobremesa Windows: instalación con `npm ci`, arranque con `npm run dev`, carga y recarga en el navegador, y las interacciones que tenga esa página. Que la compilación automática pase no sustituye esta prueba de uso.
 
-`npm run dev` y `npm run preview` son herramientas de desarrollo y revisión. El paquete de ejecución para el ordenador de la escuela se preparará en otra fase.
+`npm run dev` es la herramienta de desarrollo; `npm run preview` es también lo que sirve la web en Railway (ver «Despliegue en Railway»).
 
 `node_modules/`, `dist/` y la configuración local `.env.local` están ignorados por Git. `npm run dev` entrega al backend las credenciales mediante variables privadas. Nunca deben añadirse secretos a variables `VITE_*`, porque son accesibles desde el navegador.

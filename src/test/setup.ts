@@ -1,4 +1,9 @@
 import { configure } from '@testing-library/react'
+import { vi } from 'vitest'
+
+// Las pruebas simulan el backend con rutas relativas (/api/...). Un VITE_API_URL en el
+// .env.local de quien las ejecuta no debe cambiarlas.
+vi.stubEnv('VITE_API_URL', '')
 
 // findBy*/waitFor esperan hasta 5 s en lugar de 1 s antes de dar la prueba por fallida.
 configure({ asyncUtilTimeout: 5_000 })
