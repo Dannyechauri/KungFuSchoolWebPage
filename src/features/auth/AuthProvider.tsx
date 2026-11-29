@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { apiRequest } from '../../api/client'
+import { apiRequest, onUnauthorized } from '../../api/client'
 import { AuthContext, type AuthUser } from './authContext'
 import { canUseWeb } from './permissions'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
+
+  // Si el backend da la sesión por caducada en cualquier pantalla, se vuelve al login.
+  useEffect(() => onUnauthorized(() => setUser(null)), [])
 
   useEffect(() => {
     let active = true
@@ -44,9 +47,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(currentUser)
   }, [])
 
+  // Se sale aunque el backend no responda: la cookie caduca sola y la sesión del
+  // servidor expira; lo importante es no dejar a la persona atrapada dentro.
   const logout = useCallback(async () => {
-    await apiRequest('/api/auth/logout', { method: 'DELETE' })
-    setUser(null)
+    try {
+      await apiRequest('/api/auth/logout', { method: 'DELETE' })
+    } catch {
+      // Ignorado a propósito.
+    } finally {
+      setUser(null)
+    }
   }, [])
 
   return <AuthContext.Provider value={{ user, isCheckingSession, login, logout }}>{children}</AuthContext.Provider>
