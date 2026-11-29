@@ -110,6 +110,16 @@ export function PerformancePage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  // El formulario se rellena con lo ya registrado en la fecha al cargar la página y
+  // después de guardar; no al recargar por otras acciones, para no pisar lo que se
+  // está escribiendo. Guardan el reloadKey de la última carga y de la que debe rellenar.
+  const [loadedKey, setLoadedKey] = useState<number | null>(null)
+  const [fillOnKey, setFillOnKey] = useState(0)
+  const [filledKey, setFilledKey] = useState<number | null>(null)
+  const today = localDateValue()
+  const monthStart = `${today.slice(0, 7)}-01`
+  const existingRecord = records.find((record) => record.date === date && record.studentId === user?.studentId)
+  const existingResolved = Boolean(existingRecord && (existingRecord.approvedAt || existingRecord.rejectedAt))
 
   useEffect(() => {
     let active = true
@@ -127,6 +137,7 @@ export function PerformancePage() {
         setForms(loadedForms)
         setConfirmers(loadedConfirmers)
         setInbox(loadedInbox)
+        setLoadedKey(reloadKey)
         if (canRegister) onPendingConfirmationsChange?.(loadedInbox.length)
         setError(null)
       })
@@ -148,8 +159,17 @@ export function PerformancePage() {
     setSelectedConfirmers(selectedConfirmers.filter(({ id }) => id !== personId))
   }
 
+  if (loadedKey === fillOnKey && filledKey !== fillOnKey) {
+    setFilledKey(fillOnKey)
+    fillForm(date, records, confirmers)
+  }
+
   function populateRecordForDate(nextDate: string) {
     setDate(nextDate)
+    fillForm(nextDate, records, confirmers)
+  }
+
+  function fillForm(nextDate: string, records: PerformanceRecord[], confirmers: ConfirmerOption[]) {
     const existing = records.find((record) => record.date === nextDate && record.studentId === user?.studentId)
     setPhysicalWork(existing?.physicalWork ?? false)
     setCardioWork(existing?.cardioWork ?? false)
@@ -179,16 +199,13 @@ export function PerformancePage() {
           confirmerIds: selectedConfirmers.map(({ id }) => id),
         }),
       })
-      setNotice('Desempeño de esta fecha reemplazado. Las personas seleccionadas recibirán una solicitud de confirmación.')
-      setPhysicalWork(false)
-      setCardioWork(false)
-      setStretching(false)
-      setAttendedClass(false)
-      setSelectedForms([])
-      setSelectedConfirmers([])
+      setNotice(existingRecord
+        ? 'Desempeño de esta fecha actualizado. Las personas seleccionadas recibirán una nueva solicitud de confirmación.'
+        : 'Desempeño guardado. Las personas seleccionadas recibirán una solicitud de confirmación.')
       setFormSearch('')
       setConfirmerSearch('')
-      setReloadKey((key) => key + 1)
+      setFillOnKey(reloadKey + 1)
+      setReloadKey(reloadKey + 1)
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No se pudo guardar el desempeño.')
     } finally {
@@ -306,9 +323,15 @@ export function PerformancePage() {
           <form className="mt-5 grid gap-5" onSubmit={(event) => void submitRecord(event)}>
             <label className="grid max-w-xs gap-1.5 text-sm font-bold text-ink">
               Fecha
-              <input className="min-h-11 rounded-soft border border-line bg-white px-3" type="date" required value={date} onChange={(event) => populateRecordForDate(event.target.value)} />
+              <input className="min-h-11 rounded-soft border border-line bg-white px-3" type="date" required min={monthStart} max={today} value={date} onChange={(event) => populateRecordForDate(event.target.value)} />
             </label>
-            <p className="-mt-3 text-sm text-muted">Si ya registraste esa fecha, al guardar se reemplazarán sus casillas, formas y confirmantes.</p>
+            <p className="-mt-3 text-sm text-muted">
+              {existingResolved
+                ? 'Este día ya está aprobado o rechazado y no se puede cambiar.'
+                : existingRecord
+                  ? 'Ya registraste esta fecha: puedes corregirla mientras esté pendiente de confirmar.'
+                  : 'Puedes registrar cualquier día del mes en curso.'}
+            </p>
 
             <fieldset className="grid gap-2 border-0 p-0 sm:grid-cols-2 lg:grid-cols-4">
               <legend className="mb-2 text-sm font-bold text-ink">Actividad realizada</legend>
@@ -437,7 +460,7 @@ export function PerformancePage() {
             </fieldset>
 
             <div>
-              <button className="min-h-11 rounded-soft bg-red px-5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={saving || selectedConfirmers.length < 2}>
+              <button className="min-h-11 rounded-soft bg-red px-5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={saving || existingResolved || selectedConfirmers.length < 2}>
                 {saving ? 'Guardando…' : 'Guardar desempeño'}
               </button>
             </div>

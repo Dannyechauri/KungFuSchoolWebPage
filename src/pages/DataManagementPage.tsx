@@ -713,6 +713,9 @@ export function DataManagementPage() {
     for (const column of editableColumns) {
       const value = formData.get(column.name)
       if (column.name === 'password_hash' && !value) continue
+      // Un campo que no está en el formulario (por ejemplo, una relación cuyas opciones
+      // no se pudieron cargar) no se envía, para no vaciar el valor guardado.
+      if (value === null && column.dataType !== 'boolean') continue
       if (column.dataType === 'boolean') payload[column.name] = value === 'on'
       else if (value === '' && column.nullable) payload[column.name] = null
       else if (isNumber(column) && column.dataType !== 'bigint' && !column.foreignKey) payload[column.name] = Number(value)
@@ -767,10 +770,10 @@ export function DataManagementPage() {
   }
 
   async function deleteRow(row: Row) {
-    const primaryKey = columns.find((column) => column.primaryKey)
-    if (!primaryKey || !window.confirm('¿Eliminar este registro?')) return
+    // Las tablas con clave de varias columnas (como alumno_forma) necesitan todas.
+    if (!primaryKeyColumns(columns).length || !window.confirm('¿Eliminar este registro?')) return
     try {
-      await apiRequest(`/api/database/tables/${table}/rows/${row[primaryKey.name]}`, { method: 'DELETE' })
+      await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(rowId(row, columns))}`, { method: 'DELETE' })
       setIsLoading(true)
       setReloadVersion((version) => version + 1)
     } catch (deleteError) {
@@ -882,6 +885,11 @@ export function DataManagementPage() {
                           {relation ? (
                             <SelectField name={column.name} defaultValue={value} required={required}>
                               {column.nullable ? <option value="">Sin asignar</option> : null}
+                              {/* Solo se cargan 500 opciones: el valor actual se añade siempre
+                                  para que el navegador no seleccione otro al guardar. */}
+                              {value && !relation.rows.some((option) => String(option[column.foreignKey!.columnName] ?? '') === value)
+                                ? <option value={value}>Valor actual (#{value})</option>
+                                : null}
                               {relation.rows.map((option) => {
                                 const optionValue = String(option[column.foreignKey!.columnName] ?? '')
                                 return <option key={optionValue} value={optionValue}>{referenceLabel(option, column.foreignKey!, relation.columns)}</option>

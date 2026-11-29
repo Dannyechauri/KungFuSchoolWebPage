@@ -260,7 +260,10 @@ export function CalendarManagementPage() {
 
       {section === 'activities' ? (
         <div className="mt-5 grid gap-4">
-          {!formTarget ? (
+          {/* Los desplegables usan defaultValue: si el formulario se monta antes de tener
+              cursos, instructores y salas, el navegador deja la primera opción y al
+              guardar se cambiarían sin que nadie los toque. */}
+          {formTarget && loading ? null : !formTarget ? (
             <PanelCard className="p-5 md:p-6">
               <h2 className="m-0 text-xl font-bold text-ink">Programar actividad</h2>
               <p className="mt-1 text-sm text-muted">Cada sesión puntual corresponde a una fecha. Para un curso de varios días, añade una sesión por día y reutiliza el mismo curso.</p>
@@ -299,7 +302,7 @@ export function CalendarManagementPage() {
             </div>
             <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => createTarget('rule-create', 'rules')}>+ Nuevo horario</button>
           </div>
-          {ruleFormTarget ? (
+          {ruleFormTarget && !loading ? (
             <div className="mt-5 border-t border-line pt-5">
               <ScheduleForm
                 key={`${ruleFormTarget.kind}-${ruleFormTarget.kind === 'rule-edit' ? entityKey(ruleFormTarget.rule.id_horario_recurrente) : `${ruleFormTarget.date}-${creationCounter}`}`}
