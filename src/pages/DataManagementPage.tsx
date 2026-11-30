@@ -876,6 +876,18 @@ export function DataManagementPage() {
                   {editableColumns.map((column) => {
                     const currentValue = editingRow?.[column.name]
                     const value = currentValue === null || currentValue === undefined ? '' : String(currentValue)
+                    if (table === 'cursos' && column.name === 'tipo_curso') {
+                      return (
+                        <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">
+                          {fieldLabel(column)}
+                          <SelectField name={column.name} defaultValue={value} required={!column.nullable}>
+                            <option value="">Selecciona un tipo de curso</option>
+                            <option value="HABITUAL">Clase habitual</option>
+                            <option value="CURSO_ESPECIAL">Curso especial</option>
+                          </SelectField>
+                        </label>
+                      )
+                    }
                   if (column.foreignKey) {
                     const relation = references[column.foreignKey.tableName]
                     const required = !column.nullable || (isCreating && ['cursos_agendados', 'horarios_recurrentes'].includes(table) && column.name === 'id_sala')
