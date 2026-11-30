@@ -250,9 +250,11 @@ async function seedDatabase(configuration) {
         ['Cinta Marrón', 6, 'Marrón', ['Cha Quan', 'Fu Hok Seung Ying Kuen', 'Forma tradicional Yang (108 movimientos)', 'Shi Er Xing', 'Ba Zhou', 'Ding Shi Ba Zhang', 'Bastón (Gun) · Shaolin del Norte', 'Bastón largo (Luk Dim Boon Gwan) · Wing Chun', 'Lanza · Xingyiquan', 'Lanza · Bajiquan'], ['Ba Shi Quan', 'You Shen Ba Gua Zhang']],
         ['Cinta Negra I Dan', 7, 'Negro', ['Tit Sin Kuen', 'Forma Yang de 49 movimientos', 'Bastón largo · Hung Gar', 'Espada (Jian) · Taijiquan estilo Yang', 'Cuchillos mariposa (Baat Jaam Do) · Wing Chun', 'Espada · Xingyiquan', 'Látigo de nueve secciones · Tanglangquan', 'Cuchillos de cuerno de ciervo · Baguazhang', 'Gancho de tigre · Hung Gar', 'Sable · Baguazhang', 'Espada · Bajiquan', 'Alabarda (Pu Dao) · Shaolin del Norte'], ['Liu Shi Si Zhang', 'Tian Gan Quan']],
       ];
+      // Estilo provisional de todos los grados y alumnos de demostración.
+      const defaultStyleId = styleIds.get('Shaolin del Norte');
       const gradeIds = new Map();
       for (const [name, order, beltColor, requiredFormNames, optionalFormNames] of grades) {
-        const result = await client.query('INSERT INTO grados (nombre, orden_grado, color_cinturon, formas_requeridas) VALUES ($1, $2, $3, $4) ON CONFLICT (orden_grado) DO UPDATE SET nombre = EXCLUDED.nombre, color_cinturon = EXCLUDED.color_cinturon, formas_requeridas = EXCLUDED.formas_requeridas RETURNING id_grado', [name, order, beltColor, requiredFormNames.length]);
+        const result = await client.query('INSERT INTO grados (nombre, orden_grado, color_cinturon, formas_requeridas, id_estilo) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id_estilo, orden_grado) DO UPDATE SET nombre = EXCLUDED.nombre, color_cinturon = EXCLUDED.color_cinturon, formas_requeridas = EXCLUDED.formas_requeridas, id_estilo = EXCLUDED.id_estilo RETURNING id_grado', [name, order, beltColor, requiredFormNames.length, defaultStyleId]);
         const gradeId = result.rows[0].id_grado;
         gradeIds.set(name, gradeId);
         for (const formName of requiredFormNames) await client.query('INSERT INTO grado_forma (id_grado, id_forma, es_opcional) VALUES ($1, $2, FALSE) ON CONFLICT DO NOTHING', [gradeId, formIds.get(formName)]);
@@ -276,8 +278,8 @@ async function seedDatabase(configuration) {
       const instructorIds = [];
       for (const [index, [name, hiredAt, specialties, email]] of instructors.entries()) {
         // Cada instructor es un alumno con es_instructor; el trigger crea su registro en instructores.
-        const account = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, id_grado, correo_electronico, password_hash, nombre, es_instructor) VALUES ($1, $2, TRUE, $3, $4, NULL, $5, TRUE) RETURNING id_alumno', ['WSI-' + String(index + 1).padStart(2, '0'), hiredAt, gradeIds.get(grades[grades.length - 1][0]), email, name]);
-        const result = await client.query('UPDATE instructores SET fecha_contratacion = $2, especialidad = $3 WHERE id_alumno = $1 RETURNING id_instructor', [account.rows[0].id_alumno, hiredAt, specialties.join(' · ')]);
+        const account = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre, es_instructor) VALUES ($1, $2, TRUE, $3, $6, $4, NULL, $5, TRUE) RETURNING id_alumno', ['WSI-' + String(index + 1).padStart(2, '0'), hiredAt, gradeIds.get(grades[grades.length - 1][0]), email, name, defaultStyleId]);
+        const result = await client.query('UPDATE instructores SET fecha_contratacion = $2, id_estilo_especialidad = $3 WHERE id_alumno = $1 RETURNING id_instructor', [account.rows[0].id_alumno, hiredAt, styleIds.get(specialties[0])]);
         const instructorId = result.rows[0].id_instructor;
         instructorIds.push(instructorId);
         for (const styleName of specialties) await client.query('INSERT INTO instructor_estilo (id_instructor, id_estilo) VALUES ($1, $2)', [instructorId, styleIds.get(styleName)]);
@@ -293,7 +295,7 @@ async function seedDatabase(configuration) {
       const studentIds = [];
       for (const [index, name] of studentNames.entries()) {
         const grade = grades[(index % (grades.length - 1)) + 1];
-        const result = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, fecha_nacimiento, id_grado, correo_electronico, password_hash, nombre) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id_alumno', ['WSB-' + String(index + 1).padStart(3, '0'), joinedAtFor(index), index % 13 !== 0, birthdayFor(index), gradeIds.get(grade[0]), 'alumno.' + String(index + 1).padStart(2, '0') + '@wushu.test', null, name]);
+        const result = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, fecha_nacimiento, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre) VALUES ($1, $2, $3, $4, $5, $9, $6, $7, $8) RETURNING id_alumno', ['WSB-' + String(index + 1).padStart(3, '0'), joinedAtFor(index), index % 13 !== 0, birthdayFor(index), gradeIds.get(grade[0]), 'alumno.' + String(index + 1).padStart(2, '0') + '@wushu.test', null, name, defaultStyleId]);
         studentIds.push(result.rows[0].id_alumno);
         for (const formName of grade[3].slice(0, Math.min(grade[3].length, 2 + (index % 4)))) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3)', [result.rows[0].id_alumno, formIds.get(formName), joinedAtFor(Math.max(0, index - 2))]);
       }

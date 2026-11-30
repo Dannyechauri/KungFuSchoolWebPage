@@ -14,8 +14,9 @@ type Profile = {
     joinedOn: string
     active: boolean
     isInstructor: boolean
+    mainStyle: { id: number; name: string } | null
   }
-  grade: { id: number; name: string; beltColor: string; order: number; requiredForms: number }
+  grade: { id: number; name: string; beltColor: string; order: number; requiredForms: number; style: { id: number; name: string } | null } | null
   knownForms: { id: number; name: string; description: string | null; style: string; learnedOn: string }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
@@ -392,14 +393,20 @@ export function ProfilePage() {
             <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
             <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
             <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
+            <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} />
           </dl>
         </PanelCard>
 
         <div className="grid content-start gap-5">
           <PanelCard className="p-6">
             <p className="m-0 text-xs font-black tracking-[0.12em] text-red uppercase">Grado actual</p>
-            <h2 className="mt-3 text-2xl font-bold leading-tight text-ink">{grade.name}</h2>
-            <p className="mt-2 text-base text-muted">Cinturón {grade.beltColor.toLowerCase()}</p>
+            {grade ? (
+              <>
+                <h2 className="mt-3 text-2xl font-bold leading-tight text-ink">{grade.name}</h2>
+                <p className="mt-2 text-base text-muted">Cinturón {grade.beltColor.toLowerCase()}</p>
+                {grade.style ? <p className="mt-1 text-base text-muted">Estilo {grade.style.name}</p> : null}
+              </>
+            ) : <h2 className="mt-3 text-2xl font-bold leading-tight text-ink">Sin grado asignado</h2>}
             <div className="mt-6 border-t border-line pt-4">
               <strong className="block text-4xl leading-none text-ink">{profile.knownForms.length}</strong>
               <span className="mt-2 block text-sm text-muted">{profile.knownForms.length === 1 ? 'forma aprendida' : 'formas aprendidas'}</span>

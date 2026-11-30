@@ -10,8 +10,8 @@ afterEach(() => {
 
 function profile(learning: { percent: number; updatedOn: string } | null) {
   return {
-    student: { id: 1, name: 'Marc Soler', enrollmentNumber: 'A-02', email: null, birthDate: null, joinedOn: '2024-01-10', active: true, isInstructor: false },
-    grade: { id: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, requiredForms: 2 },
+    student: { id: 1, name: 'Marc Soler', enrollmentNumber: 'A-02', email: null, birthDate: null, joinedOn: '2024-01-10', active: true, isInstructor: false, mainStyle: { id: 3, name: 'Shaolin' } },
+    grade: { id: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, requiredForms: 2, style: { id: 3, name: 'Shaolin' } },
     knownForms: [
       { id: 9, name: 'Forma anterior', description: null, style: 'Ving Tsun', learnedOn: '2024-03-10' },
       { id: 10, name: 'Wu Bu Quan', description: null, style: 'Shaolin', learnedOn: '2024-05-01' },
@@ -57,6 +57,8 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Ana Sol')).toBeTruthy()
     expect(screen.getByText('Ving Tsun')).toBeTruthy()
     expect(screen.getByText('Opcional')).toBeTruthy()
+    expect(screen.getByText('Estilo principal')).toBeTruthy()
+    expect(screen.getByText('Estilo Shaolin')).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
     expect(formsHeading).toBeTruthy()
     expect(screen.getAllByText('Sabida')).toHaveLength(2)

@@ -64,6 +64,8 @@ const friendlyFieldLabels: Record<string, string> = {
   fecha_nacimiento: 'Fecha de nacimiento',
   hora_fin: 'Hora de fin',
   hora_inicio: 'Hora de inicio',
+  id_estilo_principal: 'Estilo principal',
+  id_estilo_especialidad: 'Especialidad (estilo)',
   limite_participantes: 'Aforo',
   mostrar_asistentes: 'Mostrar asistentes',
   nombre: 'Nombre',
@@ -271,6 +273,54 @@ function StudentComments({ studentId, viewerId, viewerRole, isAdmin }: {
       ) : <p className="mb-0 mt-4 text-sm text-muted">Todavía no hay comentarios.</p>}
     </section>
   )
+}
+
+// El grado del alumno solo puede ser de su estilo principal: sin estilo no hay grado y,
+// al cambiar de estilo, el grado anterior se descarta.
+function StudentStyleGradeFields({ styleColumn, gradeColumn, styles, grades, initialStyle, initialGrade }: {
+  styleColumn: Column
+  gradeColumn: Column
+  styles: ReferencedTable | undefined
+  grades: ReferencedTable | undefined
+  initialStyle: string
+  initialGrade: string
+}) {
+  const [style, setStyle] = useState(initialStyle)
+  const [grade, setGrade] = useState(initialGrade)
+  const gradeOptions = (grades?.rows ?? []).filter((row) => String(row.id_estilo) === style)
+
+  if (!styles || !grades) {
+    return <>
+      <label className="grid gap-2 text-sm font-bold text-muted">{fieldLabel(styleColumn)}<SelectField disabled><option value="">Opciones no disponibles</option></SelectField></label>
+      <label className="grid gap-2 text-sm font-bold text-muted">{fieldLabel(gradeColumn)}<SelectField disabled><option value="">Opciones no disponibles</option></SelectField></label>
+    </>
+  }
+
+  return <>
+    <label className="grid gap-2 text-sm font-bold text-muted">
+      {fieldLabel(styleColumn)}
+      <SelectField name={styleColumn.name} value={style} onChange={(event) => { setStyle(event.currentTarget.value); setGrade('') }}>
+        <option value="">Sin asignar</option>
+        {styles.rows.map((option) => {
+          const optionValue = String(option[styleColumn.foreignKey!.columnName] ?? '')
+          return <option key={optionValue} value={optionValue}>{referenceLabel(option, styleColumn.foreignKey!, styles.columns)}</option>
+        })}
+      </SelectField>
+    </label>
+    <label className="grid gap-2 text-sm font-bold text-muted">
+      {fieldLabel(gradeColumn)}
+      {/* Un select desactivado no se envía; el campo oculto vacía el grado al quitar el estilo. */}
+      {style ? null : <input type="hidden" name={gradeColumn.name} value="" />}
+      <SelectField name={style ? gradeColumn.name : undefined} value={grade} disabled={!style} onChange={(event) => setGrade(event.currentTarget.value)}>
+        <option value="">Sin asignar</option>
+        {gradeOptions.map((option) => {
+          const optionValue = String(option[gradeColumn.foreignKey!.columnName] ?? '')
+          return <option key={optionValue} value={optionValue}>{referenceLabel(option, gradeColumn.foreignKey!, grades.columns)}</option>
+        })}
+      </SelectField>
+      <span className="text-xs font-normal">{style ? (gradeOptions.length ? 'Solo se muestran los grados de este estilo.' : 'Este estilo todavía no tiene grados.') : 'Elige primero un estilo para poder asignar un grado.'}</span>
+    </label>
+  </>
 }
 
 function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, canMarkLearning, onPendingDateChange }: {
@@ -888,9 +938,26 @@ export function DataManagementPage() {
                         </label>
                       )
                     }
+                  if (table === 'alumnos' && column.name === 'id_grado') return null
+                  if (table === 'alumnos' && column.name === 'id_estilo_principal') {
+                    const gradeColumn = editableColumns.find((candidate) => candidate.name === 'id_grado')
+                    if (gradeColumn?.foreignKey && column.foreignKey) {
+                      return (
+                        <StudentStyleGradeFields
+                          key={column.name}
+                          styleColumn={column}
+                          gradeColumn={gradeColumn}
+                          styles={references[column.foreignKey.tableName]}
+                          grades={references[gradeColumn.foreignKey.tableName]}
+                          initialStyle={value}
+                          initialGrade={editingRow?.id_grado === null || editingRow?.id_grado === undefined ? '' : String(editingRow.id_grado)}
+                        />
+                      )
+                    }
+                  }
                   if (column.foreignKey) {
                     const relation = references[column.foreignKey.tableName]
-                    const required = !column.nullable || (isCreating && ['cursos_agendados', 'horarios_recurrentes'].includes(table) && column.name === 'id_sala')
+                    const required = !column.nullable || (isCreating && ['cursos_agendados', 'horarios_recurrentes'].includes(table) && column.name === 'id_sala') || (table === 'instructores' && column.name === 'id_estilo_especialidad')
                     return (
                         <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">
                           {fieldLabel(column)}
