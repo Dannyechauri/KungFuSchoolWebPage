@@ -103,4 +103,21 @@ describe('EventEditor', () => {
     expect(patch?.[0]).toBe('/api/calendar/recurring-rules/7')
     expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ showAttendeeCount: false })
   })
+
+  it('conserva el instructor inactivo al editar una sesión cancelada', async () => {
+    const fetchMock = mockApi()
+    const fallback = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/calendar/instructors') return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return fallback(url, init)
+    })
+    const user = userEvent.setup()
+    render(<EventEditor event={{ ...event, activo: false }} scope="event" canEditParticipation onDone={vi.fn()} onClose={vi.fn()} />)
+    expect(await screen.findByRole('option', { name: 'Chen Wei · Inactivo' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
+      expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ instructorId: 2 })
+    })
+  })
 })

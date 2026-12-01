@@ -136,6 +136,10 @@ Las pruebas del backend están en su propio repositorio. Desde `KungFuBackendSer
 
 Las pruebas de interfaz de la prealfa cubren los permisos de navegación, la gestión de agenda del instructor (sin cursos ni salas, reservados al administrador) y el acceso de las cuentas `USER` al calendario en solo lectura. Alumnos e instructores tienen además «Mi ficha» (`/mi-ficha`), con sus datos, su grado, las formas que saben y las formas obligatorias y opcionales de su grado, donde marcan las que están aprendiendo y su porcentaje de avance (llegar al 100 % no la registra como sabida: eso lo hace la administración). En el detalle de cada actividad pueden apuntarse o quitarse (solo ese día o toda la serie en las clases habituales); los instructores eligen si participan como alumno o como instructor y ven la lista de participantes. El administrador fija en el formulario de sesiones y horarios el límite de plazas y si los alumnos ven el número de asistentes. Al seleccionar una actividad en el calendario, el administrador y los instructores pueden editarla ahí mismo («Editar sesión»), y en las clases habituales también todo su horario («Editar horario habitual»); el límite de plazas y la visibilidad de asistentes solo los cambia el administrador.
 
+Las sesiones canceladas pueden editarse sin activarlas y restaurarse desde su detalle si la sala y el instructor están disponibles. El administrador puede eliminarlas definitivamente, incluidos sus asistentes, inscripciones y avisos, sin cancelar su serie; no se volverá a generar esa fecha.
+
+«Añadir instructor» crea una ficha de alumno con la opción de instructor marcada. Si no se indica correo se genera uno ficticio `nombre@wushu.com`, añadiendo un número si ya existe. Los instructores anteriores sin alumno reciben una ficha y una contraseña aleatoria: un administrador debe establecerles una contraseña antes de que puedan iniciar sesión.
+
 El entorno se ha comprobado localmente en macOS. La instalación y ejecución en Windows siguen pendientes de validación real.
 
 ### Primera prueba manual en Windows

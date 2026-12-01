@@ -313,6 +313,33 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('button', { name: 'Eliminar actividad' })).toBeNull()
   })
 
+  it('permite editar y restaurar una sesión cancelada propia', async () => {
+    let active = false
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url === '/api/calendar/events/1/restore' && init?.method === 'POST') {
+        active = true
+        return jsonResponse({ activo: true })
+      }
+      if (url.startsWith('/api/calendar/events?')) {
+        const from = new URL(url, 'http://localhost').searchParams.get('from')?.slice(0, 10) ?? '2026-10-26'
+        return jsonResponse([{ ...weekEvent(from, 1, 'Clase cancelada', 18, true), activo: active }])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderCalendar('INSTRUCTOR', 2)
+    await user.click(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
+    expect(screen.getByRole('button', { name: 'Editar sesión' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Restaurar sesión' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Restaurar sesión' })).toBeNull())
+    expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/1/restore', expect.objectContaining({ method: 'POST' }))
+  })
+
   it('abre la creación al hacer clic en un hueco libre y conserva día y hora', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([{ id_sala: 3, nombre: 'Sala Multiusos', activo: true }])

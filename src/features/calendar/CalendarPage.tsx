@@ -15,6 +15,7 @@ import {
   getPendingCancellationNotifications,
   getCalendarRooms,
   respondToEventRequest,
+  restoreCalendarEvent,
   type CalendarEvent,
   type CalendarRoom,
   type CancellationNotification,
@@ -366,11 +367,22 @@ export function CalendarPage() {
   }
 
   async function deleteEvent(event: CalendarEvent) {
-    if (!window.confirm(`¿Eliminar definitivamente «${event.curso_nombre}»? Esta acción no se puede deshacer.`)) return
+    if (!window.confirm(`¿Eliminar definitivamente «${event.curso_nombre}»? También se borrarán sus asistencias, inscripciones y avisos. Esta acción no se puede deshacer.`)) return
     setDeleteError(null)
     try {
       await deleteCalendarEvent(event.id_curso_agendado)
       closeEvent()
+      setEventsVersion((version) => version + 1)
+    } catch (error: unknown) {
+      setDeleteError(calendarErrorMessage(error))
+    }
+  }
+
+  async function restoreEvent(event: CalendarEvent) {
+    setDeleteError(null)
+    try {
+      await restoreCalendarEvent(event.id_curso_agendado)
+      setEventNotice({ eventKey: entityKey(event.id_curso_agendado), text: 'Sesión restaurada.' })
       setEventsVersion((version) => version + 1)
     } catch (error: unknown) {
       setDeleteError(calendarErrorMessage(error))
@@ -838,7 +850,8 @@ export function CalendarPage() {
               )}
               {editScope ? null : (
               <div className="mt-5 flex flex-wrap gap-3 border-t border-line pt-4">
-                {canManage && shownEvent.puede_modificar && shownEvent.activo ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button> : null}
+                {canManage && shownEvent.puede_modificar ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button> : null}
+                {canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
                 {canManage && shownEvent.puede_modificar && shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
                 {user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
                 <button className={`${buttonClass} border border-line text-muted`} type="button" onClick={closeEvent}>Cerrar</button>

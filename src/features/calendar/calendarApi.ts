@@ -197,6 +197,10 @@ export function cancelCalendarEvent(id: EntityId) {
   return apiRequest(`/api/calendar/events/${entityKey(id)}/cancel`, { method: 'POST' })
 }
 
+export function restoreCalendarEvent(id: EntityId) {
+  return apiRequest(`/api/calendar/events/${entityKey(id)}/restore`, { method: 'POST' })
+}
+
 export function deleteCalendarEvent(id: EntityId) {
   return apiRequest(`/api/calendar/events/${entityKey(id)}`, { method: 'DELETE' })
 }

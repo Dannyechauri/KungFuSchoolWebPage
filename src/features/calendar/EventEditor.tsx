@@ -51,11 +51,15 @@ export function EventEditor({ event, scope, canEditParticipation, onDone, onClos
           setLoadError('El horario habitual de esta sesión ya no está activo.')
           return
         }
-        setOptions({ courses, instructors, rooms, rule })
+        const eventInstructorMissing = !instructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(event.id_instructor))
+        const availableInstructors = eventInstructorMissing
+          ? [...instructors, { id_instructor: event.id_instructor, nombre: event.instructor_nombre, activo: false }]
+          : instructors
+        setOptions({ courses, instructors: availableInstructors, rooms, rule })
       })
       .catch((error: unknown) => { if (active) setLoadError(calendarErrorMessage(error)) })
     return () => { active = false }
-  }, [ruleId])
+  }, [ruleId, event.id_instructor, event.instructor_nombre])
 
   async function run(action: () => Promise<unknown>, message: string) {
     setSaving(true)
