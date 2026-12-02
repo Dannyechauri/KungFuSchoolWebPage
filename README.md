@@ -140,6 +140,8 @@ Las sesiones canceladas pueden editarse sin activarlas y restaurarse desde su de
 
 En el calendario, un clic en una actividad expande o contrae su tarjeta y muestra u oculta la descripción de la sesión y del curso. Un clic fuera de la tarjeta también la contrae. Un doble clic abre la ventana de detalle, también si la tarjeta ya está expandida; el cierre con un solo clic espera brevemente para distinguir ambas acciones. Con teclado, Espacio alterna la descripción, Escape la contrae y Enter abre el detalle.
 
+En celulares y tabletas, la navegación se recoge en el botón «Menú» para dejar el contenido al principio de la pantalla; se cierra al elegir una sección o pulsar Escape. Desde 1024 px se mantiene la barra lateral. Por debajo de 768 px, la semana se muestra como una agenda vertical ordenada por día y hora, con botones «Abrir actividad» para acceder al detalle sin doble toque. El mes muestra los días y el número de actividades; al tocar un día se abre su agenda. Los permisos, filtros y opciones de creación son los mismos que en escritorio.
+
 «Añadir instructor» crea una ficha de alumno con la opción de instructor marcada. Si no se indica correo se genera uno ficticio `nombre@wushu.com`, añadiendo un número si ya existe. Los instructores anteriores sin alumno reciben una ficha y una contraseña aleatoria: un administrador debe establecerles una contraseña antes de que puedan iniciar sesión.
 
 El entorno se ha comprobado localmente en macOS. La instalación y ejecución en Windows siguen pendientes de validación real.

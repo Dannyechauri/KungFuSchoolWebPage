@@ -1,9 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthUser } from '../auth/authContext'
 import { CalendarPage } from './CalendarPage'
+import { addDaysToKey } from './calendarDate'
 
 afterEach(() => {
   cleanup()
@@ -49,6 +50,71 @@ function renderCalendar(role: AuthUser['role'], instructorId?: number) {
 }
 
 describe('CalendarPage', () => {
+  it.each(['USER', 'ADMIN'] as const)('muestra una agenda móvil con acceso táctil al detalle y respeta los permisos de %s', async (role) => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url.startsWith('/api/calendar/events?')) {
+        const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
+        return jsonResponse([
+          weekEvent(from, 2, 'Sesión tardía', 20, false),
+          { ...weekEvent(from, 1, 'Sesión temprana', 9, false), descripcion: 'Descripción móvil' },
+          { ...weekEvent(from, 3, 'Curso de varios días', 18, false), fecha_hora: `${addDaysToKey(from, -1)}T18:00:00`, fecha_hora_fin: `${addDaysToKey(from, 7)}T18:00:00` },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar(role)
+
+    const cards = await screen.findAllByRole('button', { name: /^Sesión/u }, { timeout: 3000 })
+    expect(cards.map((card) => card.textContent?.includes('Sesión temprana'))).toEqual([true, false])
+    expect(screen.getAllByRole('button', { name: /^Curso de varios días,/u })).toHaveLength(7)
+    expect(screen.queryAllByRole('button', { name: /^Crear actividad el/u })).toHaveLength(role === 'ADMIN' ? 7 : 0)
+    expect(screen.queryByRole('button', { name: / a las 18:30$/u })).toBeNull()
+
+    await user.click(cards[0]!)
+    expect(screen.getByText('Descripción móvil')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('button', { name: 'Abrir actividad: Sesión temprana' }) })
+    expect(screen.getByText('Descripción móvil')).toBeTruthy()
+    await user.pointer({ keys: '[/MouseLeft]' })
+    expect(screen.getByRole('dialog', { name: 'Sesión temprana' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+    vi.stubGlobal('innerWidth', 1024)
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('button', { name: 'Abrir actividad: Sesión temprana' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Sesión temprana,/u })).toHaveLength(1)
+  })
+
+  it('abre la agenda del día desde el mes compacto y permite crear en ese día', async () => {
+    vi.stubGlobal('innerWidth', 320)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
+        return jsonResponse([weekEvent(from, 1, 'Clase móvil', 18, true)])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('ADMIN')
+    await user.click(await screen.findByRole('button', { name: 'Mes' }, { timeout: 3000 }))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
+    await user.click(screen.getByRole('button', { name: /, 1 actividad$/u }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Abrir actividad: Clase móvil' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Crear actividad para este día' }))
+    const state = JSON.parse(screen.getByTestId('navigation-state').textContent ?? '{}') as { createEventAt: string }
+    expect(state.createEventAt).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/u)
+  })
+
   it.each(['Semana', 'Mes', 'Próximas'])('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])

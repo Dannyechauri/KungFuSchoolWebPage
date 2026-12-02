@@ -6,7 +6,7 @@ type SelectFieldProps = SelectHTMLAttributes<HTMLSelectElement> & {
 
 export function SelectField({ children, className = '', wrapperClassName = '', ...props }: SelectFieldProps) {
   return (
-    <span className={`relative block ${wrapperClassName}`}>
+    <span className={`relative block min-w-0 ${wrapperClassName}`}>
       <select
         {...props}
         className={`min-h-11 w-full appearance-none rounded-soft border border-line bg-white px-3 pr-10 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red disabled:cursor-not-allowed disabled:opacity-60 ${className}`}

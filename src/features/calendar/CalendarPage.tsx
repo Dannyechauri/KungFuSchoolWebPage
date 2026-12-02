@@ -168,12 +168,12 @@ function EventCardButton({ event, onSelect, compact = false, className = '', chi
 
   useEffect(() => {
     if (!expanded) return
-    function handleOutsideClick(pointerEvent: PointerEvent) {
-      if (pointerEvent.target instanceof Node && !buttonRef.current?.contains(pointerEvent.target)) setExpanded(false)
+    function handleOutsideClick(clickEvent: MouseEvent) {
+      if (clickEvent.target instanceof Node && !buttonRef.current?.contains(clickEvent.target)) setExpanded(false)
     }
-    document.addEventListener('pointerdown', handleOutsideClick, true)
+    document.addEventListener('click', handleOutsideClick, true)
     return () => {
-      document.removeEventListener('pointerdown', handleOutsideClick, true)
+      document.removeEventListener('click', handleOutsideClick, true)
       if (collapseTimer.current !== null) {
         window.clearTimeout(collapseTimer.current)
         collapseTimer.current = null
@@ -185,7 +185,7 @@ function EventCardButton({ event, onSelect, compact = false, className = '', chi
     <button
       {...buttonProps}
       ref={buttonRef}
-      className={`${className} touch-manipulation aria-expanded:relative aria-expanded:z-10 aria-expanded:block aria-expanded:w-full aria-expanded:whitespace-normal aria-expanded:rounded-soft aria-expanded:bg-paper aria-expanded:p-3 aria-expanded:shadow-xl ${compact ? 'aria-expanded:h-auto aria-expanded:min-h-full aria-expanded:overflow-visible' : ''}`}
+      className={`${className} min-w-0 touch-manipulation break-words aria-expanded:relative aria-expanded:z-10 aria-expanded:block aria-expanded:w-full aria-expanded:whitespace-normal aria-expanded:rounded-soft aria-expanded:bg-paper aria-expanded:p-3 aria-expanded:shadow-xl ${compact ? 'aria-expanded:h-auto aria-expanded:min-h-full aria-expanded:overflow-visible' : ''}`}
       type="button"
       aria-expanded={expanded}
       title="Un clic: descripción. Doble clic o Enter: abrir actividad."
@@ -264,7 +264,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
             <strong className={`mt-1 block leading-5 ${compact ? 'truncate text-xs' : 'text-sm'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
-        {!compact ? <span className="mt-1 block truncate text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
+        {!compact ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
         {!compact && event.activo && (event.mi_participacion || event.asistentes || event.completo) ? (
           <span className="mt-1 block truncate text-[0.68rem] font-bold">
             {[
@@ -295,13 +295,14 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
   )
 }
 
-function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEvent, onCreateEvent }: {
+function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEvent, onCreateEvent, mobile }: {
   events: CalendarEvent[]
   weekKeys: string[]
   instructorId?: number | null
   onSelectDay: (day: string) => void
   onSelectEvent: (event: CalendarEvent) => void
   onCreateEvent?: (day: string, time: string) => void
+  mobile: boolean
 }) {
   const singleDayEvents = events.filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
   const allTimes = singleDayEvents.flatMap((event) => [minutesOfDateTime(event.fecha_hora), minutesOfDateTime(event.fecha_hora_fin)])
@@ -313,6 +314,36 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
   const timelineHeight = Math.max((endMinute - startMinute) * pixelsPerMinute, 13 * 60 * pixelsPerMinute)
   const hours = Array.from({ length: Math.max(1, Math.ceil(endMinute / 60) - Math.floor(startMinute / 60) + 1) }, (_, index) => Math.floor(startMinute / 60) + index)
   const spanningEvents = events.filter((event) => event.fecha_hora.slice(0, 10) !== event.fecha_hora_fin.slice(0, 10))
+
+  if (mobile) {
+    return (
+      <div className="grid gap-4" aria-label="Agenda semanal">
+        {weekKeys.map((day) => {
+          const activities = dayEvents(events, day).sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora))
+          return (
+            <section key={day} className={`min-w-0 rounded-soft border p-3 ${day === madridNowParts().date ? 'border-gold bg-gold/5' : 'border-line bg-white/60'}`}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <button className="min-h-11 text-left text-sm font-bold capitalize text-ink" type="button" onClick={() => onSelectDay(day)}>
+                  {formatCalendarDate(day, { weekday: 'long', day: 'numeric', month: 'short' })}
+                </button>
+                {onCreateEvent ? <button className="min-h-11 min-w-11 rounded-full border border-line text-lg font-bold text-red-dark" type="button" aria-label={`Crear actividad el ${formatCalendarDate(day, { day: 'numeric', month: 'long' })}`} onClick={() => onCreateEvent(day, '18:30')}>+</button> : null}
+              </div>
+              {activities.length ? (
+                <div className="grid gap-3">
+                  {activities.map((event) => (
+                    <div key={entityKey(event.id_curso_agendado)} className="min-w-0">
+                      <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} />
+                      <button className="min-h-11 w-full text-right text-sm font-bold text-red-dark" type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => onSelectEvent(event)}>Abrir actividad →</button>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="m-0 text-sm text-muted">Sin actividades</p>}
+            </section>
+          )
+        })}
+      </div>
+    )
+  }
 
   return (
     <div className="grid gap-4">
@@ -402,6 +433,12 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
 
 export function CalendarPage() {
   const { user } = useAuth()
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const updateViewport = () => setMobile(window.innerWidth < 768)
+    window.addEventListener('resize', updateViewport)
+    return () => window.removeEventListener('resize', updateViewport)
+  }, [])
   const noticeCallbacks = useOutletContext<{
     onPendingCancellationNoticesChange?: (count: number) => void
     onPendingEventNoticesChange?: (count: number) => void
@@ -659,8 +696,8 @@ export function CalendarPage() {
   return (
     <section className="w-full">
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
-      <h1 className="m-0 text-4xl font-bold tracking-tight text-ink md:text-5xl">Agenda de clases y actividades</h1>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted">Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.</p>
+      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
+      <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">{mobile ? 'Consulta las actividades y filtra por sala.' : 'Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.'}</p>
 
       {notificationError ? <p className="mt-4 text-sm font-bold text-red-dark" role="alert">No se pudieron actualizar los avisos: {notificationError}</p> : null}
       {notificationOwnerId === user?.studentId && cancellationNotifications.length ? (
@@ -743,30 +780,30 @@ export function CalendarPage() {
       ) : null}
 
       <div className="mt-7 flex flex-wrap items-center gap-3">
-        <div className="inline-flex w-fit rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
+        <div className="grid w-full grid-cols-3 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Vista de calendario">
           {([['month', 'Mes'], ['week', 'Semana'], ['upcoming', 'Próximas']] as const).map(([value, label]) => (
             <button key={value} className={`${buttonClass} ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
           ))}
         </div>
-        {canManage ? <button className={`${buttonClass} bg-red text-white hover:bg-red-dark`} type="button" onClick={() => openManagement()}>Gestionar agenda</button> : null}
-        <label className="flex items-center gap-2 text-sm font-bold text-muted">
+        {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>Gestionar agenda</button> : null}
+        <label className="grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center">
           Filtrar por sala
-          <SelectField wrapperClassName="w-48 shrink-0" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+          <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
             <option value="">Todas las salas</option>
             {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
           </SelectField>
         </label>
         {eventsLoading ? <span className="text-sm text-muted" role="status" aria-live="polite">Actualizando…</span> : null}
         {view !== 'upcoming' ? (
-          <div className="ml-auto flex items-center gap-3">
-            <button className="size-10 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
-            <strong className="min-w-56 text-center text-base capitalize text-ink">{view === 'month' ? monthTitle : weekTitle}</strong>
-            <button className="size-10 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
+          <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
+            <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
+            <strong className="text-center text-sm capitalize text-ink sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
+            <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>
+      <p className="mt-3 text-xs text-muted">{mobile ? 'Toca una actividad para ver su descripción. Usa «Abrir actividad» para ver el detalle.' : 'Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.'}</p>
 
       {eventsError ? (
         <PanelCard className="mt-5 p-4">
@@ -778,19 +815,27 @@ export function CalendarPage() {
       {view === 'week' ? (
         <PanelCard className="mt-5 p-4 md:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div><h2 className="m-0 text-xl font-bold text-ink">Horario semanal</h2><p className="mt-1 text-sm text-muted">Los bloques simultáneos se distribuyen en columnas paralelas.</p></div>
+            <div><h2 className="m-0 text-xl font-bold text-ink">Horario semanal</h2><p className="mt-1 text-sm text-muted">{mobile ? 'Actividades ordenadas por día y hora.' : 'Los bloques simultáneos se distribuyen en columnas paralelas.'}</p></div>
             <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{events.length} actividades</span>
           </div>
-          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando actividades…</p> : <WeekSchedule events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
+          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando actividades…</p> : <WeekSchedule mobile={mobile} events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
         </PanelCard>
       ) : view === 'month' ? (
         <PanelCard className="mt-5 w-full overflow-x-auto overflow-y-clip p-4 md:p-5">
-          <div className="min-w-[58rem]">
-            <div className="mb-2 grid grid-cols-7 gap-2 text-center text-sm font-bold text-muted">{weekdays.map((day) => <span key={day.value}>{day.label}</span>)}</div>
-            <div className="grid grid-cols-7 gap-2">
+          <div className={mobile ? '' : 'min-w-[58rem]'}>
+            <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs font-bold text-muted md:gap-2 md:text-sm">{weekdays.map((day) => <span key={day.value}>{day.label}</span>)}</div>
+            <div className="grid grid-cols-7 gap-1 md:gap-2">
               {monthKeys.map((day) => {
                 const dayActivities = dayEvents(events, day)
                 const outsideMonth = dateFromKey(day).getUTCMonth() !== monthDate.getUTCMonth()
+                if (mobile) {
+                  return (
+                    <button key={day} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-soft border py-1 ${outsideMonth ? 'border-line/70 bg-canvas/45 text-muted' : 'border-line bg-white/60 text-ink'} ${day === today.date ? 'ring-2 ring-gold' : ''}`} type="button" aria-label={`${formatCalendarDate(day, { day: 'numeric', month: 'long' })}, ${dayActivities.length} ${dayActivities.length === 1 ? 'actividad' : 'actividades'}`} onClick={() => setSelectedDate(day)}>
+                      <span className="text-sm font-bold">{formatCalendarDate(day, { day: 'numeric' })}</span>
+                      {dayActivities.length ? <span className="text-[0.6rem] font-bold text-red-dark">{dayActivities.length} act.</span> : <span className="h-4" aria-hidden="true" />}
+                    </button>
+                  )
+                }
                 return (
                   <article key={day} className={`min-h-36 rounded-soft border p-2 ${outsideMonth ? 'border-line/70 bg-canvas/45 text-muted' : 'border-line bg-white/60 text-ink'}`}>
                     <div className="flex items-center justify-between gap-1">
@@ -830,6 +875,7 @@ export function CalendarPage() {
                     </span>
                   </EventCardButton>
                   <time className="shrink-0 text-sm font-bold text-red-dark">{formatCalendarDate(event.fecha_hora.slice(0, 10), { day: 'numeric', month: 'short' })} · {eventTimeRange(event)}</time>
+                  {mobile ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => setSelectedEvent(event)}>Abrir actividad →</button> : null}
                 </li>
               ))}
             </ul>
@@ -856,7 +902,10 @@ export function CalendarPage() {
                           <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)} · {eventRoom(event)}</p>
                           <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Sesión modificada' : ''}</p>
                         </div>
-                        <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${event.activo ? 'bg-green-100 text-green-800' : 'bg-line text-muted'}`}>{event.activo ? 'Activa' : 'Cancelada'}</span>
+                        <div className="grid justify-items-start gap-2">
+                          <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${event.activo ? 'bg-green-100 text-green-800' : 'bg-line text-muted'}`}>{event.activo ? 'Activa' : 'Cancelada'}</span>
+                          {mobile ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => { setSelectedDate(null); setSelectedEvent(event) }}>Abrir actividad →</button> : null}
+                        </div>
                       </div>
                     </article>
                   ))}

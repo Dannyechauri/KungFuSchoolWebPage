@@ -71,7 +71,7 @@ export function HomePage() {
   return (
     <section className="max-w-6xl">
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Inicio</p>
-      <h1 className="m-0 text-4xl font-bold tracking-tight text-ink md:text-5xl">Resumen de la escuela</h1>
+      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Resumen de la escuela</h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
         Alumnos, equipo y actividades de las próximas semanas.
       </p>
@@ -89,8 +89,8 @@ export function HomePage() {
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <PanelCard className="p-6">
-          <div className="flex items-center justify-between gap-4">
+        <PanelCard className="p-4 sm:p-6">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div>
               <h2 className="m-0 text-xl font-bold text-ink">Próximas actividades</h2>
               <p className="mt-1 text-sm text-muted">Agenda programada para las próximas semanas.</p>

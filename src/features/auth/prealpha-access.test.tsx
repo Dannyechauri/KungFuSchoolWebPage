@@ -63,6 +63,23 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.getByText(`v${version} · Herramienta de administración`)).toBeTruthy()
   })
 
+  it('permite plegar el menú y lo cierra al navegar o pulsar Escape', async () => {
+    const user = userEvent.setup()
+    renderLayout('ADMIN')
+    const menuButton = screen.getByRole('button', { name: 'Menú' })
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
+
+    await user.click(menuButton)
+    expect(menuButton.getAttribute('aria-expanded')).toBe('true')
+    await user.keyboard('{Escape}')
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(menuButton)
+
+    await user.click(menuButton)
+    await user.click(screen.getByRole('link', { name: /calendario/i }))
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('ofrece Mi ficha a alumnos e instructores', () => {
     renderLayout('USER')
     expect(screen.getByRole('link', { name: /mi ficha/i })).toBeTruthy()

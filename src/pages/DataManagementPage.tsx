@@ -840,7 +840,7 @@ export function DataManagementPage() {
   return (
     <section className="w-full">
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Administración</p>
-      <h1 className="m-0 text-4xl font-bold tracking-tight text-ink md:text-5xl">Datos de la escuela</h1>
+      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Datos de la escuela</h1>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted">{isAdmin ? 'Gestiona personas, formación y organización de las clases.' : 'Consulta alumnos, cursos, formación y horarios; registra avances y comentarios en las fichas.'}</p>
       <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-ink">
         <input

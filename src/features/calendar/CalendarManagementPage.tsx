@@ -237,7 +237,7 @@ export function CalendarManagementPage() {
         ← Volver al calendario
       </button>
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario · Gestión</p>
-      <h1 className="m-0 text-4xl font-bold tracking-tight text-ink md:text-5xl">Gestionar agenda</h1>
+      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Gestionar agenda</h1>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted">{canManageCatalog
         ? 'Administra sesiones, horarios habituales, cursos y salas desde este espacio, separado de la consulta del calendario.'
         : 'Programa, edita y cancela sesiones y horarios habituales. Los cursos y las salas los gestiona el administrador.'}</p>

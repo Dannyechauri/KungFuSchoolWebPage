@@ -320,7 +320,7 @@ export function ProfilePage() {
   if (loadError) {
     return (
       <section className="max-w-6xl">
-        <h1 className="m-0 text-4xl font-bold tracking-tight text-ink">Mi ficha</h1>
+        <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Mi ficha</h1>
         <div className="mt-8 rounded-soft bg-red/10 p-4" role="alert">
           <p className="m-0 text-sm font-bold text-red-dark">{loadError}</p>
           <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => { setLoadError(null); setReloadKey((key) => key + 1) }}>Reintentar</button>
@@ -378,7 +378,7 @@ export function ProfilePage() {
       {achievementsOpen ? <AchievementsDialog onClose={closeAchievements} /> : null}
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Mi ficha</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="m-0 text-4xl font-bold tracking-tight text-ink md:text-5xl">{student.name}</h1>
+        <h1 className="m-0 break-words text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">{student.name}</h1>
         <button className="min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button>
       </div>
       <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
