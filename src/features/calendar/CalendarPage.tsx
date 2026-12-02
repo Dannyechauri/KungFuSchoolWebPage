@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
@@ -157,6 +157,73 @@ function EventDescription({ session, course }: { session?: string | null; course
   )
 }
 
+function EventCardButton({ event, onSelect, compact = false, className = '', children, ...buttonProps }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onDoubleClick' | 'onKeyDown'> & {
+  event: CalendarEvent
+  onSelect: () => void
+  compact?: boolean
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const collapseTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!expanded) return
+    function handleOutsideClick(pointerEvent: PointerEvent) {
+      if (pointerEvent.target instanceof Node && !buttonRef.current?.contains(pointerEvent.target)) setExpanded(false)
+    }
+    document.addEventListener('pointerdown', handleOutsideClick, true)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick, true)
+      if (collapseTimer.current !== null) {
+        window.clearTimeout(collapseTimer.current)
+        collapseTimer.current = null
+      }
+    }
+  }, [expanded])
+
+  return (
+    <button
+      {...buttonProps}
+      ref={buttonRef}
+      className={`${className} touch-manipulation aria-expanded:relative aria-expanded:z-10 aria-expanded:block aria-expanded:w-full aria-expanded:whitespace-normal aria-expanded:rounded-soft aria-expanded:bg-paper aria-expanded:p-3 aria-expanded:shadow-xl ${compact ? 'aria-expanded:h-auto aria-expanded:min-h-full aria-expanded:overflow-visible' : ''}`}
+      type="button"
+      aria-expanded={expanded}
+      title="Un clic: descripción. Doble clic o Enter: abrir actividad."
+      onClick={(clickEvent) => {
+        if (clickEvent.detail > 1) return
+        if (expanded && clickEvent.detail !== 0) {
+          // Keep the second click on the expanded card until double-click detection finishes.
+          if (collapseTimer.current !== null) window.clearTimeout(collapseTimer.current)
+          collapseTimer.current = window.setTimeout(() => setExpanded(false), 500)
+        } else {
+          setExpanded((current) => !current)
+        }
+      }}
+      onDoubleClick={() => { setExpanded(false); onSelect() }}
+      onKeyDown={(keyEvent) => {
+        if (keyEvent.key === 'Escape' && expanded) {
+          keyEvent.stopPropagation()
+          setExpanded(false)
+        }
+        if (keyEvent.key === 'Enter') {
+          keyEvent.preventDefault()
+          setExpanded(false)
+          onSelect()
+        }
+      }}
+    >
+      {children}
+      {expanded ? (
+        <span className="mt-2 grid gap-2 whitespace-pre-wrap break-words text-xs font-normal leading-5 text-ink">
+          {event.descripcion ? <span>{event.descripcion}</span> : null}
+          {event.curso_descripcion ? <span>{event.curso_descripcion}</span> : null}
+          {!event.descripcion && !event.curso_descripcion ? <span>Sin descripción.</span> : null}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
 function CalendarEventCard({ event, instructorId, onSelect, compact = false, showTooltip = false }: { event: CalendarEvent; instructorId?: number | null; onSelect: () => void; compact?: boolean; showTooltip?: boolean }) {
   const [tooltip, setTooltip] = useState<{ left: number; top: number } | null>(null)
   const color = courseColor(event.id_curso)
@@ -174,10 +241,11 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
 
   return (
     <>
-      <button
+      <EventCardButton
+        event={event}
+        compact={compact}
         className={`w-full rounded-soft border text-left ${compact ? 'h-full min-h-0 overflow-hidden' : ''} ${compactLabel ? duration < 22 ? 'px-1 py-0' : 'p-1.5' : compact ? 'p-2' : 'p-3'} ${color.border} ${color.surface} ${color.text} ${assignedToCurrentInstructor ? 'ring-2 ring-ink ring-offset-1' : ''} ${event.activo ? 'hover:brightness-95' : 'opacity-70'}`}
-        type="button"
-        onClick={openEvent}
+        onSelect={openEvent}
         onMouseEnter={(mouseEvent) => { if (showTooltip) updateTooltip(mouseEvent.currentTarget) }}
         onMouseMove={(mouseEvent) => { if (showTooltip && tooltip) updateTooltip(mouseEvent.currentTarget) }}
         onMouseLeave={() => setTooltip(null)}
@@ -208,7 +276,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
         ) : null}
         {!event.activo ? <span className="mt-1 block text-[0.68rem] font-bold uppercase tracking-wide">Cancelada</span> : null}
         {event.activo && event.estado_instructor === 'PENDIENTE' ? <span className="mt-1 block text-[0.68rem] font-bold uppercase tracking-wide">Pendiente del instructor</span> : null}
-      </button>
+      </EventCardButton>
       {tooltip && showTooltip ? createPortal(
         <div
           id={`event-tooltip-${entityKey(event.id_curso_agendado)}`}
@@ -248,7 +316,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
 
   return (
     <div className="grid gap-4">
-      <div className="overflow-x-auto overflow-y-clip rounded-soft border border-line bg-white/70">
+      <div className="overflow-auto rounded-soft border border-line bg-white/70">
         <div className="min-w-[76rem]">
           <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-line bg-paper/70">
             <div />
@@ -314,10 +382,9 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                       height: (end - start) * pixelsPerMinute,
                       left: `calc(${lane * 100 / laneCount}% + 3px)`,
                       width: `calc(${100 / laneCount}% - 6px)`,
-                      zIndex: 2 + lane,
                     }
                     return (
-                      <div key={entityKey(event.id_curso_agendado)} className="absolute" style={style}>
+                      <div key={entityKey(event.id_curso_agendado)} className="absolute z-[2] has-[[aria-expanded=true]]:z-20" style={style}>
                         <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} compact showTooltip={laneCount > 1 || end - start < 55} />
                       </div>
                     )
@@ -699,6 +766,8 @@ export function CalendarPage() {
         ) : null}
       </div>
 
+      <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>
+
       {eventsError ? (
         <PanelCard className="mt-5 p-4">
           <p className="m-0 text-sm font-bold text-red-dark" role="alert">{eventsError}</p>
@@ -730,9 +799,9 @@ export function CalendarPage() {
                     </div>
                     <div className="mt-2 grid gap-1">
                       {dayActivities.slice(0, 3).map((activity) => (
-                        <button key={entityKey(activity.id_curso_agendado)} className={`truncate rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${courseColor(activity.id_curso).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${courseColor(activity.id_curso).surface} ${courseColor(activity.id_curso).text}` : 'bg-line text-muted line-through'}`} type="button" onClick={() => setSelectedEvent(activity)}>
-                          {eventTimeRangeForDay(activity, day)} {activity.curso_nombre} · {eventRoom(activity)}
-                        </button>
+                        <EventCardButton key={entityKey(activity.id_curso_agendado)} event={activity} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${courseColor(activity.id_curso).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${courseColor(activity.id_curso).surface} ${courseColor(activity.id_curso).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
+                          <span className={`block truncate ${!activity.activo ? 'line-through' : ''}`}>{eventTimeRangeForDay(activity, day)} {activity.curso_nombre} · {eventRoom(activity)}</span>
+                        </EventCardButton>
                       ))}
                       {dayActivities.length > 3 ? <button className="text-left text-xs font-bold text-red-dark" type="button" onClick={() => setSelectedDate(day)}>+{dayActivities.length - 3} más</button> : null}
                     </div>
@@ -752,12 +821,14 @@ export function CalendarPage() {
             <ul className="mt-4 grid divide-y divide-line">
               {upcomingEvents.map((event) => (
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-                  <button className="flex items-start gap-3 text-left" type="button" onClick={() => setSelectedEvent(event)}>
-                    <span className={`mt-1.5 size-3 shrink-0 rounded-full ${courseColor(event.id_curso).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
-                    <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
-                    <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
+                  <EventCardButton event={event} className="text-left" onSelect={() => setSelectedEvent(event)}>
+                    <span className="flex items-start gap-3">
+                      <span className={`mt-1.5 size-3 shrink-0 rounded-full ${courseColor(event.id_curso).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
+                      <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
+                      <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
+                      </span>
                     </span>
-                  </button>
+                  </EventCardButton>
                   <time className="shrink-0 text-sm font-bold text-red-dark">{formatCalendarDate(event.fecha_hora.slice(0, 10), { day: 'numeric', month: 'short' })} · {eventTimeRange(event)}</time>
                 </li>
               ))}
@@ -780,7 +851,7 @@ export function CalendarPage() {
                     <article key={entityKey(event.id_curso_agendado)} className={`rounded-soft border ${courseColor(event.id_curso).border} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${courseColor(event.id_curso).surface} p-4`}>
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
-                          <button className="text-left" type="button" onClick={() => { setSelectedDate(null); setSelectedEvent(event) }}><h3 className="m-0 text-base font-bold text-ink">{event.curso_nombre}</h3></button>
+                          <h3 className="m-0"><EventCardButton event={event} className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
                           <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>
                           <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)} · {eventRoom(event)}</p>
                           <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Sesión modificada' : ''}</p>
@@ -828,7 +899,7 @@ export function CalendarPage() {
                 {shownNotice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{shownNotice}</p> : null}
                 <p className="m-0 text-base font-bold text-red-dark">{eventTimeRange(shownEvent)}</p>
                 <p className="m-0 text-muted">{shownEvent.curso_tema}</p>
-                <EventDescription key={entityKey(shownEvent.id_curso_agendado)} session={shownEvent.descripcion} course={shownEvent.curso_descripcion} />
+                <EventDescription key={`description-${shownEventKey}`} session={shownEvent.descripcion} course={shownEvent.curso_descripcion} />
                 <dl className="grid gap-3 rounded-soft border border-line bg-white/60 p-4 sm:grid-cols-2">
                   <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="mt-1 font-semibold text-ink">{shownEvent.instructor_nombre}</dd></div>
                   <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="mt-1 font-semibold text-ink">{eventRoom(shownEvent)}</dd></div>
@@ -837,7 +908,7 @@ export function CalendarPage() {
                   {shownEvent.id_horario_recurrente ? <div className="sm:col-span-2"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Origen</dt><dd className="mt-1 font-semibold text-ink">{shownEvent.modificado_manualmente ? 'Ocurrencia de horario habitual, modificada individualmente' : 'Ocurrencia de horario habitual'}</dd></div> : null}
                 </dl>
                 <EventParticipation
-                  key={entityKey(shownEvent.id_curso_agendado)}
+                  key={`participation-${shownEventKey}`}
                   event={shownEvent}
                   canParticipate={canParticipate}
                   canChooseInstructorRole={user?.role === 'INSTRUCTOR'}

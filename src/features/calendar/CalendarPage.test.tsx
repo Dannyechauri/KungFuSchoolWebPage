@@ -7,6 +7,7 @@ import { CalendarPage } from './CalendarPage'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -48,6 +49,61 @@ function renderCalendar(role: AuthUser['role'], instructorId?: number) {
 }
 
 describe('CalendarPage', () => {
+  it.each(['Semana', 'Mes', 'Próximas'])('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url.startsWith('/api/calendar/events?')) {
+        const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
+        const day = new Date(Date.parse(`${from}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+        const event = weekEvent(day, 1, 'Actividad con descripción', 18, false)
+        return jsonResponse([{
+          ...event,
+          fecha_hora_fin: `${day}T18:15:00`,
+          descripcion: 'Traer abanico\nY ropa cómoda',
+          curso_descripcion: 'Trabajo de formas',
+        }])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('USER')
+    if (view !== 'Semana') {
+      await user.click(await screen.findByRole('button', { name: view }, { timeout: 3000 }))
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
+    }
+
+    const card = await screen.findByRole('button', { name: /Actividad con descripción/u }, { timeout: 3000 })
+    expect(screen.queryByText('Trabajo de formas')).toBeNull()
+    await user.click(card)
+    expect(card.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Traer abanico Y ropa cómoda')).toBeTruthy()
+    expect(screen.getByText('Trabajo de formas')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await user.click(card)
+    await waitFor(() => expect(card.getAttribute('aria-expanded')).toBe('false'))
+    expect(screen.queryByText('Trabajo de formas')).toBeNull()
+
+    await user.click(card)
+    await user.click(screen.getByRole('heading', { name: 'Agenda de clases y actividades' }))
+    expect(card.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('Trabajo de formas')).toBeNull()
+
+    await user.click(card)
+    await user.keyboard('{Escape}')
+    expect(card.getAttribute('aria-expanded')).toBe('false')
+
+    await user.dblClick(card)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await user.click(card)
+    await user.dblClick(card)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('remarca los eventos del instructor actual y deja intactos los demás', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
@@ -196,16 +252,17 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('INSTRUCTOR', 2)
 
-    await user.click(await screen.findByRole('button', { name: /Clase propia/u }, { timeout: 3000 }))
+    await user.dblClick(await screen.findByRole('button', { name: /Clase propia/u }, { timeout: 3000 }))
     expect(screen.getByRole('button', { name: 'Editar sesión' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
 
-    await user.click(screen.getByRole('button', { name: /Clase ajena/u }))
+    await user.dblClick(screen.getByRole('button', { name: /Clase ajena/u }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Editar sesión' })).toBeNull()
   })
 
   it('oculta la descripción hasta pulsar el botón y la vuelve a ocultar al pulsarlo de nuevo', async () => {
+    const consoleError = vi.spyOn(console, 'error')
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
       if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
@@ -220,7 +277,7 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('USER')
 
-    await user.click(await screen.findByRole('button', { name: /Clase con detalle/u }, { timeout: 3000 }))
+    await user.dblClick(await screen.findByRole('button', { name: /Clase con detalle/u }, { timeout: 3000 }))
     const toggle = await screen.findByRole('button', { name: 'Descripción' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByText('Traer ropa de entrenamiento')).toBeNull()
@@ -233,6 +290,12 @@ describe('CalendarPage', () => {
     await user.click(toggle)
     expect(screen.queryByText('Traer ropa de entrenamiento')).toBeNull()
     expect(screen.queryByText('Formas básicas del estilo')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await user.dblClick(screen.getByRole('button', { name: /Clase con detalle/u }))
+    expect(screen.getAllByRole('button', { name: 'Descripción' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Descripción' }).getAttribute('aria-expanded')).toBe('false')
+    expect(consoleError.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
   })
 
   it('no muestra el botón de descripción cuando la actividad no tiene ninguna', async () => {
@@ -250,7 +313,13 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('USER')
 
-    await user.click(await screen.findByRole('button', { name: /Clase sin detalle/u }, { timeout: 3000 }))
+    const card = await screen.findByRole('button', { name: /Clase sin detalle/u }, { timeout: 3000 })
+    card.focus()
+    await user.keyboard(' ')
+    expect(card.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Sin descripción.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.keyboard('{Enter}')
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Descripción' })).toBeNull()
   })
@@ -280,12 +349,12 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('ADMIN')
 
-    await user.click(await screen.findByRole('button', { name: /Clase activa/u }, { timeout: 3000 }))
+    await user.dblClick(await screen.findByRole('button', { name: /Clase activa/u }, { timeout: 3000 }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Eliminar actividad' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
 
-    await user.click(screen.getByRole('button', { name: /Clase cancelada/u }))
+    await user.dblClick(screen.getByRole('button', { name: /Clase cancelada/u }))
     await user.click(await screen.findByRole('button', { name: 'Eliminar actividad' }))
 
     await waitFor(() => expect(screen.queryByRole('button', { name: /Clase cancelada/u })).toBeNull())
@@ -308,7 +377,7 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('INSTRUCTOR', 2)
 
-    await user.click(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
+    await user.dblClick(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Eliminar actividad' })).toBeNull()
   })
@@ -333,7 +402,7 @@ describe('CalendarPage', () => {
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     renderCalendar('INSTRUCTOR', 2)
-    await user.click(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
+    await user.dblClick(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
     expect(screen.getByRole('button', { name: 'Editar sesión' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Restaurar sesión' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Restaurar sesión' })).toBeNull())

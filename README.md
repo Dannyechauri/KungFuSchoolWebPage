@@ -138,6 +138,8 @@ Las pruebas de interfaz de la prealfa cubren los permisos de navegación, la ges
 
 Las sesiones canceladas pueden editarse sin activarlas y restaurarse desde su detalle si la sala y el instructor están disponibles. El administrador puede eliminarlas definitivamente, incluidos sus asistentes, inscripciones y avisos, sin cancelar su serie; no se volverá a generar esa fecha.
 
+En el calendario, un clic en una actividad expande o contrae su tarjeta y muestra u oculta la descripción de la sesión y del curso. Un clic fuera de la tarjeta también la contrae. Un doble clic abre la ventana de detalle, también si la tarjeta ya está expandida; el cierre con un solo clic espera brevemente para distinguir ambas acciones. Con teclado, Espacio alterna la descripción, Escape la contrae y Enter abre el detalle.
+
 «Añadir instructor» crea una ficha de alumno con la opción de instructor marcada. Si no se indica correo se genera uno ficticio `nombre@wushu.com`, añadiendo un número si ya existe. Los instructores anteriores sin alumno reciben una ficha y una contraseña aleatoria: un administrador debe establecerles una contraseña antes de que puedan iniciar sesión.
 
 El entorno se ha comprobado localmente en macOS. La instalación y ejecución en Windows siguen pendientes de validación real.
