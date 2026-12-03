@@ -8,7 +8,6 @@ type Profile = {
   student: {
     id: number
     name: string
-    enrollmentNumber: string
     email: string | null
     birthDate: string | null
     joinedOn: string
@@ -389,7 +388,6 @@ export function ProfilePage() {
         <PanelCard className="p-6">
           <h2 className="m-0 text-xl font-bold text-ink">Datos personales</h2>
           <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-            <DataItem label="Matrícula" value={student.enrollmentNumber} />
             <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
             <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
             <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />

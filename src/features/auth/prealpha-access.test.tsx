@@ -123,7 +123,7 @@ describe('acceso de prealfa en la web', () => {
     mockedFetch.mockImplementation((url: string) => {
       if (url.endsWith('/api/auth/me')) return Promise.resolve(jsonResponse(sessionFor('USER')))
       if (url.endsWith('/api/me/profile')) return Promise.resolve(jsonResponse({
-        student: { id: 7, name: 'Marc Soler', enrollmentNumber: 'WS-002', email: 'marc@example.invalid', birthDate: '2001-05-09', joinedOn: '2020-09-01', active: true, isInstructor: false },
+        student: { id: 7, name: 'Marc Soler', email: 'marc@example.invalid', birthDate: '2001-05-09', joinedOn: '2020-09-01', active: true, isInstructor: false },
         grade: { id: 3, name: 'Cinta Verde', beltColor: 'Verde', order: 3, requiredForms: 2 },
         knownForms: [{ id: 11, name: 'Wu Bu Quan', description: 'Cinco pasos', style: 'Changquan', learnedOn: '2021-02-15' }],
         gradeForms: [
@@ -142,7 +142,7 @@ describe('acceso de prealfa en la web', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
-    expect(screen.getByText('WS-002')).toBeTruthy()
+    expect(screen.queryByText('Matrícula')).toBeNull()
     expect(screen.getByText('Aprendida el 15 de febrero de 2021')).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
     expect(screen.getByText('Pendiente')).toBeTruthy()

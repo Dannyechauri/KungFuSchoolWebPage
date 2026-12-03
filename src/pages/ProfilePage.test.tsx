@@ -10,7 +10,7 @@ afterEach(() => {
 
 function profile(learning: { percent: number; updatedOn: string } | null) {
   return {
-    student: { id: 1, name: 'Marc Soler', enrollmentNumber: 'A-02', email: null, birthDate: null, joinedOn: '2024-01-10', active: true, isInstructor: false, mainStyle: { id: 3, name: 'Shaolin' } },
+    student: { id: 1, name: 'Marc Soler', email: null, birthDate: null, joinedOn: '2024-01-10', active: true, isInstructor: false, mainStyle: { id: 3, name: 'Shaolin' } },
     grade: { id: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, requiredForms: 2, style: { id: 3, name: 'Shaolin' } },
     knownForms: [
       { id: 9, name: 'Forma anterior', description: null, style: 'Ving Tsun', learnedOn: '2024-03-10' },
