@@ -825,7 +825,10 @@ export function DataManagementPage() {
 
   async function deleteRow(row: Row) {
     // Las tablas con clave de varias columnas (como alumno_forma) necesitan todas.
-    if (!primaryKeyColumns(columns).length || !window.confirm('¿Eliminar este registro?')) return
+    const confirmation = table === 'alumnos'
+      ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
+      : '¿Eliminar este registro?'
+    if (!primaryKeyColumns(columns).length || !window.confirm(confirmation)) return
     try {
       await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(rowId(row, columns))}`, { method: 'DELETE' })
       setIsLoading(true)
