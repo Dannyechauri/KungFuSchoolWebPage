@@ -34,6 +34,12 @@ function installApi(
   fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
     const url = String(input)
     if (url.endsWith('/api/database/tables')) return jsonResponse(tables)
+    const impactMatch = /\/api\/database\/instructors\/(\d+)\/deletion-impact$/u.exec(url)
+    if (impactMatch) {
+      const hasAssignments = [...(rows.cursos_agendados ?? []), ...(rows.horarios_recurrentes ?? [])]
+        .some((row) => String(row.id_instructor) === impactMatch[1])
+      return jsonResponse({ hasAssignments })
+    }
     const commentsMatch = /\/api\/database\/students\/(\d+)\/comments(?:\/(\d+))?$/u.exec(url)
     if (commentsMatch) {
       const studentId = commentsMatch[1]!
@@ -160,6 +166,41 @@ afterEach(() => {
 })
 
 describe('gestión amigable de datos', () => {
+  it('avisa antes de eliminar un instructor con cursos y respeta la cancelación', async () => {
+    const writes = installApi(
+      ['instructores'],
+      { instructores: [textColumn('id_instructor', true), textColumn('nombre')] },
+      { instructores: [{ id_instructor: 12, nombre: 'Chen Wei' }], cursos_agendados: [{ id_instructor: 12 }] },
+    )
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('confirm', confirm)
+    const user = userEvent.setup()
+    renderAdminPage()
+    await user.click(await screen.findByRole('button', { name: 'Instructores' }))
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Chen Wei' }))
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Se eliminarán sus sesiones y horarios'))
+    expect(writes).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Eliminar Chen Wei' }))
+    await waitFor(() => expect(writes).toContainEqual(expect.objectContaining({ table: 'instructores', method: 'DELETE', id: '12' })))
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('confirmAssignments=true'), expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it('mantiene la confirmación habitual si el instructor no tiene cursos', async () => {
+    installApi(
+      ['instructores'],
+      { instructores: [textColumn('id_instructor', true), textColumn('nombre')] },
+      { instructores: [{ id_instructor: 13, nombre: 'Sin cursos' }] },
+    )
+    const confirm = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirm)
+    const user = userEvent.setup()
+    renderAdminPage()
+    await user.click(await screen.findByRole('button', { name: 'Instructores' }))
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Sin cursos' }))
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith('¿Eliminar este registro?'))
+  })
+
   it('al añadir un instructor crea un alumno con el indicador marcado', async () => {
     const writes = installApi(
       ['alumnos', 'instructores'],

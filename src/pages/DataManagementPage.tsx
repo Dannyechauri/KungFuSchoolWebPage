@@ -825,12 +825,20 @@ export function DataManagementPage() {
 
   async function deleteRow(row: Row) {
     // Las tablas con clave de varias columnas (como alumno_forma) necesitan todas.
-    const confirmation = table === 'alumnos'
-      ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
-      : '¿Eliminar este registro?'
-    if (!primaryKeyColumns(columns).length || !window.confirm(confirmation)) return
+    if (!primaryKeyColumns(columns).length) return
     try {
-      await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(rowId(row, columns))}`, { method: 'DELETE' })
+      const id = encodeURIComponent(rowId(row, columns))
+      const impact = table === 'instructores'
+        ? await apiRequest<{ hasAssignments: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
+        : null
+      const confirmation = table === 'alumnos'
+        ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
+        : impact?.hasAssignments
+          ? 'Este instructor está asignado a uno o más cursos o tiene historial. ¿Está seguro de que desea eliminarlo? Se eliminarán sus sesiones y horarios, incluido su historial y las participaciones de otras personas, y sus participaciones futuras como instructor.'
+          : '¿Eliminar este registro?'
+      if (!window.confirm(confirmation)) return
+      const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
+      await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${id}${query}`, { method: 'DELETE' })
       setIsLoading(true)
       setReloadVersion((version) => version + 1)
     } catch (deleteError) {
