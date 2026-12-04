@@ -43,7 +43,7 @@ import {
   weekDateKeys,
 } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState, CalendarView } from './calendarNavigation'
-import { courseColor, dayEvents, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
+import { dayEvents, eventColor, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
 import { MobileAgenda, MobileMonth } from './MobileCalendar'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
@@ -168,7 +168,7 @@ function EventCardButton({ event, onSelect, compact = false, className = '', chi
 
 function CalendarEventCard({ event, instructorId, onSelect, compact = false, showTooltip = false }: { event: CalendarEvent; instructorId?: number | null; onSelect: () => void; compact?: boolean; showTooltip?: boolean }) {
   const [tooltip, setTooltip] = useState<{ left: number; top: number } | null>(null)
-  const color = courseColor(event.id_curso)
+  const color = eventColor(event)
   const assignedToCurrentInstructor = isCurrentInstructor(event, instructorId)
   const duration = minutesOfDateTime(event.fecha_hora_fin) - minutesOfDateTime(event.fecha_hora)
   const compactLabel = compact && duration < 55
@@ -897,7 +897,7 @@ export function CalendarPage() {
                     </div>
                     <div className="mt-2 grid gap-1">
                       {dayActivities.slice(0, 3).map((activity) => (
-                        <EventCardButton key={entityKey(activity.id_curso_agendado)} event={activity} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${courseColor(activity.id_curso).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${courseColor(activity.id_curso).surface} ${courseColor(activity.id_curso).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
+                        <EventCardButton key={entityKey(activity.id_curso_agendado)} event={activity} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${eventColor(activity).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${eventColor(activity).surface} ${eventColor(activity).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
                           <span className={`block truncate ${!activity.activo ? 'line-through' : ''}`}>{eventTimeRangeForDay(activity, day)} {activity.curso_nombre} · {eventRoom(activity)}</span>
                         </EventCardButton>
                       ))}
@@ -921,7 +921,7 @@ export function CalendarPage() {
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
                   <EventCardButton event={event} className="text-left" onSelect={() => setSelectedEvent(event)}>
                     <span className="flex items-start gap-3">
-                      <span className={`mt-1.5 size-3 shrink-0 rounded-full ${courseColor(event.id_curso).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
+                      <span className={`mt-1.5 size-3 shrink-0 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
                       <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
                       <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
                       </span>
@@ -947,7 +947,7 @@ export function CalendarPage() {
               {!activitiesForSelectedDate.length ? <p className="mt-5 text-sm text-muted">No hay actividades para este día y filtro.</p> : (
                 <div className="mt-5 grid gap-3">
                   {activitiesForSelectedDate.map((event) => (
-                    <article key={entityKey(event.id_curso_agendado)} className={`rounded-soft border ${courseColor(event.id_curso).border} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${courseColor(event.id_curso).surface} p-4`}>
+                    <article key={entityKey(event.id_curso_agendado)} className={`rounded-soft border ${eventColor(event).border} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${eventColor(event).surface} p-4`}>
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
                           <h3 className="m-0"><EventCardButton event={event} className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
@@ -983,7 +983,7 @@ export function CalendarPage() {
               </button>
             ) : null}
             <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
-              <span className={`block h-1.5 rounded-full ${courseColor(shownEvent.id_curso).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
+              <span className={`block h-1.5 rounded-full ${eventColor(shownEvent).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h2 id="selected-event-title" className="m-0 text-2xl font-bold text-ink">{shownEvent.curso_nombre}</h2>

@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CalendarEvent } from './calendarApi'
+import { dayPart } from './calendarDisplay'
 import { MobileAgenda } from './MobileCalendar'
 
 afterEach(cleanup)
@@ -72,5 +73,31 @@ describe('MobileAgenda', () => {
     expect(headings[0]).toMatch(/^Hoy · /u)
     expect(headings[1]).toMatch(/^Mañana · /u)
     expect(headings[2]).toMatch(/2094$/u)
+  })
+
+  it('pone un curso de varios días como franja en cada día que ocupa', () => {
+    render(
+      <MobileAgenda
+        todayKey="2093-03-10"
+        hasMore={false}
+        onMore={vi.fn()}
+        onOpen={vi.fn()}
+        events={[
+          event(1, 'Clase del viernes', '2093-03-13T18:00:00'),
+          event(2, 'Seminario', '2093-03-14T10:00:00', { tipo_curso: 'CURSO_ESPECIAL', fecha_hora_fin: '2093-03-15T14:00:00' }),
+        ]}
+      />,
+    )
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Ver Seminario, Desde 10:00' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ver Seminario, Hasta 14:00' })).toBeTruthy()
+  })
+})
+
+describe('dayPart', () => {
+  it('colorea por la luz del día y los cursos especiales aparte', () => {
+    const at = (hour: string, tipo_curso: CalendarEvent['tipo_curso'] = 'HABITUAL') => dayPart({ fecha_hora: `2093-03-10T${hour}:00:00`, tipo_curso })
+    expect([at('07'), at('11'), at('12'), at('15'), at('16'), at('19'), at('20'), at('22'), at('18', 'CURSO_ESPECIAL')])
+      .toEqual(['morning', 'morning', 'midday', 'midday', 'afternoon', 'afternoon', 'night', 'night', 'special'])
   })
 })
