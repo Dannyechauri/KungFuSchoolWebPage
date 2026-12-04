@@ -22,6 +22,8 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
+import { eventColor, isMultiDay } from '../features/calendar/calendarDisplay'
+import { formatCalendarDate } from '../features/calendar/calendarDate'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -128,9 +130,12 @@ export function TodayPage() {
     [isInstructor, instructorId],
   )
 
-  const upcoming = useMemo(() => events
+  const visible = useMemo(() => events
     .filter((event) => event.activo && new Date(event.fecha_hora_fin) > now && (event.estado_instructor === 'ACEPTADO' || teaches(event)))
     .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)), [events, now, teaches])
+  // Los cursos de varios días (p. ej. de sábado a domingo) van en su propia franja, no como «clase».
+  const upcoming = useMemo(() => visible.filter((event) => !isMultiDay(event)), [visible])
+  const longCourses = useMemo(() => visible.filter(isMultiDay), [visible])
 
   // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
   // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
@@ -295,7 +300,8 @@ export function TodayPage() {
       ) : null}
 
       {!loading && hero ? (
-        <PanelCard className="grid gap-1.5 p-5">
+        <PanelCard className="relative grid gap-1.5 overflow-hidden p-5 pl-6">
+          <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {teaches(hero) ? `Das clase ${dayLabel(new Date(hero.fecha_hora), now)}` : hero.mi_participacion ? `Tu próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}` : `Próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}`}
           </p>
@@ -329,6 +335,26 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
+      {!loading && longCourses.length ? (
+        <section className="grid gap-2" aria-label="Cursos especiales">
+          {longCourses.map((event) => {
+            const color = eventColor(event)
+            const from = formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'short', day: 'numeric' })
+            const to = formatCalendarDate(event.fecha_hora_fin.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })
+            return (
+              <button key={entityKey(event.id_curso_agendado)} className={`flex min-h-12 items-center gap-3 rounded-soft border px-4 py-2 text-left ${color.surface} ${color.border} ${color.text}`} type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                <span className={`size-2.5 shrink-0 rounded-full ${color.marker}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <strong className="block truncate text-sm">{event.curso_nombre}</strong>
+                  <small className="block text-xs">Curso especial · {from} – {to}{event.mi_participacion ? ' · ✓ Vas' : ''}</small>
+                </span>
+                <span className="text-xl leading-none" aria-hidden="true">›</span>
+              </button>
+            )
+          })}
+        </section>
+      ) : null}
+
       {!loading && rest.length ? (
         <PanelCard className="p-5">
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Próximos días</p>
@@ -336,7 +362,8 @@ export function TodayPage() {
             {rest.map((event) => {
               const date = new Date(event.fecha_hora)
               return (
-                <li key={entityKey(event.id_curso_agendado)} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+                <li key={entityKey(event.id_curso_agendado)} className="grid grid-cols-[0.25rem_2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+                  <span className={`h-9 w-1 rounded-full ${eventColor(event).marker}`} aria-hidden="true" />
                   <span className="text-center text-xs font-black uppercase leading-tight text-muted">
                     {shortDay.format(date).replace('.', '')}
                     <b className="block text-lg text-ink">{date.getDate()}</b>
@@ -348,7 +375,7 @@ export function TodayPage() {
                     </small>
                   </button>
                   {askSeriesFor === entityKey(event.id_curso_agendado) ? (
-                    <div className="col-span-3 mt-2">{attendance(event, true)}</div>
+                    <div className="col-span-4 mt-2">{attendance(event, true)}</div>
                   ) : <span className="justify-self-end">{attendance(event, true)}</span>}
                 </li>
               )

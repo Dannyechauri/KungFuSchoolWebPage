@@ -3,21 +3,37 @@ import { entityKey } from './calendarApi'
 import { eventOverlapsDay, formatCalendarDate, formatTime } from './calendarDate'
 
 // Funciones de presentación compartidas por el calendario de ordenador y el del móvil.
-export const courseColors = [
-  { surface: 'bg-red/10', border: 'border-red/25', text: 'text-red-dark', marker: 'bg-red' },
-  { surface: 'bg-gold/20', border: 'border-gold/50', text: 'text-ink', marker: 'bg-gold' },
-  { surface: 'bg-green-100', border: 'border-green-200', text: 'text-green-900', marker: 'bg-green-600' },
-  { surface: 'bg-blue-100', border: 'border-blue-200', text: 'text-blue-900', marker: 'bg-blue-600' },
-  { surface: 'bg-purple-100', border: 'border-purple-200', text: 'text-purple-900', marker: 'bg-purple-600' },
-  { surface: 'bg-orange-100', border: 'border-orange-200', text: 'text-orange-900', marker: 'bg-orange-600' },
-  { surface: 'bg-teal-100', border: 'border-teal-200', text: 'text-teal-900', marker: 'bg-teal-600' },
-]
+// Colores por la luz del día (hora de inicio): de un vistazo se ve si una clase es de mañana,
+// mediodía, tarde o noche. Los cursos especiales van en verde jade, para que contrasten.
+export type DayPart = 'morning' | 'midday' | 'afternoon' | 'night' | 'special'
 
-export function courseColor(courseId: CalendarEvent['id_curso']) {
-  let hash = 2_166_136_261
-  for (const character of entityKey(courseId)) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
-  return courseColors[(hash >>> 0) % courseColors.length]!
+export const dayPartColors: Record<DayPart, { label: string; surface: string; border: string; text: string; marker: string }> = {
+  morning: { label: 'Mañana', surface: 'bg-[#fdf3cf]', border: 'border-[#f2b705]/60', text: 'text-[#6b4f00]', marker: 'bg-[#f2b705]' },
+  midday: { label: 'Mediodía', surface: 'bg-[#fde6d2]', border: 'border-[#ef7d1a]/60', text: 'text-[#8a3f00]', marker: 'bg-[#ef7d1a]' },
+  afternoon: { label: 'Tarde', surface: 'bg-[#f9dde7]', border: 'border-[#c8457a]/60', text: 'text-[#7c1f47]', marker: 'bg-[#c8457a]' },
+  night: { label: 'Noche', surface: 'bg-[#e0e4f7]', border: 'border-[#3f51b5]/60', text: 'text-[#25306e]', marker: 'bg-[#3f51b5]' },
+  special: { label: 'Curso especial', surface: 'bg-[#d5f3e6]', border: 'border-[#0e9f6e]/60', text: 'text-[#065f46]', marker: 'bg-[#0e9f6e]' },
 }
+
+export const dayPartOrder: DayPart[] = ['morning', 'midday', 'afternoon', 'night', 'special']
+
+export function dayPart(event: Pick<CalendarEvent, 'tipo_curso' | 'fecha_hora'>): DayPart {
+  if (event.tipo_curso === 'CURSO_ESPECIAL') return 'special'
+  const hour = Number(event.fecha_hora.slice(11, 13))
+  return hour < 12 ? 'morning' : hour < 16 ? 'midday' : hour < 20 ? 'afternoon' : 'night'
+}
+
+export function eventColor(event: Pick<CalendarEvent, 'tipo_curso' | 'fecha_hora'>) {
+  return dayPartColors[dayPart(event)]
+}
+
+/** Dura más de un día (p. ej. un curso especial de sábado a domingo). */
+export function isMultiDay(event: Pick<CalendarEvent, 'fecha_hora' | 'fecha_hora_fin'>) {
+  return event.fecha_hora.slice(0, 10) !== event.fecha_hora_fin.slice(0, 10)
+}
+
+/** Leyenda de una línea con los colores. */
+export const colorLegend = dayPartOrder.map((part) => ({ part, ...dayPartColors[part] }))
 
 export function isCurrentInstructor(event: CalendarEvent, instructorId: number | null | undefined) {
   return instructorId !== null && instructorId !== undefined && entityKey(event.id_instructor) === entityKey(instructorId)
