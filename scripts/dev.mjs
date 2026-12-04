@@ -1,6 +1,6 @@
 import { createServer as createNetServer } from 'node:net';
 import { existsSync, readFileSync } from 'node:fs';
-import { userInfo } from 'node:os';
+import { networkInterfaces, userInfo } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,16 @@ const SEED_VERSION = 'school-data-v6-multi-session-courses';
 const FRONT_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BACKEND_DIRECTORY = path.resolve(FRONT_DIRECTORY, '../KungFuBackendService/backend-service');
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+// Con --lan, la web y el backend aceptan conexiones de otros dispositivos de la red
+// (p. ej. el móvil por la wifi). Sin él, solo desde este ordenador.
+const LAN = process.argv.includes('--lan');
+const LISTEN_HOST = LAN ? '0.0.0.0' : '127.0.0.1';
+
+function lanAddresses() {
+  return Object.values(networkInterfaces()).flat()
+    .filter((address) => address && address.family === 'IPv4' && !address.internal)
+    .map((address) => address.address);
+}
 
 let backendProcess;
 let viteServer;
@@ -117,6 +127,7 @@ function startBackend(configuration) {
   const environment = {
     ...process.env,
     NODE_ENV: 'development',
+    HOST: LISTEN_HOST,
     PORT: '8080',
     DATABASE_URL: databaseUrl.toString(),
     DB_HOST: configuration.host,
@@ -371,9 +382,17 @@ async function seedDatabase(configuration) {
 }
 
 async function startFrontend() {
-  viteServer = await createViteServer({ root: FRONT_DIRECTORY, server: { host: '127.0.0.1', port: 8000, strictPort: true } });
+  // Desde otro dispositivo, 127.0.0.1 no es este ordenador y el backend solo admite
+  // CORS de 127.0.0.1:8000: en --lan la web usa siempre el proxy /api de Vite,
+  // aunque el .env.local defina VITE_API_URL (las variables del proceso tienen prioridad).
+  if (LAN) process.env.VITE_API_URL = '';
+  viteServer = await createViteServer({ root: FRONT_DIRECTORY, server: { host: LISTEN_HOST, port: 8000, strictPort: true } });
   await viteServer.listen();
   console.log('\nAplicación disponible en http://127.0.0.1:8000');
+  if (LAN) {
+    for (const address of lanAddresses()) console.log(`Desde otros dispositivos de tu red: http://${address}:8000`);
+    console.log('Modo --lan activo: cualquiera conectado a esta wifi puede abrir la web. Úsalo solo en redes de confianza y ciérralo con Ctrl+C al terminar.');
+  }
   console.log(`Base activa: ${DATABASE_NAME}`);
   console.log('Acceso de demostración: admin@wushu.test / WushuDemo2026!');
   console.log('Alumnos e instructores: su correo y su nombre en minúsculas, sin acentos ni espacios (p. ej. chen.wei@wushu.test / chenwei).');
