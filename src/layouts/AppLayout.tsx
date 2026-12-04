@@ -135,7 +135,14 @@ export function AppLayout() {
         <div className="flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8">
           <img className="size-11 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
-            <strong className="block truncate text-base lg:hidden">{currentItem?.label ?? 'Instituto de Wushu'}</strong>
+            {/* En la pantalla principal (Hoy, o Inicio del admin), el nombre de la escuela en dos líneas,
+                como en la barra lateral del ordenador; en el resto, el nombre de la sección. */}
+            {!currentItem || currentItem === centerItem ? (
+              <span className="block lg:hidden">
+                <strong className="block truncate text-base leading-tight">Instituto de Wushu</strong>
+                <span className="block truncate text-sm leading-tight text-cream-muted">de Barcelona</span>
+              </span>
+            ) : <strong className="block truncate text-base lg:hidden">{currentItem.label}</strong>}
             <strong className="hidden text-base lg:block">Instituto de Wushu</strong>
             <span className="hidden text-sm text-cream-muted lg:block">Barcelona</span>
           </div>
