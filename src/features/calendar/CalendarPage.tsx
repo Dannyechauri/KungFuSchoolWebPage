@@ -453,6 +453,14 @@ export function CalendarPage() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [selectedDate, selectedEvent])
 
+  // Con el detalle abierto, la página de detrás no se desplaza.
+  useEffect(() => {
+    if (!selectedEvent) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previous }
+  }, [selectedEvent])
+
   const [rooms, setRooms] = useState<CalendarRoom[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [cancellationNotifications, setCancellationNotifications] = useState<CancellationNotification[]>([])
@@ -945,17 +953,25 @@ export function CalendarPage() {
 
       {shownEvent ? (
         // Móvil: hoja que sube desde abajo, por encima del menú. Ordenador: ventana centrada.
-        <div className={`fixed inset-0 z-50 grid bg-ink/55 ${mobile ? 'items-end' : 'place-items-center p-4'}`} role="presentation" onClick={closeEvent}>
-          <div className={mobile ? 'w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal="true" aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
-            <PanelCard className={`overflow-y-auto p-5 shadow-xl md:p-6 ${mobile ? 'max-h-[88dvh] rounded-b-none pb-[calc(1.25rem+env(safe-area-inset-bottom))]' : 'max-h-[88vh]'}`}>
-              {mobile ? <span className="mx-auto -mt-2 mb-3 block h-1.5 w-11 rounded-full bg-line" aria-hidden="true" /> : null}
+        // Móvil: pantalla completa y opaca, como al abrir un elemento en una app (se vuelve con «‹ Volver»).
+        // Ordenador: ventana centrada (se cierra con × o tocando fuera).
+        <div className={mobile ? 'fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
+          <div className={mobile ? 'min-h-full w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal="true" aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
+            {mobile ? (
+              <div className="sticky top-0 z-10 flex items-center bg-sidebar px-2 pt-[env(safe-area-inset-top)] text-cream">
+                <button className="flex min-h-12 items-center gap-1 px-2 font-bold" type="button" onClick={closeEvent} aria-label="Volver">
+                  <span className="text-2xl leading-none" aria-hidden="true">‹</span> Volver
+                </button>
+              </div>
+            ) : null}
+            <PanelCard className={mobile ? 'min-h-full rounded-none border-0 bg-transparent p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-none' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
               <span className={`block h-1.5 rounded-full ${courseColor(shownEvent.id_curso).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h2 id="selected-event-title" className="m-0 text-2xl font-bold text-ink">{shownEvent.curso_nombre}</h2>
                   <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownEvent)}</p>
                 </div>
-                <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={closeEvent} aria-label="Cerrar detalle de la actividad">×</button>
+                {mobile ? null : <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={closeEvent} aria-label="Cerrar">×</button>}
               </div>
               {editScope ? (
                 <div className="mt-5">
@@ -977,14 +993,16 @@ export function CalendarPage() {
                 {shownNotice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{shownNotice}</p> : null}
                 {!shownEvent.activo ? <p className="m-0 rounded-soft bg-line p-3 font-bold text-muted">Esta clase está cancelada.</p> : null}
                 {shownEvent.activo && shownEvent.estado_instructor === 'PENDIENTE' ? <p className="m-0 rounded-soft bg-gold/20 p-3 font-bold text-ink">Pendiente de que el instructor la acepte.</p> : null}
-                <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Datos de la clase">
-                  <li className="rounded-full bg-canvas px-3 py-1 font-semibold text-ink">{eventRoom(shownEvent)}</li>
-                  <li className="rounded-full bg-canvas px-3 py-1 font-semibold text-ink">{isCurrentInstructor(shownEvent, user?.instructorId) ? 'Das esta clase' : shownEvent.instructor_nombre}</li>
-                  <li className="rounded-full bg-canvas px-3 py-1 font-semibold text-ink">
-                    {shownEvent.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long' })}` : shownEvent.tipo_curso === 'HABITUAL' ? 'Clase suelta' : 'Curso especial'}
-                  </li>
-                  {canManage && shownEvent.modificado_manualmente ? <li className="rounded-full bg-gold/20 px-3 py-1 font-semibold text-ink">Sesión modificada</li> : null}
-                </ul>
+                {/* Lo principal destacado (sala e instructor) y, debajo y más discreto, cuándo se repite. */}
+                <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-soft border border-line bg-line">
+                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{eventRoom(shownEvent)}</dd></div>
+                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{isCurrentInstructor(shownEvent, user?.instructorId) ? 'Tú' : shownEvent.instructor_nombre}</dd></div>
+                </dl>
+                <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                  <span aria-hidden="true">↻</span>
+                  {shownEvent.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long' })}` : shownEvent.tipo_curso === 'HABITUAL' ? 'Clase suelta, no se repite' : 'Curso especial'}
+                  {canManage && shownEvent.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Sesión modificada</span> : null}
+                </p>
                 {shownEvent.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.descripcion}</p></section> : null}
                 {shownEvent.curso_descripcion || shownEvent.curso_tema ? (
                   <section>
@@ -1022,7 +1040,6 @@ export function CalendarPage() {
                 {!mobile && canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
                 {!mobile && canManage && shownEvent.puede_modificar && shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
                 {!mobile && user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
-                <button className={`${buttonClass} border border-line text-muted`} type="button" onClick={closeEvent}>Cerrar</button>
                 {deleteError ? <p className="m-0 w-full text-sm font-bold text-red-dark" role="alert">{deleteError}</p> : null}
               </div>
               )}

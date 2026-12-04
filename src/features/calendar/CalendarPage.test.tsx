@@ -79,7 +79,9 @@ describe('CalendarPage', () => {
 
     await user.click(cards[0]!)
     expect(screen.getByRole('dialog', { name: 'Sesión temprana' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    // En el móvil el detalle ocupa la pantalla y se sale con «Volver» (una sola forma de cerrar).
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Volver' }))
 
     vi.stubGlobal('innerWidth', 1024)
     fireEvent(window, new Event('resize'))
