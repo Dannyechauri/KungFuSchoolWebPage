@@ -82,9 +82,9 @@ export function AppLayout() {
         }
       }}>
         <div className="flex items-center gap-3 lg:pb-8">
-          <img className="size-10 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wu-shu de Barcelona" />
+          <img className="size-10 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
-            <strong className="block text-base">Instituto de Wu-shu</strong>
+            <strong className="block text-base">Instituto de Wushu</strong>
             <span className="block text-sm text-cream-muted">Barcelona</span>
           </div>
           <button ref={menuButtonRef} className="min-h-11 shrink-0 rounded-soft border border-white/25 px-3 text-sm font-bold lg:hidden" type="button" aria-expanded={menuOpen} aria-controls="app-navigation" onClick={() => setMenuOpen((current) => !current)}>

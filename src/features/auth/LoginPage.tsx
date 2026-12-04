@@ -26,9 +26,9 @@ export function LoginPage() {
     <main className="grid min-h-screen place-items-center p-6">
       <section className="w-full max-w-md rounded-panel border border-line bg-paper/90 p-7 shadow-panel">
         <div className="flex items-center gap-4">
-          <img className="size-16 object-contain" src="/logo-instituto-wushu.png" alt="Instituto de Wu-shu de Barcelona" />
+          <img className="size-16 object-contain" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div>
-            <h1 className="m-0 text-2xl font-bold text-ink">Instituto de Wu{'\u2011'}shu</h1>
+            <h1 className="m-0 text-2xl font-bold text-ink">Instituto de Wushu</h1>
           </div>
         </div>
 
