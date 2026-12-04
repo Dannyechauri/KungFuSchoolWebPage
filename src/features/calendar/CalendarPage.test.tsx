@@ -320,7 +320,7 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('button', { name: 'Editar sesión' })).toBeNull()
   })
 
-  it('oculta la descripción hasta pulsar el botón y la vuelve a ocultar al pulsarlo de nuevo', async () => {
+  it('muestra la descripción de la clase y la del curso sin tener que desplegarlas', async () => {
     const consoleError = vi.spyOn(console, 'error')
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
@@ -337,23 +337,13 @@ describe('CalendarPage', () => {
     renderCalendar('USER')
 
     await user.dblClick(await screen.findByRole('button', { name: /Clase con detalle/u }, { timeout: 3000 }))
-    const toggle = await screen.findByRole('button', { name: 'Descripción' })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Traer ropa de entrenamiento')).toBeNull()
-
-    await user.click(toggle)
-    expect(screen.getByText('Traer ropa de entrenamiento')).toBeTruthy()
-    expect(screen.getByText('Formas básicas del estilo')).toBeTruthy()
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-
-    await user.click(toggle)
-    expect(screen.queryByText('Traer ropa de entrenamiento')).toBeNull()
-    expect(screen.queryByText('Formas básicas del estilo')).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
-    await user.dblClick(screen.getByRole('button', { name: /Clase con detalle/u }))
-    expect(screen.getAllByRole('button', { name: 'Descripción' })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Descripción' }).getAttribute('aria-expanded')).toBe('false')
+    const dialog = await screen.findByRole('dialog', { name: 'Clase con detalle' })
+    expect(dialog.textContent).toContain('Sobre esta clase')
+    expect(dialog.textContent).toContain('Traer ropa de entrenamiento')
+    expect(dialog.textContent).toContain('Sobre el curso')
+    expect(dialog.textContent).toContain('Formas básicas del estilo')
+    expect(screen.queryByRole('button', { name: 'Descripción' })).toBeNull()
+    expect(dialog.textContent).not.toContain('Origen')
     expect(consoleError.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
   })
 
