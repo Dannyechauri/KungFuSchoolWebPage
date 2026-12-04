@@ -7,12 +7,15 @@ import { canViewSchoolData, hasOwnProfile } from '../features/auth/permissions'
 import { version } from '../../package.json'
 import { features } from '../config/features'
 
+// Iconos en chino tradicional (como el escudo): 今 hoy (今日), 館 escuela (武館), 曆 calendario (日曆),
+// 功 mérito (功夫), 我 lo mío (我的), 錄 registro. Para el ticket C: 徒 alumnos (徒弟), 管 gestión (管理).
 const navigationItems = {
+  today: { to: '/', label: 'Hoy', icon: '今' },
   home: { to: '/', label: 'Inicio', icon: '館' },
-  calendar: { to: '/calendario', label: 'Calendario', icon: '日' },
+  calendar: { to: '/calendario', label: 'Calendario', icon: '曆' },
   performance: { to: '/mi-desempeno', label: 'Mi rendimiento', icon: '功' },
-  profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '形' },
-  data: { to: '/datos', label: 'Datos', icon: '録' },
+  profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '我' },
+  data: { to: '/datos', label: 'Datos', icon: '錄' },
 }
 
 export function AppLayout() {
@@ -66,13 +69,21 @@ export function AppLayout() {
   const pendingCalendarNotices = (canConfirm ? pendingCancellationNotices : 0) + pendingEventNotices
   const hasPendingCancellationNotices = pendingCalendarNotices > 0
   const hasPendingPromotionNotices = canConfirm && pendingPromotionNotices > 0
+  // Orden de la barra lateral (ordenador). En el móvil el menú tiene 3 opciones con la central
+  // («Hoy» o, para el admin, «Inicio») más grande: Calendario · central · la tercera.
+  const centerItem = user?.role === 'ADMIN' ? navigationItems.home : navigationItems.today
+  const isInstructor = user?.role === 'INSTRUCTOR'
   const items = [
-    ...(user?.role === 'ADMIN' ? [navigationItems.home] : []),
-    ...(hasOwnProfile(user?.role) ? [navigationItems.profile] : []),
+    centerItem,
     navigationItems.calendar,
+    ...(hasOwnProfile(user?.role) ? [navigationItems.profile] : []),
     ...(features.performance ? [navigationItems.performance] : []),
     ...(canViewSchoolData(user?.role) ? [navigationItems.data] : []),
   ]
+  // El instructor tiene su ficha en el botón de las iniciales cuando está en el móvil.
+  const hiddenOnMobile = (item: (typeof items)[number]) => isInstructor && item === navigationItems.profile
+  const mobileOrder = (item: (typeof items)[number]) =>
+    item === navigationItems.calendar ? 'order-1' : item === centerItem ? 'order-2' : 'order-3'
 
   const currentItem = items.find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))
   const initials = (user?.displayName ?? '')
@@ -111,7 +122,7 @@ export function AppLayout() {
           </div>
           <button
             ref={accountButtonRef}
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-sm font-black text-ink lg:hidden"
+            className="relative grid size-10 shrink-0 place-items-center rounded-full bg-gold text-sm font-black text-ink lg:hidden"
             type="button"
             aria-label="Cuenta"
             aria-expanded={accountOpen}
@@ -119,6 +130,7 @@ export function AppLayout() {
             onClick={() => setAccountOpen((open) => !open)}
           >
             {initials}
+            {isInstructor && hasPendingPromotionNotices ? <span className="absolute top-0 right-0 size-2.5 rounded-full bg-red ring-2 ring-sidebar" aria-label="Tienes un aviso en tu ficha" /> : null}
           </button>
         </div>
 
@@ -135,7 +147,8 @@ export function AppLayout() {
                 end={item.to === '/'}
                 onClick={() => setAccountOpen(false)}
                 className={({ isActive }) =>
-                  `relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                  `${mobileOrder(item)} ${hiddenOnMobile(item) ? 'max-lg:hidden' : ''} relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:order-none lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                    item === centerItem ? 'max-lg:-mt-6 max-lg:text-gold' : ''} ${
                     count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
                   }`
@@ -143,7 +156,8 @@ export function AppLayout() {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'}`} aria-hidden="true">
+                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'} ${
+                      item === centerItem ? 'max-lg:size-14 max-lg:rounded-full max-lg:bg-gold max-lg:text-2xl max-lg:text-ink max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)] max-lg:ring-4 max-lg:ring-sidebar' : ''}`} aria-hidden="true">
                       {item.icon}
                     </span>
                     {item.label}
@@ -168,6 +182,17 @@ export function AppLayout() {
           className={`${accountOpen ? 'fixed' : 'hidden'} inset-x-0 bottom-0 z-50 rounded-t-panel border-t border-white/15 bg-sidebar px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sm text-cream-muted lg:static lg:mt-4 lg:block lg:rounded-panel lg:border lg:bg-white/6 lg:p-4`}
         >
           <strong className="block break-words text-cream">{user?.displayName}</strong>
+          {isInstructor ? (
+            <NavLink
+              to="/mi-ficha"
+              onClick={() => setAccountOpen(false)}
+              className="mt-3 flex min-h-11 items-center gap-3 rounded-soft bg-white/8 px-3 font-bold text-cream lg:hidden"
+            >
+              <span className="grid size-7 place-items-center rounded-soft bg-gold text-sm font-black text-ink" aria-hidden="true">{navigationItems.profile.icon}</span>
+              Mi ficha
+              {hasPendingPromotionNotices ? <span className="ml-auto size-2.5 rounded-full bg-red" aria-label="Tienes un aviso en tu ficha" /> : null}
+            </NavLink>
+          ) : null}
           <PasswordChangeForm onPasswordChanged={logout} />
           <button className="mt-2 min-h-11 text-sm font-bold text-cream-muted hover:text-white lg:min-h-0" type="button" onClick={() => void logout()}>
             Cerrar sesión

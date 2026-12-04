@@ -11,6 +11,7 @@ import { DataManagementPage } from './pages/DataManagementPage'
 import { HomePage } from './pages/HomePage'
 import { PerformancePage } from './pages/PerformancePage'
 import { ProfilePage } from './pages/ProfilePage'
+import { TodayPage } from './pages/TodayPage'
 
 function AuthenticatedApp() {
   const { user, isCheckingSession } = useAuth()
@@ -26,7 +27,7 @@ function AuthenticatedApp() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-      <Route index element={user.role === 'ADMIN' ? <HomePage /> : <Navigate to="/mi-ficha" replace />} />
+      <Route index element={user.role === 'ADMIN' ? <HomePage /> : <TodayPage />} />
         <Route path="calendario" element={<CalendarPage />} />
         {/* Oculto en la v1: sin la ruta, /mi-desempeno cae en la redirección al inicio. */}
         {features.performance ? <Route path="mi-desempeno" element={<PerformancePage />} /> : null}

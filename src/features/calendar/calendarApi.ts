@@ -77,6 +77,8 @@ export type CalendarEvent = {
   asistentes: { alumnos: number; instructores: number } | null
   completo: boolean
   mi_participacion: { rol: ParticipationRole; serie: boolean } | null
+  /** Si el usuario se ha apuntado alguna vez a esta serie (entera o a alguna fecha). */
+  serie_conocida?: boolean
 }
 
 export type ParticipationRole = 'ALUMNO' | 'INSTRUCTOR'

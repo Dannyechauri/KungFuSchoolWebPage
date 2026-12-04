@@ -1,0 +1,101 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext, type AuthUser } from '../features/auth/authContext'
+import type { CalendarEvent } from '../features/calendar/calendarApi'
+import { TodayPage } from './TodayPage'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+function inDays(days: number, hour: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  date.setHours(hour, 0, 0, 0)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(hour)}:00:00`
+}
+
+function event(id: number, days: number, overrides: Partial<CalendarEvent> = {}): CalendarEvent {
+  return {
+    id_curso_agendado: id, id_curso: 1, id_instructor: 7, id_sala: 1,
+    fecha_hora: inDays(days, 23), fecha_hora_fin: inDays(days, 23).replace('T23:00', 'T23:59'),
+    activo: true, id_horario_recurrente: 3, modificado_manualmente: false, estado_instructor: 'ACEPTADO', puede_modificar: false,
+    curso_nombre: `Clase ${id}`, curso_tema: 'Base', curso_descripcion: null, tipo_curso: 'HABITUAL',
+    instructor_nombre: 'Marta Serra', sala_nombre: 'Sala principal', limite_participantes: null, mostrar_asistentes: true,
+    asistentes: { alumnos: 4, instructores: 1 }, completo: false, mi_participacion: null, serie_conocida: false,
+    ...overrides,
+  }
+}
+
+function mockApi(events: CalendarEvent[], extra: { requests?: unknown[] } = {}) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST' || init?.method === 'DELETE') return json({ joined: [], skipped: [] })
+    if (url.startsWith('/api/calendar/events?')) return json(events)
+    if (url === '/api/calendar/event-notifications') return json({ requests: extra.requests ?? [], responses: [] })
+    return json([])
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function renderToday(user: AuthUser) {
+  render(
+    <MemoryRouter>
+      <AuthContext.Provider value={{ user, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+        <TodayPage />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  )
+}
+
+const student: AuthUser = { authenticated: true, role: 'USER', userId: 10, displayName: 'Marc Soler', studentId: 10 }
+const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 20, displayName: 'Marta Serra', studentId: 20, instructorId: 7 }
+
+describe('TodayPage', () => {
+  it('saluda y muestra la próxima clase a la que vas, con «No puedo ir»', async () => {
+    mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
+    renderToday(student)
+    expect(await screen.findByRole('heading', { name: 'Hola, Marc' })).toBeTruthy()
+    expect(await screen.findByText(/Tu próxima clase · mañana/u)).toBeTruthy()
+    expect(screen.getByText('Clase 2')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
+  })
+
+  it('pregunta por la serie solo la primera vez que te apuntas a una clase que se repite', async () => {
+    const fetchMock = mockApi([event(1, 1), event(2, 2, { id_horario_recurrente: 4, serie_conocida: true })])
+    const user = userEvent.setup()
+    renderToday(student)
+    const [first, second] = await screen.findAllByRole('button', { name: 'Apuntarme' })
+
+    await user.click(second!)
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url) === '/api/calendar/events/2/participation' && init?.method === 'POST')).toBe(true))
+    const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/calendar/events/2/participation')?.[1]?.body))
+    expect(body).toEqual({ scope: 'occurrence', role: 'ALUMNO' })
+
+    await user.click(first!)
+    expect(await screen.findByText(/se repite cada semana/u)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'A todas las de la serie' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/calendar/events/1/participation')).toBe(true))
+    const seriesBody = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/calendar/events/1/participation')?.[1]?.body))
+    expect(seriesBody.scope).toBe('series')
+  })
+
+  it('al instructor le enseña la clase que da hoy y le deja aceptar una clase asignada', async () => {
+    const fetchMock = mockApi([event(5, 0, { id_instructor: 7 })], {
+      requests: [{ id_curso_agendado: 9, curso_nombre: 'Taller de abanico', fecha_hora: inDays(3, 11), fecha_hora_fin: inDays(3, 12), sala_nombre: 'Sala pequeña', descripcion: null, organizador_nombre: 'Admin' }],
+    })
+    const user = userEvent.setup()
+    renderToday(instructor)
+    expect(await screen.findByText(/Das clase hoy/u)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ver quién viene' })).toBeTruthy()
+    expect(screen.getByText('Taller de abanico')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/api/calendar/event-requests/9/respond') && init?.method === 'POST')).toBe(true))
+  })
+})
