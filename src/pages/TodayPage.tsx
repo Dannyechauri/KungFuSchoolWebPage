@@ -23,6 +23,7 @@ import {
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
 import { eventColor, isMultiDay } from '../features/calendar/calendarDisplay'
+import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate } from '../features/calendar/calendarDate'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
@@ -71,6 +72,35 @@ function attendeeText(event: CalendarEvent) {
   const count = event.asistentes.alumnos
   const base = `${count} ${count === 1 ? 'apuntado' : 'apuntados'}`
   return event.limite_participantes ? `${base} de ${event.limite_participantes}` : base
+}
+
+type ConnectedSpecial = { sessions: CalendarEvent[]; from: string; to: string }
+
+/** Cursos especiales que ocupan más de un día: un bloque largo o sesiones del mismo curso en días seguidos. */
+function connectedSpecials(events: CalendarEvent[]): ConnectedSpecial[] {
+  const byCourse = new Map<string, CalendarEvent[]>()
+  for (const event of events) {
+    if (event.tipo_curso !== 'CURSO_ESPECIAL') continue
+    const key = entityKey(event.id_curso)
+    byCourse.set(key, [...(byCourse.get(key) ?? []), event])
+  }
+  const result: ConnectedSpecial[] = []
+  for (const sessions of byCourse.values()) {
+    let group: ConnectedSpecial | null = null
+    for (const session of [...sessions].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora))) {
+      const start = session.fecha_hora.slice(0, 10)
+      const end = session.fecha_hora_fin.slice(0, 10)
+      if (group && start <= addDaysToKey(group.to, 1)) {
+        group.sessions.push(session)
+        if (end > group.to) group.to = end
+      } else {
+        if (group) result.push(group)
+        group = { sessions: [session], from: start, to: end }
+      }
+    }
+    if (group) result.push(group)
+  }
+  return result.filter((group) => group.from !== group.to).sort((a, b) => a.from.localeCompare(b.from))
 }
 
 /** «Hoy»: lo primero que ven alumnos e instructores al abrir la app (ticket A). */
@@ -133,9 +163,13 @@ export function TodayPage() {
   const visible = useMemo(() => events
     .filter((event) => event.activo && new Date(event.fecha_hora_fin) > now && (event.estado_instructor === 'ACEPTADO' || teaches(event)))
     .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)), [events, now, teaches])
-  // Los cursos de varios días (p. ej. de sábado a domingo) van en su propia franja, no como «clase».
-  const upcoming = useMemo(() => visible.filter((event) => !isMultiDay(event)), [visible])
-  const longCourses = useMemo(() => visible.filter(isMultiDay), [visible])
+  // Los cursos especiales de varios días van en su propia franja arriba, como uno solo: tanto si es
+  // un bloque de sábado a domingo como si son sesiones del mismo curso en días seguidos.
+  const longCourses = useMemo(() => connectedSpecials(visible), [visible])
+  const upcoming = useMemo(() => {
+    const inStrip = new Set(longCourses.flatMap((course) => course.sessions))
+    return visible.filter((event) => !inStrip.has(event) && !isMultiDay(event))
+  }, [visible, longCourses])
 
   // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
   // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
@@ -337,16 +371,17 @@ export function TodayPage() {
 
       {!loading && longCourses.length ? (
         <section className="grid gap-2" aria-label="Cursos especiales">
-          {longCourses.map((event) => {
+          {longCourses.map(({ sessions, from: fromDay, to: toDay }) => {
+            const event = sessions[0]!
             const color = eventColor(event)
-            const from = formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'short', day: 'numeric' })
-            const to = formatCalendarDate(event.fecha_hora_fin.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })
+            const from = formatCalendarDate(fromDay, { weekday: 'short', day: 'numeric' })
+            const to = formatCalendarDate(toDay, { weekday: 'short', day: 'numeric', month: 'short' })
             return (
               <button key={entityKey(event.id_curso_agendado)} className={`flex min-h-12 items-center gap-3 rounded-soft border px-4 py-2 text-left ${color.surface} ${color.border} ${color.text}`} type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                 <span className={`size-2.5 shrink-0 rounded-full ${color.marker}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <strong className="block truncate text-sm">{event.curso_nombre}</strong>
-                  <small className="block text-xs">Curso especial · {from} – {to}{event.mi_participacion ? ' · ✓ Vas' : ''}</small>
+                  <small className="block text-xs">Curso especial · {from} – {to}{sessions.some((session) => session.mi_participacion) ? ' · ✓ Vas' : ''}</small>
                 </span>
                 <span className="text-xl leading-none" aria-hidden="true">›</span>
               </button>
@@ -362,7 +397,7 @@ export function TodayPage() {
             {rest.map((event) => {
               const date = new Date(event.fecha_hora)
               return (
-                <li key={entityKey(event.id_curso_agendado)} className="grid grid-cols-[0.25rem_2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+                <li key={entityKey(event.id_curso_agendado)} className={`grid grid-cols-[0.25rem_2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `-mx-2 rounded-soft px-2 ${eventColor(event).surface}` : ''}`}>
                   <span className={`h-9 w-1 rounded-full ${eventColor(event).marker}`} aria-hidden="true" />
                   <span className="text-center text-xs font-black uppercase leading-tight text-muted">
                     {shortDay.format(date).replace('.', '')}

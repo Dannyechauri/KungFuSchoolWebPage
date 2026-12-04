@@ -24,6 +24,20 @@ function dayHeading(day: string, todayKey: string) {
   return { strong: `${formatCalendarDate(day, { weekday: 'long', day: 'numeric', month: 'short' })}${year}`, rest: '' }
 }
 
+/** «Día 1 de 2» para los cursos de varios días. */
+function multiDayLabel(event: CalendarEvent, day: string) {
+  if (!isMultiDay(event)) return null
+  const start = event.fecha_hora.slice(0, 10)
+  const end = event.fecha_hora_fin.slice(0, 10)
+  let total = 1
+  let index = 1
+  for (let current = start; current < end; current = addDaysToKey(current, 1)) {
+    total += 1
+    if (current < day) index += 1
+  }
+  return `Día ${index} de ${total}`
+}
+
 export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busyKey }: CardActions & { event: CalendarEvent; day?: string }) {
   const key = entityKey(event.id_curso_agendado)
   const color = eventColor(event)
@@ -42,10 +56,14 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
             </button>
           ) : null
   return (
-    <article className="relative flex items-center gap-3 overflow-hidden rounded-soft border border-line bg-paper py-2.5 pr-3 pl-4">
+    // Los cursos especiales de un día van con el recuadro en verde suave para distinguirlos.
+    <article className={`relative flex items-center gap-3 overflow-hidden rounded-soft border py-2.5 pr-3 pl-4 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `${color.surface} ${color.border}` : 'border-line bg-paper'}`}>
       <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker} ${event.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
       <button className="min-w-0 flex-1 text-left" type="button" onClick={() => onOpen(event)} aria-label={`Ver ${event.curso_nombre}, ${eventTimeRangeForDay(event, shownDay)}`}>
-        <span className="block text-xs font-black text-muted tabular-nums">{eventTimeRangeForDay(event, shownDay)}</span>
+        <span className="flex items-center gap-2 text-xs font-black text-muted tabular-nums">
+          {eventTimeRangeForDay(event, shownDay)}
+          {multiDayLabel(event, shownDay) ? <span className={`rounded-full px-1.5 py-px text-[0.65rem] font-black ${color.text} bg-white/70`}>{multiDayLabel(event, shownDay)}</span> : null}
+        </span>
         <strong className={`block truncate text-sm text-ink ${event.activo ? '' : 'line-through'}`}>{event.curso_nombre}</strong>
         <span className="block truncate text-xs text-muted">
           {eventRoom(event)}{teaches ? '' : ` · ${event.instructor_nombre}`}
@@ -54,24 +72,6 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
       </button>
       {status ? <span className="shrink-0">{status}</span> : null}
     </article>
-  )
-}
-
-/** Franja fina para un curso de varios días: sale en cada día que ocupa, encima de las clases. */
-export function MultiDayBanner({ event, day, onOpen }: { event: CalendarEvent; day: string; onOpen: (event: CalendarEvent) => void }) {
-  const color = eventColor(event)
-  return (
-    <button
-      className={`flex min-h-9 w-full items-center gap-2 rounded-full border px-3 text-left text-xs font-bold ${color.surface} ${color.border} ${color.text} ${event.activo ? '' : 'line-through opacity-60'}`}
-      type="button"
-      onClick={() => onOpen(event)}
-      aria-label={`Ver ${event.curso_nombre}, ${eventTimeRangeForDay(event, day)}`}
-    >
-      <span className={`size-2 shrink-0 rounded-full ${color.marker}`} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{event.curso_nombre}</span>
-      <span className="shrink-0 font-semibold">{eventTimeRangeForDay(event, day)}</span>
-      {event.mi_participacion ? <span className="shrink-0">✓</span> : null}
-    </button>
   )
 }
 
@@ -110,7 +110,7 @@ export function MobileAgenda({ events, todayKey, hasMore, onMore, ...actions }: 
             <h2 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">
               <span className="text-red">{heading.strong}</span>{heading.rest ? ` · ${heading.rest}` : ''}
             </h2>
-            {dayEvents(multi, day).map((event) => <MultiDayBanner key={entityKey(event.id_curso_agendado)} event={event} day={day} onOpen={actions.onOpen} />)}
+            {dayEvents(multi, day).map((event) => <MobileEventCard key={entityKey(event.id_curso_agendado)} event={event} day={day} {...actions} />)}
             {single.filter((event) => event.fecha_hora.slice(0, 10) === day).map((event) => (
               <MobileEventCard key={entityKey(event.id_curso_agendado)} event={event} day={day} {...actions} />
             ))}
@@ -177,9 +177,9 @@ export function MobileMonth({ events, monthKeys, monthIndex, todayKey, selectedD
           <span className="text-red">{heading.strong}</span>{heading.rest ? ` · ${heading.rest}` : ''}
         </h2>
         {selectedEvents.length
-          ? selectedEvents.map((event) => isMultiDay(event)
-            ? <MultiDayBanner key={entityKey(event.id_curso_agendado)} event={event} day={selectedDay} onOpen={actions.onOpen} />
-            : <MobileEventCard key={entityKey(event.id_curso_agendado)} event={event} day={selectedDay} {...actions} />)
+          ? [...selectedEvents.filter(isMultiDay), ...selectedEvents.filter((event) => !isMultiDay(event))].map((event) => (
+            <MobileEventCard key={entityKey(event.id_curso_agendado)} event={event} day={selectedDay} {...actions} />
+          ))
           : <p className="m-0 text-sm text-muted">Sin clases este día.</p>}
       </section>
     </div>

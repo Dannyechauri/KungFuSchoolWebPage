@@ -58,6 +58,20 @@ const student: AuthUser = { authenticated: true, role: 'USER', userId: 10, displ
 const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 20, displayName: 'Marta Serra', studentId: 20, instructorId: 7 }
 
 describe('TodayPage', () => {
+  it('une las sesiones de un curso especial en días seguidos en una sola franja; los de un día van con las clases', async () => {
+    const special = { tipo_curso: 'CURSO_ESPECIAL' as const, id_horario_recurrente: null }
+    mockApi([
+      event(1, 1),
+      event(2, 3, { ...special, id_curso: 50, curso_nombre: 'Seminario' }),
+      event(3, 4, { ...special, id_curso: 50, curso_nombre: 'Seminario' }),
+      event(4, 2, { ...special, id_curso: 60, curso_nombre: 'Taller de una tarde' }),
+    ])
+    renderToday(student)
+    expect(await screen.findAllByRole('button', { name: 'Ver Seminario' })).toHaveLength(1)
+    expect(screen.getByText(/^Curso especial · /u)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ver Taller de una tarde' }).closest('li')?.className).toContain('rounded-soft')
+  })
+
   it('saluda y muestra la próxima clase a la que vas, con «No puedo ir»', async () => {
     mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
     renderToday(student)
