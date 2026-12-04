@@ -75,7 +75,7 @@ describe('MobileAgenda', () => {
     expect(headings[2]).toMatch(/2094$/u)
   })
 
-  it('pone un curso de varios días como franja en cada día que ocupa', () => {
+  it('pone un curso de varios días como una tarjeta más, arriba de cada día que ocupa', () => {
     render(
       <MobileAgenda
         todayKey="2093-03-10"
@@ -89,8 +89,8 @@ describe('MobileAgenda', () => {
       />,
     )
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Ver Seminario, Desde 10:00' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Ver Seminario, Hasta 14:00' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ver Seminario, Desde 10:00' }).textContent).toContain('Día 1 de 2')
+    expect(screen.getByRole('button', { name: 'Ver Seminario, Hasta 14:00' }).textContent).toContain('Día 2 de 2')
   })
 })
 

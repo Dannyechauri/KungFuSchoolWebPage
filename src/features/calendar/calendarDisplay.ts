@@ -37,7 +37,7 @@ const shades: Record<DayPart, Shade[]> = {
   special: [
     { surface: 'bg-[#0e9f6e]/15', border: 'border-[#0e9f6e]/60', text: 'text-[#065f46]', marker: 'bg-[#0e9f6e]' },
     { surface: 'bg-[#0f9fa8]/15', border: 'border-[#0f9fa8]/60', text: 'text-[#0b5a60]', marker: 'bg-[#0f9fa8]' },
-    { surface: 'bg-[#4c8c2b]/15', border: 'border-[#4c8c2b]/60', text: 'text-[#2f5a17]', marker: 'bg-[#4c8c2b]' },
+    { surface: 'bg-[#3f9d4a]/15', border: 'border-[#3f9d4a]/60', text: 'text-[#1f5e2a]', marker: 'bg-[#3f9d4a]' },
   ],
 }
 
