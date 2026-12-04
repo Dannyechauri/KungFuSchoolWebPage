@@ -164,9 +164,9 @@ describe('acceso de prealfa en la web', () => {
 
     expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
     expect(screen.queryByText('Matrícula')).toBeNull()
-    expect(screen.getByText('Aprendida el 15 de febrero de 2021')).toBeTruthy()
+    expect(screen.getByText('15 de febrero de 2021')).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
-    expect(screen.getByText('Pendiente')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Empezar a aprenderla' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Como instructor' })).toBeNull()
   })
 

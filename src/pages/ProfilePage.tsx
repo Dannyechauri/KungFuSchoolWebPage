@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
-import { BirthdayPanel } from '../components/BirthdayPanel'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
 
@@ -85,12 +84,24 @@ function DataItem({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs font-black tracking-[0.08em] text-muted uppercase">{label}</dt>
-      <dd className="m-0 mt-1 text-base font-bold text-ink">{value}</dd>
+      <dd className="m-0 mt-1 font-bold text-ink">{value}</dd>
     </div>
   )
 }
 
-function GradeFormItem({ form, onChanged }: { form: ProfileForm; onChanged: (message: string) => void }) {
+// Color del cinturón tal como está escrito en la base de datos («Verde», «Marrón»…).
+const beltColors: Record<string, string> = {
+  blanco: '#ffffff', amarillo: '#f2c230', naranja: '#e07a1f', verde: '#2f8f4e',
+  azul: '#2d5fc4', marron: '#7a4a2a', rojo: '#c62828', negro: '#1d1d1d',
+}
+
+function beltSwatch(color: string | undefined) {
+  const key = (color ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+  return beltColors[key] ?? null
+}
+
+/** Una forma del grado: nombre y estado en una línea; el avance se cambia desplegando la fila. */
+function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gradeStyle?: string; onChanged: (message: string) => void }) {
   const [percent, setPercent] = useState(form.learning?.percent ?? 0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,31 +128,34 @@ function GradeFormItem({ form, onChanged }: { form: ProfileForm; onChanged: (mes
     `Has dejado de marcar ${form.name} como en aprendizaje.`,
   )
 
-  const status = form.known ? 'Sabida' : form.learning ? `Aprendiendo · ${form.learning.percent}%` : 'Pendiente'
-  const statusClass = form.known ? 'bg-gold text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'border border-line text-muted'
+  const status = form.known ? 'Sabida' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
+  const statusClass = form.known ? 'bg-gold text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
 
   return (
-    <li className="py-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <strong className="block text-base text-ink">{form.name}</strong>
-          {form.optional ? <span className="mt-1 inline-block rounded-full border border-line px-2 py-0.5 text-xs font-bold text-muted">Opcional</span> : null}
-          {form.description ? <span className="mt-1 block text-sm text-muted">{form.description}</span> : null}
+    <li className="grid gap-2 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <strong className="block text-ink">{form.name}</strong>
+          {/* El estilo solo si no es el de tu grado. */}
+          {form.style !== gradeStyle || form.optional ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional ? 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
         </div>
-        <div className="grid justify-items-end gap-1">
-          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${statusClass}`}>{status}</span>
-          {form.known && form.learnedOn ? <time className="text-right text-xs font-bold text-muted" dateTime={form.learnedOn}>Aprendida el {formatDate(form.learnedOn)}</time> : null}
-        </div>
+        {form.known || form.learning ? (
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${statusClass}`}>{status}</span>
+        ) : (
+          <button className="min-h-9 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-bold text-red-dark disabled:opacity-50" type="button" disabled={saving} onClick={() => void saveProgress(0)}>
+            Empezar a aprenderla
+          </button>
+        )}
       </div>
 
-      {form.known ? null : form.learning ? (
-        <div className="mt-3">
-          <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
-            <div className="h-full bg-red" style={{ width: `${form.learning.percent}%` }} />
+      {form.learning && !form.known ? (
+        <>
+          <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
+            <div className="h-full rounded-full bg-red" style={{ width: `${form.learning.percent}%` }} />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm font-bold text-ink">
-              Avance
+          <details className="text-sm">
+            <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar mi avance ›</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
               <input
                 aria-label={`Porcentaje de avance en ${form.name}`}
                 className="w-40 accent-red"
@@ -153,35 +167,35 @@ function GradeFormItem({ form, onChanged }: { form: ProfileForm; onChanged: (mes
                 disabled={saving}
                 onChange={(event) => setPercent(Number(event.target.value))}
               />
-              <span className="w-10 text-right tabular-nums">{percent}%</span>
-            </label>
-            <button className="rounded-soft bg-ink px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={saving || percent === form.learning.percent} onClick={() => void saveProgress(percent)}>
-              Guardar avance
-            </button>
-            <button className="text-sm font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
-              Dejar de aprender
-            </button>
-          </div>
-          <p className="mt-2 text-xs text-muted">Actualizado el {formatDate(form.learning.updatedOn)}. Cuando la domines, la administración la registrará como sabida.</p>
-        </div>
-      ) : (
-        <button className="mt-3 rounded-soft border border-line px-3 py-1.5 text-sm font-bold text-ink disabled:opacity-50" type="button" disabled={saving} onClick={() => void saveProgress(0)}>
-          Marcar como aprendiendo
-        </button>
-      )}
-      {error ? <p className="mt-2 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
+              <span className="w-10 font-bold tabular-nums text-ink">{percent}%</span>
+              <button className="min-h-9 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={saving || percent === form.learning.percent} onClick={() => void saveProgress(percent)}>
+                Guardar avance
+              </button>
+              <button className="text-xs font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
+                Dejar de aprender
+              </button>
+            </div>
+          </details>
+        </>
+      ) : null}
+      {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
     </li>
   )
 }
 
-function StyleFormGroup({ style, forms, onChanged }: { style: string; forms: ProfileForm[]; onChanged: (message: string) => void }) {
+/** Sección plegable de Mi ficha (formas sabidas, mis datos). */
+function Fold({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
-    <div className="mt-5">
-      <h3 className="m-0 text-sm font-black tracking-[0.08em] text-red-dark uppercase">{style}</h3>
-      <ul className="mt-1 grid divide-y divide-line">
-        {forms.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} onChanged={onChanged} />)}
-      </ul>
-    </div>
+    <details className="group border-t border-line">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold text-ink">
+        <span>{title}</span>
+        <span className="flex items-center gap-2 text-sm text-muted">
+          {meta}
+          <span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+        </span>
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
   )
 }
 
@@ -302,19 +316,9 @@ export function ProfilePage() {
     return () => { active = false }
   }, [reloadKey])
 
-  const formsByStyle = useMemo(() => {
+  const gradeFormItems = useMemo<ProfileForm[]>(() => {
     const learnedDates = new Map((profile?.knownForms ?? []).map((form) => [form.id, form.learnedOn]))
-    const formsById = new Map<number, ProfileForm>()
-    for (const form of profile?.knownForms ?? []) {
-      formsById.set(form.id, { ...form, optional: null, known: true, learning: null })
-    }
-    for (const form of profile?.gradeForms ?? []) {
-      formsById.set(form.id, { ...form, learnedOn: learnedDates.get(form.id) ?? null })
-    }
-
-    const groups = new Map<string, ProfileForm[]>()
-    for (const form of formsById.values()) groups.set(form.style, [...(groups.get(form.style) ?? []), form])
-    return [...groups.entries()]
+    return (profile?.gradeForms ?? []).map((form) => ({ ...form, learnedOn: learnedDates.get(form.id) ?? null }))
   }, [profile])
 
   if (loadError) {
@@ -351,7 +355,7 @@ export function ProfilePage() {
   }
 
   return (
-    <section className="max-w-6xl">
+    <section className="mx-auto max-w-2xl lg:mx-0">
       {promotionNotifications[0] ? (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-ink/75 p-4" role="presentation">
           <div className="w-full max-w-xl" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
@@ -376,66 +380,72 @@ export function ProfilePage() {
         </div>
       ) : null}
       {features.performance && achievementsOpen ? <AchievementsDialog onClose={closeAchievements} /> : null}
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Mi ficha</p>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="m-0 break-words text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">{student.name}</h1>
-        {features.performance ? <button className="min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button> : null}
-      </div>
-      <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-        {student.isInstructor ? 'Alumno e instructor de la escuela.' : 'Alumno de la escuela.'} Si algún dato no es correcto, avisa a la administración.
-      </p>
+      <h1 className="sr-only">Mi ficha</h1>
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <PanelCard className="p-6">
-          <h2 className="m-0 text-xl font-bold text-ink">Datos personales</h2>
-          <dl className="mt-5 grid gap-5 sm:grid-cols-2">
+      {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
+      <PanelCard className="flex items-center gap-4 p-4">
+        <span
+          className="grid size-14 shrink-0 place-items-center rounded-full border-4 border-line text-lg font-black text-white"
+          style={{ background: beltSwatch(grade?.beltColor) ?? 'var(--color-sidebar)' }}
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
+          <p className="m-0 mt-0.5 font-semibold text-red-dark">
+            {grade ? grade.name : 'Sin grado asignado'}{grade?.style ? ` · ${grade.style.name}` : ''}
+          </p>
+          <p className="m-0 mt-0.5 text-sm text-muted">
+            {student.isInstructor ? 'Alumno e instructor' : 'Alumno'} desde {formatMonth(student.joinedOn.slice(0, 7))}
+          </p>
+        </div>
+        {features.performance ? <button className="min-h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button> : null}
+      </PanelCard>
+
+      {/* 2. Lo que estás aprendiendo, a la vista, con tu avance. */}
+      <PanelCard className="mt-4 px-4 pt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="m-0 text-lg font-bold text-ink">Formas de tu grado</h2>
+          {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
+        </div>
+        {requiredGradeForms.length > 0 ? (
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((knownRequired / requiredGradeForms.length) * 100)}%` }} />
+          </div>
+        ) : null}
+        {notice ? <p className="m-0 mt-3 rounded-soft bg-gold/30 px-3 py-2 text-sm font-bold text-ink" role="status">{notice}</p> : null}
+        {gradeForms.length === 0
+          ? <p className="m-0 py-3 text-sm text-muted">Tu grado todavía no tiene formas asignadas.</p>
+          : (
+            <ul className="m-0 mt-1 grid list-none divide-y divide-line p-0">
+              {gradeFormItems.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} />)}
+            </ul>
+          )}
+
+        {/* 3. El resto, plegado. */}
+        <Fold title="Formas que ya sabes" meta={String(profile.knownForms.length)}>
+          {profile.knownForms.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
+            <ul className="m-0 grid list-none gap-2 p-0 text-sm">
+              {profile.knownForms.map((form) => (
+                <li key={form.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span><strong className="text-ink">{form.name}</strong> <span className="text-muted">· {form.style}</span></span>
+                  <time className="text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Fold>
+        <Fold title="Mis datos">
+          <dl className="m-0 grid gap-4 sm:grid-cols-2">
             <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
             <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
             <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
             <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} />
+            {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
+            {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
+            {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
           </dl>
-        </PanelCard>
-
-        <div className="grid content-start gap-5">
-          <PanelCard className="p-6">
-            <p className="m-0 text-xs font-black tracking-[0.12em] text-red uppercase">Grado actual</p>
-            {grade ? (
-              <>
-                <h2 className="mt-3 text-2xl font-bold leading-tight text-ink">{grade.name}</h2>
-                <p className="mt-2 text-base text-muted">Cinturón {grade.beltColor.toLowerCase()}</p>
-                {grade.style ? <p className="mt-1 text-base text-muted">Estilo {grade.style.name}</p> : null}
-              </>
-            ) : <h2 className="mt-3 text-2xl font-bold leading-tight text-ink">Sin grado asignado</h2>}
-            <div className="mt-6 border-t border-line pt-4">
-              <strong className="block text-4xl leading-none text-ink">{profile.knownForms.length}</strong>
-              <span className="mt-2 block text-sm text-muted">{profile.knownForms.length === 1 ? 'forma aprendida' : 'formas aprendidas'}</span>
-            </div>
-          </PanelCard>
-          <BirthdayPanel />
-        </div>
-      </div>
-
-      {instructor ? (
-        <PanelCard className="mt-5 p-6">
-          <h2 className="m-0 text-xl font-bold text-ink">Como instructor</h2>
-          <dl className="mt-5 grid gap-5 sm:grid-cols-3">
-            <DataItem label="Especialidad" value={instructor.specialty ?? 'Sin indicar'} />
-            <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} />
-            <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} />
-          </dl>
-        </PanelCard>
-      ) : null}
-
-      <PanelCard className="mt-5 p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="m-0 text-xl font-bold text-ink">Formas</h2>
-          {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
-        </div>
-        <p className="mt-2 text-sm text-muted">Formas aprendidas y asignadas al grado actual.</p>
-        {notice ? <p className="mt-3 rounded-soft bg-gold/30 px-3 py-2 text-sm font-bold text-ink" role="status">{notice}</p> : null}
-        {formsByStyle.length === 0 ? <p className="mt-3 text-sm text-muted">Todavía no hay formas registradas en tu ficha.</p> : formsByStyle.map(([style, forms]) => (
-          <StyleFormGroup key={style} style={style} forms={forms} onChanged={handleFormChanged} />
-        ))}
+          <p className="m-0 mt-4 text-sm text-muted">Si algún dato no es correcto, avisa a la administración.</p>
+        </Fold>
       </PanelCard>
     </section>
   )
