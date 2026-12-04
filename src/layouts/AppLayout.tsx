@@ -7,13 +7,15 @@ import { canViewSchoolData, hasOwnProfile } from '../features/auth/permissions'
 import { version } from '../../package.json'
 import { features } from '../config/features'
 
+// Iconos en chino tradicional (como el escudo): 今 hoy (今日), 館 escuela (武館), 曆 calendario (日曆),
+// 功 mérito (功夫), 我 lo mío (我的), 錄 registro. Para el ticket C: 徒 alumnos (徒弟), 管 gestión (管理).
 const navigationItems = {
   today: { to: '/', label: 'Hoy', icon: '今' },
   home: { to: '/', label: 'Inicio', icon: '館' },
-  calendar: { to: '/calendario', label: 'Calendario', icon: '日' },
+  calendar: { to: '/calendario', label: 'Calendario', icon: '曆' },
   performance: { to: '/mi-desempeno', label: 'Mi rendimiento', icon: '功' },
-  profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '形' },
-  data: { to: '/datos', label: 'Datos', icon: '録' },
+  profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '我' },
+  data: { to: '/datos', label: 'Datos', icon: '錄' },
 }
 
 export function AppLayout() {
