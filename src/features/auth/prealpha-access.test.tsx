@@ -60,25 +60,33 @@ describe('acceso de prealfa en la web', () => {
 
   it('muestra la versión de la web en la navegación', () => {
     renderLayout('USER')
-    expect(screen.getByText(`v${version}`)).toBeTruthy()
+    // Una vez en la barra lateral (ordenador) y otra en el panel de cuenta (móvil).
+    expect(screen.getAllByText(`v${version}`).length).toBeGreaterThan(0)
     expect(screen.queryByText(/herramienta de administración/i)).toBeNull()
   })
 
-  it('permite plegar el menú y lo cierra al navegar o pulsar Escape', async () => {
+  it('abre la cuenta desde el botón de las iniciales y la cierra con Escape o al navegar', async () => {
     const user = userEvent.setup()
     renderLayout('ADMIN')
-    const menuButton = screen.getByRole('button', { name: 'Menú' })
-    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
+    const accountButton = screen.getByRole('button', { name: 'Cuenta' })
+    expect(accountButton.textContent).toBe('CA')
+    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
 
-    await user.click(menuButton)
-    expect(menuButton.getAttribute('aria-expanded')).toBe('true')
+    await user.click(accountButton)
+    expect(accountButton.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
     await user.keyboard('{Escape}')
-    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(menuButton)
+    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(accountButton)
 
-    await user.click(menuButton)
+    await user.click(accountButton)
     await user.click(screen.getByRole('link', { name: /calendario/i }))
-    expect(menuButton.getAttribute('aria-expanded')).toBe('false')
+    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('usa un único menú de navegación, que en el móvil va abajo', () => {
+    renderLayout('USER')
+    expect(screen.getAllByRole('navigation', { name: 'Navegación principal' })).toHaveLength(1)
   })
 
   it('ofrece Mi ficha a alumnos e instructores', () => {
