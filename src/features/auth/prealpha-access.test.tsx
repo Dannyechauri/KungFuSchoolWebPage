@@ -84,6 +84,16 @@ describe('acceso de prealfa en la web', () => {
     expect(accountButton.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('pone «Hoy» como opción central para alumnos e instructores e «Inicio» para el admin', () => {
+    renderLayout('USER')
+    const links = () => screen.getAllByRole('link').map((link) => link.textContent?.replace(/^\S+?(?=[A-ZÁÉÍÓÚ])/u, ''))
+    expect(links()).toEqual(['Hoy', 'Calendario', 'Mi ficha'])
+    cleanup()
+    renderLayout('ADMIN')
+    expect(screen.getByRole('link', { name: /inicio/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /^.?hoy$/i })).toBeNull()
+  })
+
   it('usa un único menú de navegación, que en el móvil va abajo', () => {
     renderLayout('USER')
     expect(screen.getAllByRole('navigation', { name: 'Navegación principal' })).toHaveLength(1)
@@ -96,8 +106,9 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
     cleanup()
 
+    // El instructor la tiene en la barra lateral y, en el móvil, en el botón de las iniciales.
     renderLayout('INSTRUCTOR')
-    expect(screen.getByRole('link', { name: /mi ficha/i })).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /mi ficha/i }).length).toBeGreaterThan(0)
   })
 
   it('suma cancelaciones, solicitudes y respuestas de evento en el contador de Calendario', async () => {
@@ -146,7 +157,7 @@ describe('acceso de prealfa en la web', () => {
     })
 
     render(
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/mi-ficha']}>
         <App />
       </MemoryRouter>,
     )
@@ -252,6 +263,21 @@ describe('acceso de prealfa en la web', () => {
     expect(await screen.findByRole('heading', { name: 'Datos de la escuela' })).toBeTruthy()
     // El modo avanzado (todas las tablas) es solo para administración.
     expect(screen.queryByRole('button', { name: 'Modo avanzado' })).toBeNull()
+  })
+
+  it('abre la app en «Hoy» para alumnos e instructores', async () => {
+    mockedFetch.mockImplementation((url: string) => {
+      if (url.endsWith('/api/auth/me')) return Promise.resolve(jsonResponse(sessionFor('USER')))
+      return Promise.resolve(jsonResponse([]))
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Cuenta' })).toBeTruthy()
   })
 
   it('lleva fuera de Mi rendimiento a quien entra por la dirección directa, porque en la v1 está oculto', async () => {
