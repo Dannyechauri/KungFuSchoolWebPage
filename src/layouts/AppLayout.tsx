@@ -123,7 +123,7 @@ export function AppLayout() {
         </div>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-white/10 bg-sidebar pb-[env(safe-area-inset-bottom)] lg:static lg:auto-rows-min lg:grid-flow-row lg:gap-2 lg:border-0 lg:bg-transparent lg:pb-0"
+          className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-[minmax(0,7.5rem)] grid-flow-col justify-center border-t border-white/10 bg-sidebar pb-[max(0.375rem,calc(env(safe-area-inset-bottom)*0.6))] lg:static lg:auto-cols-auto lg:auto-rows-min lg:grid-flow-row lg:justify-stretch lg:gap-2 lg:border-0 lg:bg-transparent lg:pb-0"
           aria-label="Navegación principal"
         >
           {items.map((item) => {
@@ -182,7 +182,7 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <main className="min-w-0 p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-9">
+      <main className="min-w-0 p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-9">
         <Outlet context={{
           onPendingConfirmationsChange: setPendingConfirmations,
           onPendingCancellationNoticesChange: setPendingCancellationNotices,

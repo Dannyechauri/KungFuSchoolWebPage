@@ -22,20 +22,6 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Móvil: franja fija del color de la cabecera bajo la barra de estado (hora, batería).
-     iOS ya no usa theme-color y tiñe esa zona con lo que hay pegado arriba; así queda
-     oscura y continua con la cabecera, también como app instalada. */
-  @media (width < 64rem) {
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto;
-      z-index: 60;
-      height: env(safe-area-inset-top, 0px);
-      background: var(--color-sidebar);
-    }
-  }
-
   body {
     min-width: 0;
     min-height: 100vh;
@@ -48,6 +34,36 @@
     font-family: var(--font-sans);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Móvil: franja fija del color de la cabecera bajo la barra de estado (hora, batería).
+     iOS ya no usa theme-color y tiñe esa zona con lo que hay pegado arriba; así queda
+     oscura y continua con la cabecera, también como app instalada. */
+  @media (width < 64rem) {
+    /* iOS (diseño «de cristal») pone un velo sobre la barra de estado teñido con el color de
+       fondo de la página. En el móvil el fondo base es el oscuro de la cabecera y el crema se
+       pinta en el contenedor de la app, así el velo queda oscuro y no se ve el degradado gris. */
+    html,
+    body {
+      background: var(--color-sidebar);
+    }
+
+    #root {
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at top left, rgb(201 154 58 / 16%), transparent 32rem),
+        linear-gradient(135deg, rgb(255 255 255 / 45%), transparent 20rem),
+        var(--color-canvas);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 60;
+      height: env(safe-area-inset-top, 0px);
+      background: var(--color-sidebar);
+    }
   }
 
   :where(button:not(:disabled), a[href], summary, [role="button"]:not([aria-disabled="true"]), select:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled)) {
