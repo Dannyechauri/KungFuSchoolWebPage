@@ -44,7 +44,7 @@ describe('acceso de prealfa en la web', () => {
     renderLayout('INSTRUCTOR')
 
     expect(screen.getByRole('link', { name: /calendario/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
     expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /inicio/i })).toBeNull()
   })
@@ -54,13 +54,14 @@ describe('acceso de prealfa en la web', () => {
 
     expect(screen.getByRole('link', { name: /inicio/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
   it('muestra la versión de la web en la navegación', () => {
     renderLayout('USER')
-    expect(screen.getByText(`v${version} · Herramienta de administración`)).toBeTruthy()
+    expect(screen.getByText(`v${version}`)).toBeTruthy()
+    expect(screen.queryByText(/herramienta de administración/i)).toBeNull()
   })
 
   it('permite plegar el menú y lo cierra al navegar o pulsar Escape', async () => {
@@ -83,7 +84,8 @@ describe('acceso de prealfa en la web', () => {
   it('ofrece Mi ficha a alumnos e instructores', () => {
     renderLayout('USER')
     expect(screen.getByRole('link', { name: /mi ficha/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /mi rendimiento/i })).toBeTruthy()
+    // En la v1 el registro de entrenamiento está oculto (features.performance).
+    expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
     cleanup()
 
     renderLayout('INSTRUCTOR')
@@ -240,6 +242,25 @@ describe('acceso de prealfa en la web', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Datos de la escuela' })).toBeTruthy()
+    // El modo avanzado (todas las tablas) es solo para administración.
+    expect(screen.queryByRole('button', { name: 'Modo avanzado' })).toBeNull()
+  })
+
+  it('lleva fuera de Mi rendimiento a quien entra por la dirección directa, porque en la v1 está oculto', async () => {
+    mockedFetch.mockImplementation((url: string) => {
+      if (url.endsWith('/api/auth/me')) return Promise.resolve(jsonResponse(sessionFor('USER')))
+      return Promise.resolve(jsonResponse([]))
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/mi-desempeno']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('link', { name: /mi ficha/i })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Mi rendimiento' })).toBeNull()
+    expect(mockedFetch.mock.calls.some(([url]) => String(url).includes('/api/performance/'))).toBe(false)
   })
 
   it('redirige a /calendario cuando un usuario sin sesión accede a /calendario/gestionar', async () => {

@@ -384,7 +384,7 @@ describe('gestión amigable de datos', () => {
     const user = userEvent.setup()
     renderAdminPage()
     expect(await screen.findByRole('heading', { name: 'Ana Sol' })).toBeTruthy()
-    await user.click(screen.getByRole('checkbox', { name: 'Vista amigable' }))
+    await user.click(screen.getByRole('button', { name: 'Modo avanzado' }))
     await user.click(screen.getByRole('button', { name: 'Alumno · formas' }))
     const remove = await screen.findByRole('button', { name: /^Eliminar/u })
     await user.click(remove)
@@ -407,7 +407,7 @@ describe('gestión amigable de datos', () => {
     expect(screen.queryByRole('button', { name: 'Grados · formas' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Instructor · estilos' })).toBeNull()
 
-    await user.click(screen.getByRole('checkbox', { name: 'Vista amigable' }))
+    await user.click(screen.getByRole('button', { name: 'Modo avanzado' }))
     expect(screen.getByRole('table')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Alumno · formas' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Grados · formas' })).toBeTruthy()

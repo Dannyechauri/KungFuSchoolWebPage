@@ -5,6 +5,7 @@ import { useAuth } from '../features/auth/useAuth'
 import { PasswordChangeForm } from '../features/auth/PasswordChangeForm'
 import { canViewSchoolData, hasOwnProfile } from '../features/auth/permissions'
 import { version } from '../../package.json'
+import { features } from '../config/features'
 
 const navigationItems = {
   home: { to: '/', label: 'Inicio', icon: '館' },
@@ -34,7 +35,7 @@ export function AppLayout() {
       const requestId = ++latestRequest
       try {
         const [pending, cancellationNotices, promotionNotices, eventNotices] = await Promise.all([
-          canConfirm ? apiRequest<{ id: number }[]>('/api/performance/confirmations/pending', { signal: controller.signal }) : [],
+          canConfirm && features.performance ? apiRequest<{ id: number }[]>('/api/performance/confirmations/pending', { signal: controller.signal }) : [],
           canConfirm ? apiRequest<{ id_aviso: number }[]>('/api/calendar/cancellation-notifications', { signal: controller.signal }) : [],
           canConfirm ? apiRequest<{ id_aviso: string }[]>('/api/me/promotions', { signal: controller.signal }) : [],
           apiRequest<{ requests: unknown[]; responses: unknown[] }>('/api/calendar/event-notifications', { signal: controller.signal }),
@@ -60,7 +61,7 @@ export function AppLayout() {
     }
   }, [canConfirm, userId, location.key])
 
-  const hasPendingConfirmations = canConfirm && pendingConfirmations > 0
+  const hasPendingConfirmations = features.performance && canConfirm && pendingConfirmations > 0
   const pendingCalendarNotices = (canConfirm ? pendingCancellationNotices : 0) + pendingEventNotices
   const hasPendingCancellationNotices = pendingCalendarNotices > 0
   const hasPendingPromotionNotices = canConfirm && pendingPromotionNotices > 0
@@ -68,7 +69,7 @@ export function AppLayout() {
     ...(user?.role === 'ADMIN' ? [navigationItems.home] : []),
     ...(hasOwnProfile(user?.role) ? [navigationItems.profile] : []),
     navigationItems.calendar,
-    navigationItems.performance,
+    ...(features.performance ? [navigationItems.performance] : []),
     ...(canViewSchoolData(user?.role) ? [navigationItems.data] : []),
   ]
 
@@ -81,9 +82,9 @@ export function AppLayout() {
         }
       }}>
         <div className="flex items-center gap-3 lg:pb-8">
-          <img className="size-10 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wu-shu de Barcelona" />
+          <img className="size-10 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
-            <strong className="block text-base">Instituto de Wu-shu</strong>
+            <strong className="block text-base">Instituto de Wushu</strong>
             <span className="block text-sm text-cream-muted">Barcelona</span>
           </div>
           <button ref={menuButtonRef} className="min-h-11 shrink-0 rounded-soft border border-white/25 px-3 text-sm font-bold lg:hidden" type="button" aria-expanded={menuOpen} aria-controls="app-navigation" onClick={() => setMenuOpen((current) => !current)}>
@@ -143,7 +144,7 @@ export function AppLayout() {
 
           <div className="mt-auto pt-4">
             <p className="m-0 rounded-panel border border-white/15 bg-white/6 p-4 text-sm text-cream-muted">
-              v{version} · Herramienta de administración
+              v{version}
             </p>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { features } from '../config/features'
 import { ProfilePage } from './ProfilePage'
 
 afterEach(() => {
@@ -103,7 +104,19 @@ describe('ProfilePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/me/promotions/19/acknowledge', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('no muestra Logros en la v1, porque el ranking está oculto', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      return new Response(JSON.stringify(profile(null)), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect(await screen.findByText('Datos personales')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Logros' })).toBeNull()
+  })
+
   it('abre la ventana de logros con las medallas de los rankings mensuales', async () => {
+    features.performance = true
+    onTestFinished(() => { features.performance = false })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
       if (url.endsWith('/api/me/achievements')) {
