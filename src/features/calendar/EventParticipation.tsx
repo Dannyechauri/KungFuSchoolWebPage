@@ -29,17 +29,40 @@ function plural(count: number, singular: string, pluralForm: string) {
   return `${count} ${count === 1 ? singular : pluralForm}`
 }
 
-function attendanceSummary(event: CalendarEvent) {
+function seatsSummary(event: CalendarEvent) {
   if (!event.asistentes) {
-    if (event.completo) return 'Plazas completas'
+    if (event.completo) return 'No quedan plazas'
     return event.limite_participantes === null ? 'Sin límite de plazas' : 'Quedan plazas libres'
   }
-  const students = event.limite_participantes === null
-    ? plural(event.asistentes.alumnos, 'alumno apuntado', 'alumnos apuntados')
-    : `${event.asistentes.alumnos} / ${event.limite_participantes} plazas ocupadas`
-  const instructors = plural(event.asistentes.instructores, 'instructor', 'instructores')
-  const limit = event.limite_participantes === null ? ' · Sin límite de plazas' : ''
-  return `${students} · ${instructors}${limit}`
+  if (event.limite_participantes === null && event.asistentes.alumnos === 0) return 'Aún no hay nadie apuntado'
+  return event.limite_participantes === null
+    ? `${plural(event.asistentes.alumnos, 'alumno apuntado', 'alumnos apuntados')} · sin límite`
+    : `${event.asistentes.alumnos} de ${event.limite_participantes} plazas ocupadas`
+}
+
+/** Selector de dos opciones con el mismo estilo que Lista · Semana · Mes. */
+function Choice<T extends string>({ label, value, options, onChange }: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-canvas p-1" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          className={`min-h-10 rounded-full px-3 text-sm font-bold ${value === option.value ? 'bg-red text-white' : 'text-muted'}`}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 export function EventParticipation({ event, canParticipate, canChooseInstructorRole, isTitular = false, canSeeParticipants, hasStarted, onChanged }: Props) {
@@ -97,30 +120,43 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
   }
 
   const mine = event.mi_participacion
+  const weekday = formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'long' })
+  const everyWeek = `Todos los ${weekday}${weekday.endsWith('s') ? '' : 's'}`
+  const fill = event.asistentes && event.limite_participantes
+    ? Math.min(100, Math.round((event.asistentes.alumnos / event.limite_participantes) * 100))
+    : null
 
   return (
-    <section className="grid gap-3 rounded-soft border border-line bg-white/60 p-4" aria-labelledby="event-participants-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="event-participants-title" className="m-0 text-xs font-bold uppercase tracking-wide text-muted">Participantes</h3>
-        {event.completo ? <span className="rounded-full bg-red/10 px-3 py-1 text-xs font-bold text-red-dark">Completo</span> : null}
+    <section className="grid gap-4 rounded-soft border border-line bg-paper p-4" aria-labelledby="event-participants-title">
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="event-participants-title" className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Plazas</h3>
+          {event.completo ? <span className="rounded-full bg-red/10 px-3 py-1 text-xs font-bold text-red-dark">Completa</span> : null}
+        </div>
+        <p className="m-0 text-lg font-bold text-ink">{seatsSummary(event)}</p>
+        {fill !== null ? (
+          <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <div className={`h-full rounded-full ${event.completo ? 'bg-red' : 'bg-gold'}`} style={{ width: `${fill}%` }} />
+          </div>
+        ) : null}
+        {event.asistentes && event.asistentes.instructores > 0 ? <p className="m-0 text-sm text-muted">Y {plural(event.asistentes.instructores, 'instructor', 'instructores')} de apoyo.</p> : null}
+        {canSeeParticipants && !event.mostrar_asistentes ? <p className="m-0 text-xs text-muted">Los alumnos no ven el número de asistentes de esta actividad.</p> : null}
       </div>
-      <p className="m-0 font-semibold text-ink">{attendanceSummary(event)}</p>
-      {canSeeParticipants && !event.mostrar_asistentes ? <p className="m-0 text-xs text-muted">Los alumnos no ven el número de asistentes de esta actividad.</p> : null}
 
       {canParticipate && mine ? (
-        <p className="m-0 text-sm text-ink">
-          Estás apuntado como <strong>{roleLabels[mine.rol]}</strong>{recurring ? (mine.serie ? ' a toda la serie' : ' solo a este día') : ''}.
+        <p className="m-0 rounded-soft bg-green-100 p-3 font-bold text-green-800">
+          ✓ Vas a esta clase{mine.rol === 'INSTRUCTOR' ? ' como instructor' : ''}{recurring ? (mine.serie ? ` · ${everyWeek.toLowerCase()}` : ' · solo este día') : ''}
         </p>
       ) : null}
 
       {editable && mine ? (
         <div className="flex flex-wrap gap-2">
-          <button className={`${buttonClass} border border-line text-red-dark`} type="button" disabled={busy} onClick={() => void leave('occurrence')}>
-            {recurring ? 'Quitarme de este día' : 'Quitarme'}
+          <button className={`${buttonClass} border border-line bg-white text-red-dark`} type="button" disabled={busy} onClick={() => void leave('occurrence')}>
+            {recurring ? 'No puedo ir este día' : 'No puedo ir'}
           </button>
-          {recurring ? (
-            <button className={`${buttonClass} border border-line text-red-dark`} type="button" disabled={busy} onClick={() => void leave('series')}>
-              Quitarme de la serie
+          {recurring && mine.serie ? (
+            <button className={`${buttonClass} text-muted underline`} type="button" disabled={busy} onClick={() => void leave('series')}>
+              Dejar la serie
             </button>
           ) : null}
         </div>
@@ -129,35 +165,25 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
       {editable && !mine ? (
         <div className="grid gap-3">
           {recurring ? (
-            <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0">
-              <legend className="mb-1 text-xs font-bold text-muted">Asistencia</legend>
-              <label className="flex items-center gap-2 text-sm"><input type="radio" name="participation-scope" checked={scope === 'occurrence'} onChange={() => setScope('occurrence')} />Solo este día</label>
-              <label className="flex items-center gap-2 text-sm"><input type="radio" name="participation-scope" checked={scope === 'series'} onChange={() => setScope('series')} />Toda la serie</label>
-            </fieldset>
+            <Choice label="¿A qué te apuntas?" value={scope} onChange={setScope} options={[{ value: 'occurrence', label: 'Solo este día' }, { value: 'series', label: everyWeek }]} />
           ) : null}
           {canChooseInstructorRole && !isTitular ? (
-            <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0">
-              <legend className="mb-1 text-xs font-bold text-muted">Participar como</legend>
-              <label className="flex items-center gap-2 text-sm"><input type="radio" name="participation-role" checked={role === 'ALUMNO'} onChange={() => setRole('ALUMNO')} />Alumno</label>
-              <label className="flex items-center gap-2 text-sm"><input type="radio" name="participation-role" checked={role === 'INSTRUCTOR'} onChange={() => setRole('INSTRUCTOR')} />Instructor</label>
-            </fieldset>
+            <Choice label="Participar como" value={role} onChange={setRole} options={[{ value: 'ALUMNO', label: 'Como alumno' }, { value: 'INSTRUCTOR', label: 'Como instructor' }]} />
           ) : null}
-          <div>
-            <button className={`${buttonClass} bg-red text-white`} type="button" disabled={busy || seatBlocked || isTitular} onClick={() => void join()}>
-              Apuntarme
-            </button>
-          </div>
+          <button className="min-h-12 w-full rounded-full bg-red text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={busy || seatBlocked || isTitular} onClick={() => void join()}>
+            Apuntarme
+          </button>
           {isTitular ? <p className="m-0 text-xs text-muted">Eres el instructor titular de esta actividad, así que ya participas en ella.</p> : null}
           {seatBlocked ? <p className="m-0 text-xs text-muted">No quedan plazas de alumno en este día.</p> : null}
         </div>
       ) : null}
 
-      {canParticipate && hasStarted && event.activo ? <p className="m-0 text-xs text-muted">La actividad ya ha empezado; no se puede cambiar la participación.</p> : null}
+      {canParticipate && hasStarted && event.activo ? <p className="m-0 text-xs text-muted">La clase ya ha empezado; no se puede cambiar la asistencia.</p> : null}
       {message ? <p className={`m-0 text-sm font-semibold ${message.tone === 'ok' ? 'text-green-800' : 'text-red-dark'}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p> : null}
 
       {canSeeParticipants ? (
         <div className="border-t border-line pt-3">
-          <h4 className="m-0 text-xs font-bold uppercase tracking-wide text-muted">Lista de participantes</h4>
+          <h4 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Quién viene</h4>
           {participantsError ? <p className="m-0 mt-2 text-sm text-red-dark">{participantsError}</p> : null}
           {participants && participants.length === 0 ? <p className="m-0 mt-2 text-sm text-muted">Todavía no hay nadie apuntado.</p> : null}
           {participants && participants.length > 0 ? (

@@ -45,38 +45,36 @@ function mockApi() {
 }
 
 describe('ProfilePage', () => {
-  it('combina las formas aprendidas y del grado por estilo y guarda el avance', async () => {
+  it('muestra la ficha compacta: grado arriba, formas del grado con avance y el resto plegado', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()
     render(<ProfilePage />)
 
-    const formsHeading = await screen.findByRole('heading', { name: 'Formas' })
-    expect(screen.queryByRole('heading', { name: 'Obligatorias' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Opcionales' })).toBeNull()
-    expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(1)
-    expect(screen.getByText('Forma anterior')).toBeTruthy()
-    expect(await screen.findByText('Ana Sol')).toBeTruthy()
-    expect(screen.getByText('Ving Tsun')).toBeTruthy()
-    expect(screen.getByText('Opcional')).toBeTruthy()
-    expect(screen.getByText('Estilo principal')).toBeTruthy()
-    expect(screen.getByText('Estilo Shaolin')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    expect(screen.getByText('Cinta Naranja · Shaolin')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Formas de tu grado' })).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
-    expect(formsHeading).toBeTruthy()
-    expect(screen.getAllByText('Sabida')).toHaveLength(2)
+    expect(screen.getByText('Taiji · opcional')).toBeTruthy()
+    // Wu Bu Quan sale en el grado (Sabida) y en «Formas que ya sabes»; Forma anterior solo en las sabidas.
+    expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(2)
+    expect(screen.getAllByText('Sabida')).toHaveLength(1)
+    expect(screen.getByText('Forma anterior').closest('details')?.open).toBe(false)
+    expect(screen.getByText('Estilo principal').closest('details')?.open).toBe(false)
+    expect(screen.queryByText('Ana Sol')).toBeNull()
 
-    const [markLearning] = screen.getAllByRole('button', { name: 'Marcar como aprendiendo' })
+    const [markLearning] = screen.getAllByRole('button', { name: 'Empezar a aprenderla' })
     await user.click(markLearning!)
-    await screen.findByText('Aprendiendo · 0%')
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('0'))
 
     fireEvent.change(screen.getByLabelText('Porcentaje de avance en Lian Bu Quan'), { target: { value: '45' } })
     await user.click(screen.getByRole('button', { name: 'Guardar avance' }))
-    await screen.findByText('Aprendiendo · 45%')
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('45'))
     expect(screen.getByRole('status').textContent).toContain('45%')
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(puts.at(-1)?.[1]?.body))).toEqual({ percent: 45 })
 
     await user.click(screen.getByRole('button', { name: 'Dejar de aprender' }))
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Marcar como aprendiendo' })).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Empezar a aprenderla' })).toHaveLength(2))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
 
@@ -110,7 +108,7 @@ describe('ProfilePage', () => {
       return new Response(JSON.stringify(profile(null)), { status: 200 })
     }))
     render(<ProfilePage />)
-    expect(await screen.findByText('Datos personales')).toBeTruthy()
+    expect(await screen.findByText('Mis datos')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Logros' })).toBeNull()
   })
 

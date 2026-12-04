@@ -159,10 +159,10 @@ export function CalendarManagementPage() {
     try {
       if (id === null) {
         await createRecurringRules(payload)
-        setNotice('Horario habitual creado.')
+        setNotice('Horario fijo creado.')
       } else {
         await updateRecurringRule(id, payload)
-        setNotice('Horario habitual actualizado.')
+        setNotice('Horario fijo actualizado.')
       }
       setFormTarget(null)
       setSection('rules')
@@ -181,7 +181,7 @@ export function CalendarManagementPage() {
     setNotice(null)
     try {
       await cancelRecurringRule(rule.id_horario_recurrente)
-      setNotice('Horario habitual cancelado y sesiones futuras actualizadas.')
+      setNotice('Horario fijo cancelado; sus próximas clases también.')
       setMetadataVersion((version) => version + 1)
     } catch (error) {
       setSaveError(calendarErrorMessage(error))
@@ -226,25 +226,27 @@ export function CalendarManagementPage() {
   const activeRules = rules.filter((rule) => rule.activo)
   const ruleFormTarget = formTarget?.kind === 'rule-create' || formTarget?.kind === 'rule-edit' ? formTarget : null
   const sections: Array<{ id: ManagementSection; label: string }> = [
-    { id: 'activities', label: 'Actividades' },
-    { id: 'rules', label: 'Horarios habituales' },
+    { id: 'activities', label: 'Nueva' },
+    { id: 'rules', label: 'Horarios' },
     ...(canManageCatalog ? [{ id: 'courses' as const, label: 'Cursos' }, { id: 'rooms' as const, label: 'Salas' }] : []),
   ]
 
   return (
-    <section className="w-full">
-      <button className="mb-5 text-sm font-bold text-red-dark underline" type="button" onClick={() => returnToCalendar()}>
+    <section className="w-full pb-20 lg:pb-0">
+      {/* Es un paso del calendario: en el ordenador se vuelve con el enlace de arriba y en el
+          móvil con «‹ Atrás» abajo a la derecha, igual que en el detalle de una clase. */}
+      <button className="mb-4 text-sm font-bold text-red-dark underline max-lg:hidden" type="button" onClick={() => returnToCalendar()}>
         ← Volver al calendario
       </button>
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario · Gestión</p>
-      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Gestionar agenda</h1>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted">{canManageCatalog
-        ? 'Administra sesiones, horarios habituales, cursos y salas desde este espacio, separado de la consulta del calendario.'
-        : 'Programa, edita y cancela sesiones y horarios habituales. Los cursos y las salas los gestiona el administrador.'}</p>
+      <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-20 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30 lg:hidden" type="button" onClick={() => returnToCalendar()}>
+        <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        Atrás
+      </button>
+      <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Programar clases</h1>
 
-      <nav className="mt-7 flex flex-wrap gap-2" aria-label="Secciones de gestión de agenda">
+      <nav className="mt-4 flex flex-wrap gap-1 rounded-full border border-line bg-paper p-1 sm:w-fit" aria-label="Secciones de programar clases">
         {sections.map(({ id, label }) => (
-          <button key={id} className={`${buttonClass} ${section === id ? 'bg-red text-white' : 'border border-line bg-paper text-muted'}`} type="button" onClick={() => { setSection(id); setSaveError(null); setNotice(null) }} aria-pressed={section === id}>{label}</button>
+          <button key={id} className={`${buttonClass} flex-1 whitespace-nowrap px-3 ${section === id ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => { setSection(id); setSaveError(null); setNotice(null) }} aria-pressed={section === id}>{label}</button>
         ))}
       </nav>
 
@@ -264,14 +266,17 @@ export function CalendarManagementPage() {
               cursos, instructores y salas, el navegador deja la primera opción y al
               guardar se cambiarían sin que nadie los toque. */}
           {formTarget && loading ? null : !formTarget ? (
-            <PanelCard className="p-5 md:p-6">
-              <h2 className="m-0 text-xl font-bold text-ink">Programar actividad</h2>
-              <p className="mt-1 text-sm text-muted">Cada sesión puntual corresponde a una fecha. Para un curso de varios días, añade una sesión por día y reutiliza el mismo curso.</p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => createTarget('event-create')}>+ Sesión puntual</button>
-                <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => createTarget('rule-create')}>+ Horario habitual</button>
-              </div>
-            </PanelCard>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <h2 className="sr-only">¿Qué quieres programar?</h2>
+              <button className="grid gap-1 rounded-soft border border-line bg-paper p-4 text-left hover:border-red" type="button" onClick={() => createTarget('event-create')}>
+                <strong className="text-lg text-ink">Una clase suelta</strong>
+                <span className="text-sm text-muted">Un día concreto. Para un curso de varios días, una por día.</span>
+              </button>
+              <button className="grid gap-1 rounded-soft border border-line bg-paper p-4 text-left hover:border-red" type="button" onClick={() => createTarget('rule-create')}>
+                <strong className="text-lg text-ink">Una clase que se repite</strong>
+                <span className="text-sm text-muted">Cada semana, el mismo día y a la misma hora.</span>
+              </button>
+            </div>
           ) : (
             <PanelCard className="p-5 md:p-6">
               <ScheduleForm
@@ -297,8 +302,8 @@ export function CalendarManagementPage() {
         <PanelCard className="mt-5 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="m-0 text-xl font-bold text-ink">Horarios habituales</h2>
-              <p className="mt-1 text-sm text-muted">Editar una regla actualiza sus sesiones futuras no modificadas. Cancelarla cancela sus sesiones futuras.</p>
+              <h2 className="m-0 text-xl font-bold text-ink">Horarios fijos</h2>
+              <p className="mt-1 text-sm text-muted">Al cambiar un horario fijo cambian sus próximas clases (menos las que se han tocado a mano). Al cancelarlo, se cancelan sus próximas clases.</p>
             </div>
             <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => createTarget('rule-create', 'rules')}>+ Nuevo horario</button>
           </div>
@@ -319,7 +324,7 @@ export function CalendarManagementPage() {
               />
             </div>
           ) : null}
-          {!activeRules.length ? <p className="mt-5 text-sm text-muted">No hay horarios habituales activos.</p> : (
+          {!activeRules.length ? <p className="mt-5 text-sm text-muted">No hay horarios fijos activos.</p> : (
             <ul className="mt-5 grid gap-3 md:grid-cols-2">
               {activeRules.map((rule) => (
                 <li key={entityKey(rule.id_horario_recurrente)} className="rounded-soft border border-line bg-white/60 p-4">
@@ -336,7 +341,7 @@ export function CalendarManagementPage() {
                     {rule.puede_modificar ? (
                       <div className="flex gap-3">
                         <button className="text-sm font-bold text-red-dark underline" type="button" onClick={() => { setSaveError(null); setNotice(null); setFormTarget({ kind: 'rule-edit', rule }) }}>Editar</button>
-                        <button className="text-sm font-bold text-red-dark underline" type="button" onClick={() => void cancelRule(rule)}>Cancelar regla</button>
+                        <button className="text-sm font-bold text-red-dark underline" type="button" onClick={() => void cancelRule(rule)}>Cancelar horario</button>
                       </div>
                     ) : null}
                   </div>

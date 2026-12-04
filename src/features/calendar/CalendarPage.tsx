@@ -15,6 +15,7 @@ import {
   getPendingCancellationNotifications,
   getCalendarRooms,
   respondToEventRequest,
+  joinCalendarEvent,
   restoreCalendarEvent,
   type CalendarEvent,
   type CalendarRoom,
@@ -32,7 +33,6 @@ import {
   addMonths,
   dateFromKey,
   dateKey,
-  eventOverlapsDay,
   formatCalendarDate,
   formatTime,
   madridNowParts,
@@ -43,6 +43,8 @@ import {
   weekDateKeys,
 } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState, CalendarView } from './calendarNavigation'
+import { courseColor, dayEvents, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
+import { MobileAgenda, MobileMonth } from './MobileCalendar'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
 
@@ -57,50 +59,6 @@ const weekdays = [
 ]
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold'
-const courseColors = [
-  { surface: 'bg-red/10', border: 'border-red/25', text: 'text-red-dark', marker: 'bg-red' },
-  { surface: 'bg-gold/20', border: 'border-gold/50', text: 'text-ink', marker: 'bg-gold' },
-  { surface: 'bg-green-100', border: 'border-green-200', text: 'text-green-900', marker: 'bg-green-600' },
-  { surface: 'bg-blue-100', border: 'border-blue-200', text: 'text-blue-900', marker: 'bg-blue-600' },
-  { surface: 'bg-purple-100', border: 'border-purple-200', text: 'text-purple-900', marker: 'bg-purple-600' },
-  { surface: 'bg-orange-100', border: 'border-orange-200', text: 'text-orange-900', marker: 'bg-orange-600' },
-  { surface: 'bg-teal-100', border: 'border-teal-200', text: 'text-teal-900', marker: 'bg-teal-600' },
-]
-
-function courseColor(courseId: CalendarEvent['id_curso']) {
-  let hash = 2_166_136_261
-  for (const character of entityKey(courseId)) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
-  return courseColors[(hash >>> 0) % courseColors.length]!
-}
-
-function isCurrentInstructor(event: CalendarEvent, instructorId: number | null | undefined) {
-  return instructorId !== null && instructorId !== undefined && entityKey(event.id_instructor) === entityKey(instructorId)
-}
-
-function eventTimeRange(event: CalendarEvent) {
-  const startDate = event.fecha_hora.slice(0, 10)
-  const endDate = event.fecha_hora_fin.slice(0, 10)
-  if (startDate === endDate) return `${formatTime(event.fecha_hora)}–${formatTime(event.fecha_hora_fin)}`
-  return `${formatCalendarDate(startDate, { day: 'numeric', month: 'short' })} ${formatTime(event.fecha_hora)} – ${formatCalendarDate(endDate, { day: 'numeric', month: 'short' })} ${formatTime(event.fecha_hora_fin)}`
-}
-
-function eventTimeRangeForDay(event: CalendarEvent, day: string) {
-  const startDate = event.fecha_hora.slice(0, 10)
-  const endDate = event.fecha_hora_fin.slice(0, 10)
-  if (startDate === endDate) return `${formatTime(event.fecha_hora)}–${formatTime(event.fecha_hora_fin)}`
-  if (day === startDate) return `Desde ${formatTime(event.fecha_hora)}`
-  if (day === endDate) return `Hasta ${formatTime(event.fecha_hora_fin)}`
-  return 'Durante el día'
-}
-
-function eventRoom(event: CalendarEvent) {
-  return event.sala_nombre ?? 'Sala sin asignar'
-}
-
-function dayEvents(events: CalendarEvent[], day: string) {
-  return events.filter((event) => eventOverlapsDay(event, day))
-}
-
 function layoutDayEvents(events: CalendarEvent[], day: string): PositionedEvent[] {
   const positioned = dayEvents(events, day)
     .filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
@@ -139,22 +97,6 @@ function tooltipPosition(button: HTMLButtonElement) {
   const left = rect.right + width + 12 < window.innerWidth ? rect.right + 8 : Math.max(8, rect.left - width - 8)
   const top = Math.max(8, Math.min(rect.top, window.innerHeight - height - 8))
   return { left, top }
-}
-
-function EventDescription({ session, course }: { session?: string | null; course: string | null }) {
-  const [open, setOpen] = useState(false)
-  if (!session && !course) return null
-  return (
-    <div>
-      <button className={`${buttonClass} border border-line text-muted`} type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>Descripción</button>
-      {open ? (
-        <div className="mt-3 grid gap-2">
-          {session ? <p className="m-0 whitespace-pre-wrap leading-6 text-ink">{session}</p> : null}
-          {course ? <p className="m-0 whitespace-pre-wrap leading-6 text-muted">{course}</p> : null}
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 function EventCardButton({ event, onSelect, compact = false, className = '', children, ...buttonProps }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onDoubleClick' | 'onKeyDown'> & {
@@ -453,18 +395,34 @@ export function CalendarPage() {
   const navigationState = location.state as CalendarNavigationState | null
   const restoredCalendarState = navigationState?.calendarState
   const initialToday = madridNowParts().date
-  const [view, setView] = useState<CalendarView>(restoredCalendarState?.view ?? 'week')
+  // En el móvil la vista por defecto es la lista (ticket B); en el ordenador, la semana.
+  const [view, setView] = useState<CalendarView>(restoredCalendarState?.view ?? (window.innerWidth < 768 ? 'upcoming' : 'week'))
+  const [upcomingDays, setUpcomingDays] = useState(30)
+  const [monthDay, setMonthDay] = useState(initialToday)
+  const [joiningKey, setJoiningKey] = useState<string | null>(null)
+  const [joinError, setJoinError] = useState<string | null>(null)
   const [monthDate, setMonthDate] = useState(() => startOfMonth(dateFromKey(restoredCalendarState?.monthDate ?? initialToday)))
   const [weekDate, setWeekDate] = useState(() => startOfWeek(dateFromKey(restoredCalendarState?.weekDate ?? initialToday)))
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(restoredCalendarState?.roomId ?? null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  // La clase abierta recuerda en qué navegación se abrió: si se toca el menú (aunque sea
+  // «Calendario» otra vez), el detalle se cierra solo.
+  const [selection, setSelection] = useState<{ event: CalendarEvent; at: string } | null>(() => navigationState?.openEvent ? { event: navigationState.openEvent, at: location.key } : null)
+  const selectedEvent = selection && selection.at === location.key ? selection.event : null
+  function setSelectedEvent(event: CalendarEvent | null) {
+    setSelection(event ? { event, at: location.key } : null)
+  }
   const [editing, setEditing] = useState<{ eventKey: string; scope: EventEditScope } | null>(null)
   const [eventNotice, setEventNotice] = useState<{ eventKey: string; text: string } | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   function closeEvent() {
-    setSelectedEvent(null)
+    // Si se llegó al detalle desde otra pantalla (p. ej. «Hoy»), «Atrás» vuelve allí.
+    if (navigationState?.openEvent && selection?.at === location.key) {
+      navigate(-1)
+      return
+    }
+    setSelection(null)
     setEditing(null)
     setEventNotice(null)
     setDeleteError(null)
@@ -498,13 +456,25 @@ export function CalendarPage() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        if (selectedEvent) closeEvent()
-        else setSelectedDate(null)
+        if (selectedEvent) {
+          setSelection(null)
+          setEditing(null)
+          setEventNotice(null)
+          setDeleteError(null)
+        } else setSelectedDate(null)
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [selectedDate, selectedEvent])
+
+  // Con el detalle abierto, la página de detrás no se desplaza.
+  useEffect(() => {
+    if (!selectedEvent) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previous }
+  }, [selectedEvent])
 
   const [rooms, setRooms] = useState<CalendarRoom[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
@@ -562,8 +532,8 @@ export function CalendarPage() {
   const range = useMemo(() => {
     if (view === 'week') return { from: `${weekKeys[0]}T00:00`, to: `${addDaysToKey(weekKeys[6] ?? today.date, 1)}T00:00` }
     if (view === 'month') return { from: `${monthKeys[0]}T00:00`, to: `${addDaysToKey(monthKeys[41] ?? today.date, 1)}T00:00` }
-    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, 90)}T23:59` }
-  }, [view, weekKeys, monthKeys, today.date])
+    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, mobile ? upcomingDays : 90)}T23:59` }
+  }, [view, weekKeys, monthKeys, today.date, mobile, upcomingDays])
   const metadataRequestKey = `rooms:${metadataVersion}`
   const eventsRequestKey = `${range.from}|${range.to}|${selectedRoomId ?? 'all'}|${eventsVersion}`
   const metadataLoading = loadedMetadataKey !== metadataRequestKey
@@ -638,6 +608,25 @@ export function CalendarPage() {
     })
   }
 
+  // «Apuntarme» desde la tarjeta: la primera vez en una serie abre el detalle para elegir
+  // entre esa clase o toda la serie; si no, se apunta directamente a esa clase.
+  async function quickJoin(event: CalendarEvent) {
+    if (event.id_horario_recurrente !== null && !event.serie_conocida) {
+      setSelectedEvent(event)
+      return
+    }
+    setJoiningKey(entityKey(event.id_curso_agendado))
+    setJoinError(null)
+    try {
+      await joinCalendarEvent(event.id_curso_agendado, 'occurrence', 'ALUMNO')
+      setEventsVersion((version) => version + 1)
+    } catch (error: unknown) {
+      setJoinError(calendarErrorMessage(error))
+    } finally {
+      setJoiningKey(null)
+    }
+  }
+
   async function confirmCancellationNotification(notification: CancellationNotification) {
     const noticeId = entityKey(notification.id_aviso)
     setAcknowledgingNoticeId(noticeId)
@@ -695,9 +684,13 @@ export function CalendarPage() {
 
   return (
     <section className="w-full">
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
-      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">{mobile ? 'Consulta las actividades y filtra por sala.' : 'Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.'}</p>
+      {mobile ? <h1 className="sr-only">Calendario</h1> : (
+        <>
+          <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
+          <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
+          <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.</p>
+        </>
+      )}
 
       {notificationError ? <p className="mt-4 text-sm font-bold text-red-dark" role="alert">No se pudieron actualizar los avisos: {notificationError}</p> : null}
       {notificationOwnerId === user?.studentId && cancellationNotifications.length ? (
@@ -779,13 +772,42 @@ export function CalendarPage() {
         </PanelCard>
       ) : null}
 
+      {mobile ? (
+        <div className="grid gap-3">
+          <div className="flex items-center gap-2">
+            <div className="grid flex-1 grid-cols-3 rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
+              {([['upcoming', 'Lista'], ['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
+                <button key={value} className={`min-h-9 rounded-full text-sm font-bold ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
+              ))}
+            </div>
+            {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+              <option value="">Todas las salas</option>
+              {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
+            </SelectField>
+            {view !== 'upcoming' ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>‹</button>
+                {/* Mes (o semana) y, debajo, el año: así enero de un año no se confunde con el de otro. */}
+                <strong className="grid min-w-24 text-center text-sm leading-tight text-ink">
+                  <span className="first-letter:uppercase">{view === 'month' ? formatCalendarDate(dateKey(monthDate), { month: 'long' }) : `${formatCalendarDate(weekKeys[0] ?? today.date, { day: 'numeric', month: 'short' })}–${formatCalendarDate(weekKeys[6] ?? today.date, { day: 'numeric', month: 'short' })}`}</span>
+                  <span className="text-xs font-bold text-muted">{(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date).slice(0, 4)}</span>
+                </strong>
+                <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>›</button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
       <div className="mt-7 flex flex-wrap items-center gap-3">
         <div className="grid w-full grid-cols-3 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Vista de calendario">
           {([['month', 'Mes'], ['week', 'Semana'], ['upcoming', 'Próximas']] as const).map(([value, label]) => (
             <button key={value} className={`${buttonClass} ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
           ))}
         </div>
-        {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>Gestionar agenda</button> : null}
+        {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>+ Programar clases</button> : null}
         <label className="grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center">
           Filtrar por sala
           <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
@@ -797,13 +819,16 @@ export function CalendarPage() {
         {view !== 'upcoming' ? (
           <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
-            <strong className="text-center text-sm capitalize text-ink sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
+            <strong className="text-center text-sm text-ink first-letter:uppercase sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-3 text-xs text-muted">{mobile ? 'Toca una actividad para ver su descripción. Usa «Abrir actividad» para ver el detalle.' : 'Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.'}</p>
+      )}
+
+      {mobile ? null : <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>}
+      {joinError ? <p className="mt-3 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{joinError}</p> : null}
 
       {eventsError ? (
         <PanelCard className="mt-5 p-4">
@@ -812,7 +837,35 @@ export function CalendarPage() {
         </PanelCard>
       ) : null}
 
-      {view === 'week' ? (
+      {mobile ? (
+        <div className="mt-4">
+          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando clases…</p> : view === 'month' ? (
+            <MobileMonth
+              events={events}
+              monthKeys={monthKeys}
+              monthIndex={monthDate.getUTCMonth()}
+              todayKey={today.date}
+              selectedDay={monthKeys.includes(monthDay) && dateFromKey(monthDay).getUTCMonth() === monthDate.getUTCMonth() ? monthDay : (monthKeys.find((day) => dateFromKey(day).getUTCMonth() === monthDate.getUTCMonth()) ?? monthDay)}
+              onSelectDay={setMonthDay}
+              instructorId={user?.instructorId}
+              onOpen={setSelectedEvent}
+              onJoin={canParticipate ? (event) => void quickJoin(event) : undefined}
+              busyKey={joiningKey}
+            />
+          ) : (
+            <MobileAgenda
+              events={view === 'week' ? [...events].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)) : upcomingEvents}
+              todayKey={today.date}
+              hasMore={view === 'upcoming' && upcomingDays < 90}
+              onMore={() => setUpcomingDays((days) => Math.min(90, days + 30))}
+              instructorId={user?.instructorId}
+              onOpen={setSelectedEvent}
+              onJoin={canParticipate ? (event) => void quickJoin(event) : undefined}
+              busyKey={joiningKey}
+            />
+          )}
+        </div>
+      ) : view === 'week' ? (
         <PanelCard className="mt-5 p-4 md:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div><h2 className="m-0 text-xl font-bold text-ink">Horario semanal</h2><p className="mt-1 text-sm text-muted">{mobile ? 'Actividades ordenadas por día y hora.' : 'Los bloques simultáneos se distribuyen en columnas paralelas.'}</p></div>
@@ -918,15 +971,25 @@ export function CalendarPage() {
       ) : null}
 
       {shownEvent ? (
-        <div className="fixed inset-0 z-30 grid place-items-center bg-ink/55 p-4" role="presentation" onClick={closeEvent}>
-          <div className="w-full max-w-2xl" role="dialog" aria-modal="true" aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
-            <PanelCard className={`max-h-[88vh] overflow-y-auto border-t-4 p-5 shadow-xl md:p-6 ${courseColor(shownEvent.id_curso).border}`}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Detalle de la actividad</p>
-                  <h2 id="selected-event-title" className="mt-2 text-2xl font-bold text-ink">{shownEvent.curso_nombre}</h2>
+        // Móvil: el detalle ocupa, opaco, el hueco entre la cabecera y el menú (que siguen ahí) y se
+        // cierra con «‹ Atrás» abajo a la derecha, donde llega el pulgar.
+        // Ordenador: ventana centrada (se cierra con × o tocando fuera).
+        <div className={mobile ? 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
+          <div className={mobile ? 'w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal={!mobile} aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
+            {mobile ? (
+              <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30" type="button" onClick={closeEvent}>
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                Atrás
+              </button>
+            ) : null}
+            <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
+              <span className={`block h-1.5 rounded-full ${courseColor(shownEvent.id_curso).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
+              <div className="mt-3 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 id="selected-event-title" className="m-0 text-2xl font-bold text-ink">{shownEvent.curso_nombre}</h2>
+                  <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownEvent)}</p>
                 </div>
-                <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={closeEvent} aria-label="Cerrar detalle de la actividad">×</button>
+                {mobile ? null : <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={closeEvent} aria-label="Cerrar">×</button>}
               </div>
               {editScope ? (
                 <div className="mt-5">
@@ -946,16 +1009,25 @@ export function CalendarPage() {
               ) : (
               <div className="mt-5 grid gap-3 text-sm">
                 {shownNotice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{shownNotice}</p> : null}
-                <p className="m-0 text-base font-bold text-red-dark">{eventTimeRange(shownEvent)}</p>
-                <p className="m-0 text-muted">{shownEvent.curso_tema}</p>
-                <EventDescription key={`description-${shownEventKey}`} session={shownEvent.descripcion} course={shownEvent.curso_descripcion} />
-                <dl className="grid gap-3 rounded-soft border border-line bg-white/60 p-4 sm:grid-cols-2">
-                  <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="mt-1 font-semibold text-ink">{shownEvent.instructor_nombre}</dd></div>
-                  <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="mt-1 font-semibold text-ink">{eventRoom(shownEvent)}</dd></div>
-                  <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Tipo</dt><dd className="mt-1 font-semibold text-ink">{shownEvent.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}</dd></div>
-                  <div><dt className="text-xs font-bold uppercase tracking-wide text-muted">Estado</dt><dd className="mt-1 font-semibold text-ink">{!shownEvent.activo ? 'Cancelada' : shownEvent.estado_instructor === 'PENDIENTE' ? 'Pendiente de que el instructor la acepte' : 'Activa'}</dd></div>
-                  {shownEvent.id_horario_recurrente ? <div className="sm:col-span-2"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Origen</dt><dd className="mt-1 font-semibold text-ink">{shownEvent.modificado_manualmente ? 'Ocurrencia de horario habitual, modificada individualmente' : 'Ocurrencia de horario habitual'}</dd></div> : null}
+                {!shownEvent.activo ? <p className="m-0 rounded-soft bg-line p-3 font-bold text-muted">Esta clase está cancelada.</p> : null}
+                {shownEvent.activo && shownEvent.estado_instructor === 'PENDIENTE' ? <p className="m-0 rounded-soft bg-gold/20 p-3 font-bold text-ink">Pendiente de que el instructor la acepte.</p> : null}
+                {/* Lo principal destacado (sala e instructor) y, debajo y más discreto, cuándo se repite. */}
+                <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-soft border border-line bg-line">
+                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{eventRoom(shownEvent)}</dd></div>
+                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{isCurrentInstructor(shownEvent, user?.instructorId) ? 'Tú' : shownEvent.instructor_nombre}</dd></div>
                 </dl>
+                <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                  <span aria-hidden="true">↻</span>
+                  {shownEvent.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long' })}` : shownEvent.tipo_curso === 'HABITUAL' ? 'Clase suelta, no se repite' : 'Curso especial'}
+                  {canManage && shownEvent.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Sesión modificada</span> : null}
+                </p>
+                {shownEvent.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.descripcion}</p></section> : null}
+                {shownEvent.curso_descripcion || shownEvent.curso_tema ? (
+                  <section>
+                    <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre el curso</h3>
+                    <p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.curso_descripcion || shownEvent.curso_tema}</p>
+                  </section>
+                ) : null}
                 <EventParticipation
                   key={`participation-${shownEventKey}`}
                   event={shownEvent}
@@ -968,13 +1040,24 @@ export function CalendarPage() {
                 />
               </div>
               )}
-              {editScope ? null : (
-              <div className="mt-5 flex flex-wrap gap-3 border-t border-line pt-4">
-                {canManage && shownEvent.puede_modificar ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button> : null}
-                {canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
-                {canManage && shownEvent.puede_modificar && shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
-                {user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
-                <button className={`${buttonClass} border border-line text-muted`} type="button" onClick={closeEvent}>Cerrar</button>
+              {editScope || !((canManage && shownEvent.puede_modificar) || (user?.role === 'ADMIN' && !shownEvent.activo) || deleteError) ? null : (
+              <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                {mobile && canManage && shownEvent.puede_modificar ? (
+                  // En el móvil, editar y cancelar quedan en «⋯ Más» para que la ficha quede limpia.
+                  <details className="w-full">
+                    <summary className="w-fit cursor-pointer list-none rounded-full border border-line px-4 py-2 text-sm font-bold text-ink">⋯ Más</summary>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button>
+                      {!shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
+                      {shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
+                      {user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
+                    </div>
+                  </details>
+                ) : null}
+                {!mobile && canManage && shownEvent.puede_modificar ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button> : null}
+                {!mobile && canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
+                {!mobile && canManage && shownEvent.puede_modificar && shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
+                {!mobile && user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
                 {deleteError ? <p className="m-0 w-full text-sm font-bold text-red-dark" role="alert">{deleteError}</p> : null}
               </div>
               )}
