@@ -1,7 +1,7 @@
 import type { CalendarEvent } from './calendarApi'
 import { entityKey } from './calendarApi'
 import { addDaysToKey, dateFromKey, formatCalendarDate, madridNowParts } from './calendarDate'
-import { colorLegend, dayEvents, dayPart, dayPartColors, dayPartOrder, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay } from './calendarDisplay'
+import { dayEvents, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay } from './calendarDisplay'
 
 // Piezas del calendario pensadas para el móvil (ticket B): tarjetas con tu estado o «Apuntarme»,
 // la lista por días sin días vacíos y el mes con puntos y las clases del día debajo.
@@ -72,17 +72,6 @@ export function MultiDayBanner({ event, day, onOpen }: { event: CalendarEvent; d
       <span className="shrink-0 font-semibold">{eventTimeRangeForDay(event, day)}</span>
       {event.mi_participacion ? <span className="shrink-0">✓</span> : null}
     </button>
-  )
-}
-
-/** Leyenda de los colores en una línea. */
-export function ColorLegend() {
-  return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs text-muted" aria-label="Colores del calendario">
-      {colorLegend.map((item) => (
-        <li key={item.part} className="flex items-center gap-1"><span className={`size-2 rounded-full ${item.marker}`} aria-hidden="true" />{item.label}</li>
-      ))}
-    </ul>
   )
 }
 
@@ -161,8 +150,8 @@ export function MobileMonth({ events, monthKeys, monthIndex, todayKey, selectedD
             const outside = dateFromKey(day).getUTCMonth() !== monthIndex
             const mine = activities.some((event) => event.mi_participacion || isCurrentInstructor(event, actions.instructorId))
             const selected = day === selectedDay
-            // Un punto por franja del día (mañana, mediodía, tarde, noche, especial), en ese orden.
-            const parts = dayPartOrder.filter((part) => activities.some((event) => dayPart(event) === part))
+            // Un punto por curso, en orden de hora, con el color de cada uno (máximo 4).
+            const dots = [...new Map([...activities].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)).map((event) => [entityKey(event.id_curso), event])).values()].slice(0, 4)
             return (
               <button
                 key={day}
@@ -176,13 +165,12 @@ export function MobileMonth({ events, monthKeys, monthIndex, todayKey, selectedD
               >
                 {formatCalendarDate(day, { day: 'numeric' })}
                 <span className="flex h-1.5 gap-0.5" aria-hidden="true">
-                  {parts.map((part) => <span key={part} className={`size-1.5 rounded-full ${dayPartColors[part].marker} ${selected ? 'ring-1 ring-white' : ''}`} />)}
+                  {dots.map((event) => <span key={entityKey(event.id_curso)} className={`size-1.5 rounded-full ${eventColor(event).marker} ${selected ? 'ring-1 ring-white' : ''}`} />)}
                 </span>
               </button>
             )
           })}
         </div>
-        <div className="px-1 pt-2 pb-1"><ColorLegend /></div>
       </div>
       <section className="grid gap-2" aria-live="polite">
         <h2 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">
