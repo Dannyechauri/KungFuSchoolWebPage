@@ -111,6 +111,41 @@ describe('CalendarPage', () => {
     expect(screen.getByTestId('navigation-state').textContent).toContain('returnTo')
   })
 
+  it('«Apuntarme» desde la tarjeta: la primera vez en una serie pregunta; si ya la conoces, apunta a esa clase', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url.endsWith('/participation') && init?.method === 'POST') return jsonResponse({ joined: [2], skipped: [] })
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([
+          { ...weekEvent(day, 1, 'Serie nueva', 18, false), id_instructor: 9, id_horario_recurrente: 5, serie_conocida: false },
+          { ...weekEvent(day, 2, 'Serie conocida', 19, false), id_instructor: 9, id_horario_recurrente: 6, serie_conocida: true },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderCalendar('USER')
+
+    await user.click(await screen.findByRole('button', { name: 'Apuntarme a Serie nueva' }, { timeout: 3000 }))
+    expect(screen.getByRole('dialog', { name: 'Serie nueva' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /^Todos los/u })).toBeTruthy()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
+
+    await user.click(screen.getByRole('button', { name: 'Apuntarme a Serie conocida' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/2/participation', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ scope: 'occurrence', role: 'ALUMNO' }),
+    })))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it.each(['Semana', 'Mes', 'Próximas'])('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
