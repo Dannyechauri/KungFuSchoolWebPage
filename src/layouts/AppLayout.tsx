@@ -103,7 +103,7 @@ export function AppLayout() {
         }}
       >
         <div className="flex items-center gap-3 px-4 py-2.5 lg:px-0 lg:pt-0 lg:pb-8">
-          <img className="size-9 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
+          <img className="size-11 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
             <strong className="block truncate text-base lg:hidden">{currentItem?.label ?? 'Instituto de Wushu'}</strong>
             <strong className="hidden text-base lg:block">Instituto de Wushu</strong>
