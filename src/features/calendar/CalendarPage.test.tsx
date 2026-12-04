@@ -146,6 +146,35 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('abre el detalle que pide otra pantalla (p. ej. «Hoy») y «Atrás» vuelve a ella', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url.startsWith('/api/calendar/events?')) return jsonResponse([])
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    const event = weekEvent('2093-03-11', 1, 'Clase desde Hoy', 18, false)
+    const account: AuthUser = { authenticated: true, role: 'USER', userId: 7, displayName: 'Cuenta', studentId: 7 }
+    render(
+      <AuthContext.Provider value={{ user: account, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+        <MemoryRouter initialEntries={['/', { pathname: '/calendario', state: { openEvent: event, returnTo: '/' } }]} initialIndex={1}>
+          <Routes>
+            <Route path="/" element={<p>Pantalla Hoy</p>} />
+            <Route path="/calendario" element={<CalendarPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(await screen.findByRole('dialog', { name: 'Clase desde Hoy' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(await screen.findByText('Pantalla Hoy')).toBeTruthy()
+  })
+
   it.each(['Semana', 'Mes', 'Próximas'])('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])

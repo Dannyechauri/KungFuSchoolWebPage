@@ -407,7 +407,7 @@ export function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   // La clase abierta recuerda en qué navegación se abrió: si se toca el menú (aunque sea
   // «Calendario» otra vez), el detalle se cierra solo.
-  const [selection, setSelection] = useState<{ event: CalendarEvent; at: string } | null>(null)
+  const [selection, setSelection] = useState<{ event: CalendarEvent; at: string } | null>(() => navigationState?.openEvent ? { event: navigationState.openEvent, at: location.key } : null)
   const selectedEvent = selection && selection.at === location.key ? selection.event : null
   function setSelectedEvent(event: CalendarEvent | null) {
     setSelection(event ? { event, at: location.key } : null)
@@ -417,6 +417,11 @@ export function CalendarPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   function closeEvent() {
+    // Si se llegó al detalle desde otra pantalla (p. ej. «Hoy»), «Atrás» vuelve allí.
+    if (navigationState?.openEvent && selection?.at === location.key) {
+      navigate(-1)
+      return
+    }
     setSelection(null)
     setEditing(null)
     setEventNotice(null)

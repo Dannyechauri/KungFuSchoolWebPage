@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useOutletContext } from 'react-router'
+import { Link, useNavigate, useOutletContext } from 'react-router'
+import type { CalendarNavigationState } from '../features/calendar/calendarNavigation'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
 import { useAuth } from '../features/auth/useAuth'
@@ -137,6 +138,12 @@ export function TodayPage() {
     ?? upcoming.find((event) => event.mi_participacion)
     ?? upcoming[0]
   const rest = upcoming.filter((event) => event !== hero).slice(0, maxUpcoming)
+
+  const navigate = useNavigate()
+  // Tocar una clase abre su detalle en el calendario; «Atrás» vuelve aquí.
+  function openDetail(event: CalendarEvent) {
+    navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
+  }
 
   async function act(key: string, action: () => Promise<unknown>) {
     setBusy(key)
@@ -292,9 +299,11 @@ export function TodayPage() {
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {teaches(hero) ? `Das clase ${dayLabel(new Date(hero.fecha_hora), now)}` : hero.mi_participacion ? `Tu próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}` : `Próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}`}
           </p>
-          <p className="m-0 text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</p>
-          <p className="m-0 text-lg font-bold text-ink">{hero.curso_nombre}</p>
-          <p className="m-0 text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, attendeeText(hero)].filter(Boolean).join(' · ')}</p>
+          <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
+            <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
+            <span className="flex items-center justify-between gap-2 text-lg font-bold text-ink">{hero.curso_nombre}<span className="text-2xl leading-none text-muted" aria-hidden="true">›</span></span>
+            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, attendeeText(hero)].filter(Boolean).join(' · ')}</span>
+          </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {attendance(hero, false)}
             {teaches(hero) ? (
@@ -332,12 +341,12 @@ export function TodayPage() {
                     {shortDay.format(date).replace('.', '')}
                     <b className="block text-lg text-ink">{date.getDate()}</b>
                   </span>
-                  <span className="min-w-0">
+                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block text-xs text-muted">
                       {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
                     </small>
-                  </span>
+                  </button>
                   {askSeriesFor === entityKey(event.id_curso_agendado) ? (
                     <div className="col-span-3 mt-2">{attendance(event, true)}</div>
                   ) : <span className="justify-self-end">{attendance(event, true)}</span>}
