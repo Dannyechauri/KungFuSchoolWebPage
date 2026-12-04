@@ -785,7 +785,11 @@ export function CalendarPage() {
             {view !== 'upcoming' ? (
               <div className="flex shrink-0 items-center gap-1">
                 <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>‹</button>
-                <strong className="min-w-24 text-center text-sm capitalize text-ink">{view === 'month' ? formatCalendarDate(dateKey(monthDate), { month: 'long' }) : `${formatCalendarDate(weekKeys[0] ?? today.date, { day: 'numeric', month: 'short' })}–${formatCalendarDate(weekKeys[6] ?? today.date, { day: 'numeric' })}`}</strong>
+                {/* Mes (o semana) y, debajo, el año: así enero de un año no se confunde con el de otro. */}
+                <strong className="grid min-w-24 text-center text-sm leading-tight text-ink">
+                  <span className="first-letter:uppercase">{view === 'month' ? formatCalendarDate(dateKey(monthDate), { month: 'long' }) : `${formatCalendarDate(weekKeys[0] ?? today.date, { day: 'numeric', month: 'short' })}–${formatCalendarDate(weekKeys[6] ?? today.date, { day: 'numeric', month: 'short' })}`}</span>
+                  <span className="text-xs font-bold text-muted">{(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date).slice(0, 4)}</span>
+                </strong>
                 <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>›</button>
               </div>
             ) : null}
@@ -810,7 +814,7 @@ export function CalendarPage() {
         {view !== 'upcoming' ? (
           <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
-            <strong className="text-center text-sm capitalize text-ink sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
+            <strong className="text-center text-sm text-ink first-letter:uppercase sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
           </div>
         ) : null}

@@ -19,7 +19,9 @@ function dayHeading(day: string, todayKey: string) {
   const weekdayAndDay = formatCalendarDate(day, { weekday: 'long', day: 'numeric' })
   if (day === todayKey) return { strong: 'Hoy', rest: weekdayAndDay }
   if (day === addDaysToKey(todayKey, 1)) return { strong: 'Mañana', rest: weekdayAndDay }
-  return { strong: formatCalendarDate(day, { weekday: 'long', day: 'numeric', month: 'short' }), rest: '' }
+  // A partir de otro año, el año se escribe en el encabezado («lunes, 4 ene 2027»).
+  const year = day.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${day.slice(0, 4)}`
+  return { strong: `${formatCalendarDate(day, { weekday: 'long', day: 'numeric', month: 'short' })}${year}`, rest: '' }
 }
 
 export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busyKey }: CardActions & { event: CalendarEvent; day?: string }) {
