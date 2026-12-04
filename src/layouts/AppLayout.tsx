@@ -24,8 +24,9 @@ export function AppLayout() {
   const [pendingPromotionNotices, setPendingPromotionNotices] = useState(0)
   const canConfirm = user?.role === 'USER' || user?.role === 'INSTRUCTOR'
   const userId = user?.userId
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  // En el móvil, las opciones de la cuenta se abren en un panel desde el botón con las iniciales.
+  const [accountOpen, setAccountOpen] = useState(false)
+  const accountButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (userId === undefined) return
@@ -73,84 +74,115 @@ export function AppLayout() {
     ...(canViewSchoolData(user?.role) ? [navigationItems.data] : []),
   ]
 
+  const currentItem = items.find((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))
+  const initials = (user?.displayName ?? '')
+    .split(/\s+/u).filter(Boolean).slice(0, 2).map((word) => word[0]?.toLocaleUpperCase('es-ES')).join('') || '·'
+  const noticeCount = (item: (typeof items)[number]) =>
+    item === navigationItems.performance && hasPendingConfirmations ? pendingConfirmations
+      : item === navigationItems.calendar && hasPendingCancellationNotices ? pendingCalendarNotices
+        : item === navigationItems.profile && hasPendingPromotionNotices ? pendingPromotionNotices
+          : 0
+  const noticeLabel = (item: (typeof items)[number], count: number) =>
+    item === navigationItems.performance ? `${count} ${count === 1 ? 'actividad pendiente' : 'actividades pendientes'} de confirmar o rechazar`
+      : item === navigationItems.calendar ? `${count} ${count === 1 ? 'aviso de calendario pendiente' : 'avisos de calendario pendientes'}`
+        : `${count} ${count === 1 ? 'aviso de ascenso pendiente' : 'avisos de ascenso pendientes'}`
+
+  function closeAccount(returnFocus = false) {
+    setAccountOpen(false)
+    if (returnFocus) accountButtonRef.current?.focus()
+  }
+
+  // Móvil: cabecera fija arriba, menú fijo abajo y solo el contenido se desplaza.
+  // Ordenador (lg): la barra lateral de siempre. Es un único menú que cambia de forma con CSS.
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[18.25rem_minmax(0,1fr)] lg:grid-rows-1">
-      <aside className="flex min-w-0 flex-col bg-sidebar px-4 py-3 text-cream sm:px-6 lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:py-7" onKeyDown={(event) => {
-        if (event.key === 'Escape' && menuOpen) {
-          setMenuOpen(false)
-          menuButtonRef.current?.focus()
-        }
-      }}>
-        <div className="flex items-center gap-3 lg:pb-8">
-          <img className="size-10 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[18.25rem_minmax(0,1fr)]">
+      <aside
+        className="sticky top-0 z-30 flex min-w-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:px-6 lg:py-7"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && accountOpen) closeAccount(true)
+        }}
+      >
+        <div className="flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8">
+          <img className="size-11 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
-            <strong className="block text-base">Instituto de Wushu</strong>
-            <span className="block text-sm text-cream-muted">Barcelona</span>
+            <strong className="block truncate text-base lg:hidden">{currentItem?.label ?? 'Instituto de Wushu'}</strong>
+            <strong className="hidden text-base lg:block">Instituto de Wushu</strong>
+            <span className="hidden text-sm text-cream-muted lg:block">Barcelona</span>
           </div>
-          <button ref={menuButtonRef} className="min-h-11 shrink-0 rounded-soft border border-white/25 px-3 text-sm font-bold lg:hidden" type="button" aria-expanded={menuOpen} aria-controls="app-navigation" onClick={() => setMenuOpen((current) => !current)}>
-            {menuOpen ? 'Cerrar' : 'Menú'}
-            {!menuOpen && (hasPendingConfirmations || hasPendingCancellationNotices || hasPendingPromotionNotices) ? <span className="ml-2 inline-block size-2 rounded-full bg-gold" aria-label="Hay avisos pendientes" /> : null}
+          <button
+            ref={accountButtonRef}
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-sm font-black text-ink lg:hidden"
+            type="button"
+            aria-label="Cuenta"
+            aria-expanded={accountOpen}
+            aria-controls="account-panel"
+            onClick={() => setAccountOpen((open) => !open)}
+          >
+            {initials}
           </button>
         </div>
 
-        <div id="app-navigation" className={`${menuOpen ? 'flex' : 'hidden'} flex-1 flex-col pt-4 lg:flex lg:pt-0`}>
-          <nav className="grid content-start gap-2" aria-label="Navegación principal">
-            {items.map((item) => (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-[minmax(0,7.5rem)] grid-flow-col justify-center border-t border-white/10 bg-sidebar pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-1.25rem))] lg:static lg:auto-cols-auto lg:auto-rows-min lg:grid-flow-row lg:justify-stretch lg:gap-2 lg:border-0 lg:bg-transparent lg:pb-0"
+          aria-label="Navegación principal"
+        >
+          {items.map((item) => {
+            const count = noticeCount(item)
+            return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => setAccountOpen(false)}
                 className={({ isActive }) =>
-                  `flex min-h-14 items-center gap-3 rounded-panel px-3.5 text-base font-bold transition-colors ${
-                    item === navigationItems.performance && hasPendingConfirmations
-                      || item === navigationItems.calendar && hasPendingCancellationNotices
-                      || item === navigationItems.profile && hasPendingPromotionNotices
-                      ? 'bg-gold text-ink hover:bg-gold/90'
-                      : isActive ? 'bg-white/12 text-white' : 'text-cream-muted hover:bg-white/8 hover:text-white'
+                  `relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                    count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
+                      : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
                   }`
                 }
               >
-                <span className="grid size-9 place-items-center rounded-soft bg-gold font-black text-ink" aria-hidden="true">
-                  {item.icon}
-                </span>
-                {item.label}
-                {item === navigationItems.performance && hasPendingConfirmations ? (
-                  <span className="ml-auto grid size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white" aria-label={`${pendingConfirmations} ${pendingConfirmations === 1 ? 'actividad pendiente' : 'actividades pendientes'} de confirmar o rechazar`}>
-                    {pendingConfirmations > 99 ? '99+' : pendingConfirmations}
-                  </span>
-                ) : null}
-                {item === navigationItems.calendar && hasPendingCancellationNotices ? (
-                  <span className="ml-auto grid size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white" aria-label={`${pendingCalendarNotices} ${pendingCalendarNotices === 1 ? 'aviso de calendario pendiente' : 'avisos de calendario pendientes'}`}>
-                    {pendingCalendarNotices > 99 ? '99+' : pendingCalendarNotices}
-                  </span>
-                ) : null}
-                {item === navigationItems.profile && hasPendingPromotionNotices ? (
-                  <span className="ml-auto grid size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white" aria-label={`${pendingPromotionNotices} ${pendingPromotionNotices === 1 ? 'aviso de ascenso pendiente' : 'avisos de ascenso pendientes'}`}>
-                    {pendingPromotionNotices > 99 ? '99+' : pendingPromotionNotices}
-                  </span>
-                ) : null}
+                {({ isActive }) => (
+                  <>
+                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'}`} aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    {item.label}
+                    {count ? (
+                      <>
+                        <span className="absolute top-1 left-1/2 ml-2.5 size-2.5 rounded-full bg-red ring-2 ring-sidebar lg:hidden" aria-hidden="true" />
+                        <span className="ml-auto hidden size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white lg:grid" aria-label={noticeLabel(item, count)}>
+                          {count > 99 ? '99+' : count}
+                        </span>
+                      </>
+                    ) : null}
+                  </>
+                )}
               </NavLink>
-            ))}
-          </nav>
+            )
+          })}
+        </nav>
 
-          <div className="mt-4 rounded-panel border border-white/15 bg-white/6 p-4 text-sm text-cream-muted">
-            <strong className="block break-words text-cream">{user?.displayName}</strong>
-            <PasswordChangeForm onPasswordChanged={logout} />
-            <button className="mt-2 text-sm font-bold text-cream-muted hover:text-white" type="button" onClick={() => void logout()}>
-              Cerrar sesión
-            </button>
-          </div>
+        {accountOpen ? <div className="fixed inset-0 z-40 bg-black/45 lg:hidden" aria-hidden="true" onClick={() => closeAccount()} /> : null}
+        <div
+          id="account-panel"
+          className={`${accountOpen ? 'fixed' : 'hidden'} inset-x-0 bottom-0 z-50 rounded-t-panel border-t border-white/15 bg-sidebar px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sm text-cream-muted lg:static lg:mt-4 lg:block lg:rounded-panel lg:border lg:bg-white/6 lg:p-4`}
+        >
+          <strong className="block break-words text-cream">{user?.displayName}</strong>
+          <PasswordChangeForm onPasswordChanged={logout} />
+          <button className="mt-2 min-h-11 text-sm font-bold text-cream-muted hover:text-white lg:min-h-0" type="button" onClick={() => void logout()}>
+            Cerrar sesión
+          </button>
+          <p className="m-0 mt-3 border-t border-white/15 pt-3 lg:hidden">v{version}</p>
+        </div>
 
-          <div className="mt-auto pt-4">
-            <p className="m-0 rounded-panel border border-white/15 bg-white/6 p-4 text-sm text-cream-muted">
-              v{version}
-            </p>
-          </div>
+        <div className="mt-auto hidden pt-4 lg:block">
+          <p className="m-0 rounded-panel border border-white/15 bg-white/6 p-4 text-sm text-cream-muted">
+            v{version}
+          </p>
         </div>
       </aside>
 
-      <main className="min-w-0 p-4 sm:p-6 lg:p-9">
+      <main className="min-w-0 p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-9">
         <Outlet context={{
           onPendingConfirmationsChange: setPendingConfirmations,
           onPendingCancellationNoticesChange: setPendingCancellationNotices,
