@@ -188,7 +188,7 @@ describe('acceso de prealfa en la web', () => {
     )
 
     renderManagement('INSTRUCTOR')
-    expect(await screen.findByRole('button', { name: 'Horarios habituales' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Horarios' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Salas' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cursos' })).toBeNull()
     cleanup()
@@ -219,7 +219,7 @@ describe('acceso de prealfa en la web', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
     expect(await screen.findByRole('heading', { name: /Agenda de clases y actividades/i })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Gestionar agenda' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Programar clases' })).toBeNull()
     expect(screen.queryByRole('link', { name: /datos/i })).toBeNull()
     expect(mockedFetch.mock.calls.some(([url]) => String(url).endsWith('/api/auth/logout'))).toBe(false)
   })
@@ -239,7 +239,7 @@ describe('acceso de prealfa en la web', () => {
     )
 
     expect(await screen.findByRole('heading', { name: /Agenda de clases y actividades/i })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Gestionar agenda' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Programar clases' })).toBeNull()
   })
 
   it('permite al instructor acceder a la consulta de datos', async () => {

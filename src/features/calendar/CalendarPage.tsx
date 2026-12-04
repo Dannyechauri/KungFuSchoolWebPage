@@ -798,7 +798,7 @@ export function CalendarPage() {
             <button key={value} className={`${buttonClass} ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
           ))}
         </div>
-        {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>Gestionar agenda</button> : null}
+        {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>+ Programar clases</button> : null}
         <label className="grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center">
           Filtrar por sala
           <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
