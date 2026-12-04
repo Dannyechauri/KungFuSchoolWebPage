@@ -15,6 +15,7 @@ import {
   getPendingCancellationNotifications,
   getCalendarRooms,
   respondToEventRequest,
+  joinCalendarEvent,
   restoreCalendarEvent,
   type CalendarEvent,
   type CalendarRoom,
@@ -32,7 +33,6 @@ import {
   addMonths,
   dateFromKey,
   dateKey,
-  eventOverlapsDay,
   formatCalendarDate,
   formatTime,
   madridNowParts,
@@ -43,6 +43,8 @@ import {
   weekDateKeys,
 } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState, CalendarView } from './calendarNavigation'
+import { courseColor, dayEvents, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
+import { MobileAgenda, MobileMonth } from './MobileCalendar'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
 
@@ -57,50 +59,6 @@ const weekdays = [
 ]
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold'
-const courseColors = [
-  { surface: 'bg-red/10', border: 'border-red/25', text: 'text-red-dark', marker: 'bg-red' },
-  { surface: 'bg-gold/20', border: 'border-gold/50', text: 'text-ink', marker: 'bg-gold' },
-  { surface: 'bg-green-100', border: 'border-green-200', text: 'text-green-900', marker: 'bg-green-600' },
-  { surface: 'bg-blue-100', border: 'border-blue-200', text: 'text-blue-900', marker: 'bg-blue-600' },
-  { surface: 'bg-purple-100', border: 'border-purple-200', text: 'text-purple-900', marker: 'bg-purple-600' },
-  { surface: 'bg-orange-100', border: 'border-orange-200', text: 'text-orange-900', marker: 'bg-orange-600' },
-  { surface: 'bg-teal-100', border: 'border-teal-200', text: 'text-teal-900', marker: 'bg-teal-600' },
-]
-
-function courseColor(courseId: CalendarEvent['id_curso']) {
-  let hash = 2_166_136_261
-  for (const character of entityKey(courseId)) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
-  return courseColors[(hash >>> 0) % courseColors.length]!
-}
-
-function isCurrentInstructor(event: CalendarEvent, instructorId: number | null | undefined) {
-  return instructorId !== null && instructorId !== undefined && entityKey(event.id_instructor) === entityKey(instructorId)
-}
-
-function eventTimeRange(event: CalendarEvent) {
-  const startDate = event.fecha_hora.slice(0, 10)
-  const endDate = event.fecha_hora_fin.slice(0, 10)
-  if (startDate === endDate) return `${formatTime(event.fecha_hora)}–${formatTime(event.fecha_hora_fin)}`
-  return `${formatCalendarDate(startDate, { day: 'numeric', month: 'short' })} ${formatTime(event.fecha_hora)} – ${formatCalendarDate(endDate, { day: 'numeric', month: 'short' })} ${formatTime(event.fecha_hora_fin)}`
-}
-
-function eventTimeRangeForDay(event: CalendarEvent, day: string) {
-  const startDate = event.fecha_hora.slice(0, 10)
-  const endDate = event.fecha_hora_fin.slice(0, 10)
-  if (startDate === endDate) return `${formatTime(event.fecha_hora)}–${formatTime(event.fecha_hora_fin)}`
-  if (day === startDate) return `Desde ${formatTime(event.fecha_hora)}`
-  if (day === endDate) return `Hasta ${formatTime(event.fecha_hora_fin)}`
-  return 'Durante el día'
-}
-
-function eventRoom(event: CalendarEvent) {
-  return event.sala_nombre ?? 'Sala sin asignar'
-}
-
-function dayEvents(events: CalendarEvent[], day: string) {
-  return events.filter((event) => eventOverlapsDay(event, day))
-}
-
 function layoutDayEvents(events: CalendarEvent[], day: string): PositionedEvent[] {
   const positioned = dayEvents(events, day)
     .filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
@@ -453,7 +411,12 @@ export function CalendarPage() {
   const navigationState = location.state as CalendarNavigationState | null
   const restoredCalendarState = navigationState?.calendarState
   const initialToday = madridNowParts().date
-  const [view, setView] = useState<CalendarView>(restoredCalendarState?.view ?? 'week')
+  // En el móvil la vista por defecto es la lista (ticket B); en el ordenador, la semana.
+  const [view, setView] = useState<CalendarView>(restoredCalendarState?.view ?? (window.innerWidth < 768 ? 'upcoming' : 'week'))
+  const [upcomingDays, setUpcomingDays] = useState(30)
+  const [monthDay, setMonthDay] = useState(initialToday)
+  const [joiningKey, setJoiningKey] = useState<string | null>(null)
+  const [joinError, setJoinError] = useState<string | null>(null)
   const [monthDate, setMonthDate] = useState(() => startOfMonth(dateFromKey(restoredCalendarState?.monthDate ?? initialToday)))
   const [weekDate, setWeekDate] = useState(() => startOfWeek(dateFromKey(restoredCalendarState?.weekDate ?? initialToday)))
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(restoredCalendarState?.roomId ?? null)
@@ -562,8 +525,8 @@ export function CalendarPage() {
   const range = useMemo(() => {
     if (view === 'week') return { from: `${weekKeys[0]}T00:00`, to: `${addDaysToKey(weekKeys[6] ?? today.date, 1)}T00:00` }
     if (view === 'month') return { from: `${monthKeys[0]}T00:00`, to: `${addDaysToKey(monthKeys[41] ?? today.date, 1)}T00:00` }
-    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, 90)}T23:59` }
-  }, [view, weekKeys, monthKeys, today.date])
+    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, mobile ? upcomingDays : 90)}T23:59` }
+  }, [view, weekKeys, monthKeys, today.date, mobile, upcomingDays])
   const metadataRequestKey = `rooms:${metadataVersion}`
   const eventsRequestKey = `${range.from}|${range.to}|${selectedRoomId ?? 'all'}|${eventsVersion}`
   const metadataLoading = loadedMetadataKey !== metadataRequestKey
@@ -638,6 +601,25 @@ export function CalendarPage() {
     })
   }
 
+  // «Apuntarme» desde la tarjeta: la primera vez en una serie abre el detalle para elegir
+  // entre esa clase o toda la serie; si no, se apunta directamente a esa clase.
+  async function quickJoin(event: CalendarEvent) {
+    if (event.id_horario_recurrente !== null && !event.serie_conocida) {
+      setSelectedEvent(event)
+      return
+    }
+    setJoiningKey(entityKey(event.id_curso_agendado))
+    setJoinError(null)
+    try {
+      await joinCalendarEvent(event.id_curso_agendado, 'occurrence', 'ALUMNO')
+      setEventsVersion((version) => version + 1)
+    } catch (error: unknown) {
+      setJoinError(calendarErrorMessage(error))
+    } finally {
+      setJoiningKey(null)
+    }
+  }
+
   async function confirmCancellationNotification(notification: CancellationNotification) {
     const noticeId = entityKey(notification.id_aviso)
     setAcknowledgingNoticeId(noticeId)
@@ -695,9 +677,13 @@ export function CalendarPage() {
 
   return (
     <section className="w-full">
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
-      <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">{mobile ? 'Consulta las actividades y filtra por sala.' : 'Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.'}</p>
+      {mobile ? <h1 className="sr-only">Calendario</h1> : (
+        <>
+          <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
+          <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
+          <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.</p>
+        </>
+      )}
 
       {notificationError ? <p className="mt-4 text-sm font-bold text-red-dark" role="alert">No se pudieron actualizar los avisos: {notificationError}</p> : null}
       {notificationOwnerId === user?.studentId && cancellationNotifications.length ? (
@@ -779,6 +765,31 @@ export function CalendarPage() {
         </PanelCard>
       ) : null}
 
+      {mobile ? (
+        <div className="grid gap-3">
+          <div className="flex items-center gap-2">
+            <div className="grid flex-1 grid-cols-3 rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
+              {([['upcoming', 'Lista'], ['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
+                <button key={value} className={`min-h-9 rounded-full text-sm font-bold ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
+              ))}
+            </div>
+            {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+              <option value="">Todas las salas</option>
+              {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
+            </SelectField>
+            {view !== 'upcoming' ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>‹</button>
+                <strong className="min-w-24 text-center text-sm capitalize text-ink">{view === 'month' ? formatCalendarDate(dateKey(monthDate), { month: 'long' }) : `${formatCalendarDate(weekKeys[0] ?? today.date, { day: 'numeric', month: 'short' })}–${formatCalendarDate(weekKeys[6] ?? today.date, { day: 'numeric' })}`}</strong>
+                <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>›</button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
       <div className="mt-7 flex flex-wrap items-center gap-3">
         <div className="grid w-full grid-cols-3 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Vista de calendario">
           {([['month', 'Mes'], ['week', 'Semana'], ['upcoming', 'Próximas']] as const).map(([value, label]) => (
@@ -803,7 +814,10 @@ export function CalendarPage() {
         ) : null}
       </div>
 
-      <p className="mt-3 text-xs text-muted">{mobile ? 'Toca una actividad para ver su descripción. Usa «Abrir actividad» para ver el detalle.' : 'Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.'}</p>
+      )}
+
+      {mobile ? null : <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>}
+      {joinError ? <p className="mt-3 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{joinError}</p> : null}
 
       {eventsError ? (
         <PanelCard className="mt-5 p-4">
@@ -812,7 +826,35 @@ export function CalendarPage() {
         </PanelCard>
       ) : null}
 
-      {view === 'week' ? (
+      {mobile ? (
+        <div className="mt-4">
+          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando clases…</p> : view === 'month' ? (
+            <MobileMonth
+              events={events}
+              monthKeys={monthKeys}
+              monthIndex={monthDate.getUTCMonth()}
+              todayKey={today.date}
+              selectedDay={monthKeys.includes(monthDay) && dateFromKey(monthDay).getUTCMonth() === monthDate.getUTCMonth() ? monthDay : (monthKeys.find((day) => dateFromKey(day).getUTCMonth() === monthDate.getUTCMonth()) ?? monthDay)}
+              onSelectDay={setMonthDay}
+              instructorId={user?.instructorId}
+              onOpen={setSelectedEvent}
+              onJoin={canParticipate ? (event) => void quickJoin(event) : undefined}
+              busyKey={joiningKey}
+            />
+          ) : (
+            <MobileAgenda
+              events={view === 'week' ? [...events].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)) : upcomingEvents}
+              todayKey={today.date}
+              hasMore={view === 'upcoming' && upcomingDays < 90}
+              onMore={() => setUpcomingDays((days) => Math.min(90, days + 30))}
+              instructorId={user?.instructorId}
+              onOpen={setSelectedEvent}
+              onJoin={canParticipate ? (event) => void quickJoin(event) : undefined}
+              busyKey={joiningKey}
+            />
+          )}
+        </div>
+      ) : view === 'week' ? (
         <PanelCard className="mt-5 p-4 md:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div><h2 className="m-0 text-xl font-bold text-ink">Horario semanal</h2><p className="mt-1 text-sm text-muted">{mobile ? 'Actividades ordenadas por día y hora.' : 'Los bloques simultáneos se distribuyen en columnas paralelas.'}</p></div>

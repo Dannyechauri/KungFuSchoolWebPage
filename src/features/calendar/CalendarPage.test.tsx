@@ -50,7 +50,7 @@ function renderCalendar(role: AuthUser['role'], instructorId?: number) {
 }
 
 describe('CalendarPage', () => {
-  it.each(['USER', 'ADMIN'] as const)('muestra una agenda móvil con acceso táctil al detalle y respeta los permisos de %s', async (role) => {
+  it.each(['USER', 'ADMIN'] as const)('en el móvil abre en lista por días y un toque abre el detalle (%s)', async (role) => {
     vi.stubGlobal('innerWidth', 390)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
@@ -58,11 +58,11 @@ describe('CalendarPage', () => {
       if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
       if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
       if (url.startsWith('/api/calendar/events?')) {
-        const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
+        const from = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
         return jsonResponse([
           weekEvent(from, 2, 'Sesión tardía', 20, false),
           { ...weekEvent(from, 1, 'Sesión temprana', 9, false), descripcion: 'Descripción móvil' },
-          { ...weekEvent(from, 3, 'Curso de varios días', 18, false), fecha_hora: `${addDaysToKey(from, -1)}T18:00:00`, fecha_hora_fin: `${addDaysToKey(from, 7)}T18:00:00` },
+          weekEvent(addDaysToKey(from, 3), 4, 'Sesión del jueves', 18, false),
         ])
       }
       throw new Error(`Ruta inesperada: ${url}`)
@@ -70,28 +70,23 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar(role)
 
-    const cards = await screen.findAllByRole('button', { name: /^Sesión/u }, { timeout: 3000 })
-    expect(cards.map((card) => card.textContent?.includes('Sesión temprana'))).toEqual([true, false])
-    expect(screen.getAllByRole('button', { name: /^Curso de varios días,/u })).toHaveLength(7)
-    expect(screen.queryAllByRole('button', { name: /^Crear actividad el/u })).toHaveLength(role === 'ADMIN' ? 7 : 0)
-    expect(screen.queryByRole('button', { name: / a las 18:30$/u })).toBeNull()
+    const cards = await screen.findAllByRole('button', { name: /^Ver Sesión/u }, { timeout: 3000 })
+    expect(cards.map((card) => card.getAttribute('aria-label')?.split(',')[0])).toEqual(['Ver Sesión temprana', 'Ver Sesión tardía', 'Ver Sesión del jueves'])
+    // Sin días vacíos: solo los dos días con clases.
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Programar una clase' }) !== null).toBe(role === 'ADMIN')
+    expect(screen.queryByRole('button', { name: /Abrir actividad/u })).toBeNull()
 
     await user.click(cards[0]!)
-    expect(screen.getByText('Descripción móvil')).toBeTruthy()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('button', { name: 'Abrir actividad: Sesión temprana' }) })
-    expect(screen.getByText('Descripción móvil')).toBeTruthy()
-    await user.pointer({ keys: '[/MouseLeft]' })
     expect(screen.getByRole('dialog', { name: 'Sesión temprana' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
 
     vi.stubGlobal('innerWidth', 1024)
     fireEvent(window, new Event('resize'))
-    expect(screen.queryByRole('button', { name: 'Abrir actividad: Sesión temprana' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: /^Sesión temprana,/u })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Ver Sesión temprana/u })).toBeNull()
   })
 
-  it('abre la agenda del día desde el mes compacto y permite crear en ese día', async () => {
+  it('en el móvil, el mes muestra las clases del día tocado debajo y «+» lleva a programar', async () => {
     vi.stubGlobal('innerWidth', 320)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
@@ -99,20 +94,18 @@ describe('CalendarPage', () => {
       if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
       if (url.startsWith('/api/calendar/events?')) {
         const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
-        return jsonResponse([weekEvent(from, 1, 'Clase móvil', 18, true)])
+        return jsonResponse([weekEvent(addDaysToKey(from, 10), 1, 'Clase móvil', 18, true)])
       }
       throw new Error(`Ruta inesperada: ${url}`)
     }))
     const user = userEvent.setup()
     renderCalendar('ADMIN')
     await user.click(await screen.findByRole('button', { name: 'Mes' }, { timeout: 3000 }))
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
-    await user.click(screen.getByRole('button', { name: /, 1 actividad$/u }))
-    expect(screen.getByRole('dialog')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Abrir actividad: Clase móvil' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Crear actividad para este día' }))
-    const state = JSON.parse(screen.getByTestId('navigation-state').textContent ?? '{}') as { createEventAt: string }
-    expect(state.createEventAt).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/u)
+    await user.click(await screen.findByRole('button', { name: /: 1 clase$/u }, { timeout: 3000 }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Ver Clase móvil/u })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Programar una clase' }))
+    expect(screen.getByTestId('navigation-state').textContent).toContain('returnTo')
   })
 
   it.each(['Semana', 'Mes', 'Próximas'])('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view) => {
