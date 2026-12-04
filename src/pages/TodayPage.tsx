@@ -1,19 +1,362 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useOutletContext } from 'react-router'
+import { apiRequest } from '../api/client'
+import { PanelCard } from '../components/PanelCard'
 import { useAuth } from '../features/auth/useAuth'
+import {
+  acknowledgeCancellationNotification,
+  acknowledgeEventResponse,
+  entityKey,
+  getCalendarEvents,
+  getEventNotifications,
+  getEventParticipants,
+  getPendingCancellationNotifications,
+  joinCalendarEvent,
+  leaveCalendarEvent,
+  respondToEventRequest,
+  type CalendarEvent,
+  type CancellationNotification,
+  type EventParticipant,
+  type EventRequest,
+  type EventResponseNotice,
+} from '../features/calendar/calendarApi'
+import { calendarErrorMessage } from '../features/calendar/calendarErrors'
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
+type Birthday = { id: number; name: string }
+type LayoutContext = {
+  onPendingCancellationNoticesChange?: (count: number) => void
+  onPendingEventNoticesChange?: (count: number) => void
+  onPendingPromotionNoticesChange?: (count: number) => void
+} | undefined
+
+/** Días que se miran hacia delante y clases que se listan como «próximas». */
+const daysAhead = 7
+const maxUpcoming = 5
+
+const dayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+const shortDay = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
+const weekdayAndDay = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' })
+const timeFormatter = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })
+
+function pad(value: number) {
+  return String(value).padStart(2, '0')
+}
+
+function localDateTime(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function sameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+function dayLabel(date: Date, now: Date) {
+  if (sameDay(date, now)) return 'hoy'
+  const tomorrow = new Date(now)
+  tomorrow.setDate(now.getDate() + 1)
+  if (sameDay(date, tomorrow)) return 'mañana'
+  return weekdayAndDay.format(date).replace(',', '')
+}
+
+function timeRange(event: CalendarEvent) {
+  return `${timeFormatter.format(new Date(event.fecha_hora))} – ${timeFormatter.format(new Date(event.fecha_hora_fin))}`
+}
+
+function attendeeText(event: CalendarEvent) {
+  if (!event.asistentes) return event.completo ? 'Completa' : null
+  const count = event.asistentes.alumnos
+  const base = `${count} ${count === 1 ? 'apuntado' : 'apuntados'}`
+  return event.limite_participantes ? `${base} de ${event.limite_participantes}` : base
+}
 
 /** «Hoy»: lo primero que ven alumnos e instructores al abrir la app (ticket A). */
 export function TodayPage() {
   const { user } = useAuth()
+  const layout = useOutletContext<LayoutContext>()
+  const isInstructor = user?.role === 'INSTRUCTOR'
   const firstName = (user?.displayName ?? '').split(/\s+/u)[0] ?? ''
-  const today = dateFormatter.format(new Date())
+  const [now] = useState(() => new Date())
+
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [cancellations, setCancellations] = useState<CancellationNotification[]>([])
+  const [requests, setRequests] = useState<EventRequest[]>([])
+  const [responses, setResponses] = useState<EventResponseNotice[]>([])
+  const [promotions, setPromotions] = useState<PromotionNotice[]>([])
+  const [birthdays, setBirthdays] = useState<Birthday[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [askSeriesFor, setAskSeriesFor] = useState<string | null>(null)
+  const [participants, setParticipants] = useState<EventParticipant[] | null>(null)
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const start = new Date(now)
+    start.setHours(0, 0, 0, 0)
+    const end = new Date(now)
+    end.setDate(now.getDate() + daysAhead)
+    end.setHours(23, 59, 0, 0)
+    Promise.all([
+      getCalendarEvents(localDateTime(start), localDateTime(end), null),
+      getPendingCancellationNotifications(),
+      apiRequest<PromotionNotice[]>('/api/me/promotions'),
+      getEventNotifications(),
+      apiRequest<Birthday[]>('/api/me/birthdays/today').catch(() => []),
+    ])
+      .then(([loadedEvents, loadedCancellations, loadedPromotions, notices, loadedBirthdays]) => {
+        if (!active) return
+        setEvents(loadedEvents)
+        setCancellations(loadedCancellations)
+        setPromotions(loadedPromotions)
+        setRequests(notices.requests)
+        setResponses(notices.responses)
+        setBirthdays(loadedBirthdays)
+        setError(null)
+      })
+      .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [now, version])
+
+  const instructorId = user?.instructorId ?? null
+  const teaches = useCallback(
+    (event: CalendarEvent) => isInstructor && instructorId !== null && Number(event.id_instructor) === Number(instructorId),
+    [isInstructor, instructorId],
+  )
+
+  const upcoming = useMemo(() => events
+    .filter((event) => event.activo && new Date(event.fecha_hora_fin) > now && (event.estado_instructor === 'ACEPTADO' || teaches(event)))
+    .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)), [events, now, teaches])
+
+  // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
+  // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
+  const hero = upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
+    ?? upcoming.find((event) => event.mi_participacion)
+    ?? upcoming[0]
+  const rest = upcoming.filter((event) => event !== hero).slice(0, maxUpcoming)
+
+  async function act(key: string, action: () => Promise<unknown>) {
+    setBusy(key)
+    setActionError(null)
+    try {
+      await action()
+      setAskSeriesFor(null)
+      setVersion((current) => current + 1)
+    } catch (actionFailure) {
+      setActionError(calendarErrorMessage(actionFailure))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function join(event: CalendarEvent, scope: 'occurrence' | 'series') {
+    void act(`join-${entityKey(event.id_curso_agendado)}`, () => joinCalendarEvent(event.id_curso_agendado, scope, 'ALUMNO'))
+  }
+
+  function startJoin(event: CalendarEvent) {
+    // La primera vez que alguien se apunta a una clase de una serie, se le pregunta si quiere toda la serie.
+    if (event.id_horario_recurrente !== null && !event.serie_conocida) {
+      setAskSeriesFor(entityKey(event.id_curso_agendado))
+      return
+    }
+    join(event, 'occurrence')
+  }
+
+  async function dismissCancellation(notice: CancellationNotification) {
+    await act(`cancel-${entityKey(notice.id_aviso)}`, () => acknowledgeCancellationNotification(notice.id_aviso))
+    layout?.onPendingCancellationNoticesChange?.(Math.max(0, cancellations.length - 1))
+  }
+
+  async function dismissPromotion(notice: PromotionNotice) {
+    await act(`promo-${notice.id_aviso}`, () => apiRequest(`/api/me/promotions/${notice.id_aviso}/acknowledge`, { method: 'POST' }))
+    layout?.onPendingPromotionNoticesChange?.(Math.max(0, promotions.length - 1))
+  }
+
+  async function answerRequest(request: EventRequest, decision: 'ACEPTADO' | 'RECHAZADO') {
+    await act(`req-${entityKey(request.id_curso_agendado)}`, () => respondToEventRequest(request.id_curso_agendado, decision))
+    layout?.onPendingEventNoticesChange?.(Math.max(0, requests.length + responses.length - 1))
+  }
+
+  async function dismissResponse(notice: EventResponseNotice) {
+    await act(`resp-${entityKey(notice.id_aviso)}`, () => acknowledgeEventResponse(notice.id_aviso))
+    layout?.onPendingEventNoticesChange?.(Math.max(0, requests.length + responses.length - 1))
+  }
+
+  async function toggleParticipants(event: CalendarEvent) {
+    if (participants) { setParticipants(null); return }
+    setBusy('participants')
+    try {
+      setParticipants(await getEventParticipants(event.id_curso_agendado))
+    } catch (loadError) {
+      setActionError(calendarErrorMessage(loadError))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function attendance(event: CalendarEvent, compact: boolean) {
+    const key = entityKey(event.id_curso_agendado)
+    const button = compact ? 'min-h-9 px-3 text-xs' : 'min-h-10 px-4 text-sm'
+    if (teaches(event)) return null
+    if (askSeriesFor === key) {
+      return (
+        <div className="grid w-full gap-2 rounded-soft bg-gold/15 p-3" role="group" aria-label="Elegir a qué clases te apuntas">
+          <p className="m-0 text-sm font-bold text-ink">Es una clase que se repite cada semana. ¿A qué te apuntas?</p>
+          <div className="flex flex-wrap gap-2">
+            <button className={`${button} rounded-full bg-red font-bold text-white disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => join(event, 'occurrence')}>Solo a esta clase</button>
+            <button className={`${button} rounded-full border border-red font-bold text-red-dark disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => join(event, 'series')}>A todas las de la serie</button>
+            <button className={`${button} font-bold text-muted`} type="button" onClick={() => setAskSeriesFor(null)}>Cancelar</button>
+          </div>
+        </div>
+      )
+    }
+    if (event.mi_participacion) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">✓ Vas</span>
+          {!compact ? (
+            <button className={`${button} rounded-full border border-line font-bold text-muted disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => void act(`leave-${key}`, () => leaveCalendarEvent(event.id_curso_agendado, 'occurrence'))}>
+              No puedo ir
+            </button>
+          ) : null}
+        </div>
+      )
+    }
+    if (event.completo) return <span className="rounded-full bg-line px-3 py-1 text-xs font-bold text-muted">Completa</span>
+    return (
+      <button className={`${button} rounded-full bg-red font-bold text-white disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => startJoin(event)}>
+        {busy === `join-${key}` ? 'Apuntando…' : 'Apuntarme'}
+      </button>
+    )
+  }
+
+  const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
-    <section className="grid max-w-2xl gap-5">
+    <section className="grid max-w-2xl gap-4">
       <div>
         <h1 className="m-0 text-3xl font-bold tracking-tight text-ink">Hola{firstName ? `, ${firstName}` : ''}</h1>
-        <p className="m-0 mt-1 text-muted first-letter:uppercase">{today}</p>
+        <p className="m-0 mt-1 text-muted first-letter:uppercase">{dayFormatter.format(now)}</p>
       </div>
+
+      {error ? (
+        <PanelCard className="p-4">
+          <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p>
+          <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => { setLoading(true); setVersion((current) => current + 1) }}>Reintentar</button>
+        </PanelCard>
+      ) : null}
+      {actionError ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{actionError}</p> : null}
+      {loading ? <p className="m-0 text-sm text-muted">Cargando tu día…</p> : null}
+
+      {notices ? (
+        <div className="grid gap-3" aria-label="Avisos">
+          {isInstructor ? requests.map((request) => (
+            <div key={`req-${entityKey(request.id_curso_agendado)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
+              <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Te han asignado una clase</p>
+              <p className="m-0 text-sm text-ink"><strong>{request.curso_nombre}</strong> · {dayLabel(new Date(request.fecha_hora), now)} a las {timeFormatter.format(new Date(request.fecha_hora))}{request.sala_nombre ? ` · ${request.sala_nombre}` : ''}</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="min-h-10 rounded-full bg-red px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'ACEPTADO')}>Aceptar</button>
+                <button className="min-h-10 rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'RECHAZADO')}>Rechazar</button>
+              </div>
+            </div>
+          )) : null}
+          {promotions.map((notice) => (
+            <div key={`promo-${notice.id_aviso}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
+              <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">¡Enhorabuena!</p>
+              <p className="m-0 text-sm text-ink">Has pasado de <strong>{notice.grado_anterior}</strong> a <strong>{notice.grado_nuevo}</strong>.</p>
+              <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissPromotion(notice)}>Entendido</button>
+            </div>
+          ))}
+          {cancellations.map((notice) => (
+            <div key={`cancel-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
+              <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Clase cancelada</p>
+              <p className="m-0 text-sm text-ink">Se ha cancelado <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)} a las {timeFormatter.format(new Date(notice.fecha_hora))}.</p>
+              <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissCancellation(notice)}>Entendido</button>
+            </div>
+          ))}
+          {responses.map((notice) => (
+            <div key={`resp-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
+              <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">{notice.decision === 'ACEPTADO' ? 'Clase aceptada' : 'Clase rechazada'}</p>
+              <p className="m-0 text-sm text-ink"><strong>{notice.instructor_nombre}</strong> ha {notice.decision === 'ACEPTADO' ? 'aceptado' : 'rechazado'} <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)}.</p>
+              <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissResponse(notice)}>Entendido</button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && hero ? (
+        <PanelCard className="grid gap-1.5 p-5">
+          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
+            {teaches(hero) ? `Das clase ${dayLabel(new Date(hero.fecha_hora), now)}` : hero.mi_participacion ? `Tu próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}` : `Próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}`}
+          </p>
+          <p className="m-0 text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</p>
+          <p className="m-0 text-lg font-bold text-ink">{hero.curso_nombre}</p>
+          <p className="m-0 text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, attendeeText(hero)].filter(Boolean).join(' · ')}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {attendance(hero, false)}
+            {teaches(hero) ? (
+              <button className="min-h-10 rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" aria-expanded={participants !== null} disabled={busy === 'participants'} onClick={() => void toggleParticipants(hero)}>
+                {participants ? 'Ocultar lista' : 'Ver quién viene'}
+              </button>
+            ) : null}
+          </div>
+          {teaches(hero) && participants ? (
+            participants.length ? (
+              <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-sm text-ink">
+                {participants.map((person) => <li key={entityKey(person.id_alumno)}>{person.nombre}{person.rol === 'INSTRUCTOR' ? ' · instructor' : ''}</li>)}
+              </ul>
+            ) : <p className="m-0 mt-2 text-sm text-muted">Todavía no se ha apuntado nadie.</p>
+          ) : null}
+        </PanelCard>
+      ) : null}
+
+      {!loading && !error && !hero ? (
+        <PanelCard className="p-5">
+          <p className="m-0 text-sm text-muted">No hay clases en los próximos {daysAhead} días.</p>
+          <Link className="mt-2 inline-block text-sm font-bold text-red" to="/calendario">Ver el calendario</Link>
+        </PanelCard>
+      ) : null}
+
+      {!loading && rest.length ? (
+        <PanelCard className="p-5">
+          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Próximos días</p>
+          <ul className="m-0 mt-2 grid list-none divide-y divide-line p-0">
+            {rest.map((event) => {
+              const date = new Date(event.fecha_hora)
+              return (
+                <li key={entityKey(event.id_curso_agendado)} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+                  <span className="text-center text-xs font-black uppercase leading-tight text-muted">
+                    {shortDay.format(date).replace('.', '')}
+                    <b className="block text-lg text-ink">{date.getDate()}</b>
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
+                    <small className="block text-xs text-muted">
+                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
+                    </small>
+                  </span>
+                  {askSeriesFor === entityKey(event.id_curso_agendado) ? (
+                    <div className="col-span-3 mt-2">{attendance(event, true)}</div>
+                  ) : <span className="justify-self-end">{attendance(event, true)}</span>}
+                </li>
+              )
+            })}
+          </ul>
+          <Link className="mt-1 inline-block text-sm font-bold text-red" to="/calendario">Ver todo el calendario</Link>
+        </PanelCard>
+      ) : null}
+
+      {birthdays.length ? (
+        <PanelCard className="flex items-center gap-3 p-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-lg" aria-hidden="true">🎂</span>
+          <p className="m-0 text-sm text-ink">
+            Hoy {birthdays.length === 1 ? 'cumple' : 'cumplen'} <strong>{birthdays.map((birthday) => birthday.name).join(', ')}</strong>. ¡Felicítale en clase!
+          </p>
+        </PanelCard>
+      ) : null}
     </section>
   )
 }
