@@ -28,8 +28,7 @@ export function LoginPage() {
         <div className="flex items-center gap-4">
           <img className="size-16 object-contain" src="/logo-instituto-wushu.png" alt="Instituto de Wu-shu de Barcelona" />
           <div>
-            <p className="m-0 text-xs font-black tracking-[0.12em] text-red uppercase">Administración</p>
-            <h1 className="mt-1 text-2xl font-bold text-ink">Instituto de Wu-shu</h1>
+            <h1 className="m-0 text-2xl font-bold text-ink">Instituto de Wu{'\u2011'}shu</h1>
           </div>
         </div>
 

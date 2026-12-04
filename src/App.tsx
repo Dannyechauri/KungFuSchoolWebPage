@@ -6,6 +6,7 @@ import { CalendarManagementPage } from './features/calendar/CalendarManagementPa
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
+import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { HomePage } from './pages/HomePage'
 import { PerformancePage } from './pages/PerformancePage'
@@ -27,7 +28,8 @@ function AuthenticatedApp() {
       <Route element={<AppLayout />}>
       <Route index element={user.role === 'ADMIN' ? <HomePage /> : <Navigate to="/mi-ficha" replace />} />
         <Route path="calendario" element={<CalendarPage />} />
-        <Route path="mi-desempeno" element={<PerformancePage />} />
+        {/* Oculto en la v1: sin la ruta, /mi-desempeno cae en la redirección al inicio. */}
+        {features.performance ? <Route path="mi-desempeno" element={<PerformancePage />} /> : null}
         <Route
           path="calendario/gestionar"
           element={

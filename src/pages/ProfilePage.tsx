@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
 import { BirthdayPanel } from '../components/BirthdayPanel'
 import { PanelCard } from '../components/PanelCard'
+import { features } from '../config/features'
 
 type Profile = {
   student: {
@@ -374,11 +375,11 @@ export function ProfilePage() {
           </div>
         </div>
       ) : null}
-      {achievementsOpen ? <AchievementsDialog onClose={closeAchievements} /> : null}
+      {features.performance && achievementsOpen ? <AchievementsDialog onClose={closeAchievements} /> : null}
       <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Mi ficha</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 break-words text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">{student.name}</h1>
-        <button className="min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button>
+        {features.performance ? <button className="min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button> : null}
       </div>
       <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
         {student.isInstructor ? 'Alumno e instructor de la escuela.' : 'Alumno de la escuela.'} Si algún dato no es correcto, avisa a la administración.

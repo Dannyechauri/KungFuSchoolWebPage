@@ -850,24 +850,9 @@ export function DataManagementPage() {
 
   return (
     <section className="w-full">
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Administración</p>
+      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Escuela</p>
       <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Datos de la escuela</h1>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted">{isAdmin ? 'Gestiona personas, formación y organización de las clases.' : 'Consulta alumnos, cursos, formación y horarios; registra avances y comentarios en las fichas.'}</p>
-      <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-ink">
-        <input
-          className="size-5 accent-red"
-          type="checkbox"
-          checked={friendlyMode}
-          onChange={(event) => {
-            setFriendlyMode(event.currentTarget.checked)
-            if (event.currentTarget.checked) {
-              const group = friendlyGroups.find((candidate) => candidate.tables.includes(table))
-              setFriendlyCategory(group?.id ?? 'other')
-            }
-          }}
-        />
-        Vista amigable
-      </label>
 
       {tableListError ? (
         <div className="mt-5 rounded-soft bg-red/10 p-3 text-sm text-red-dark" role="alert">
@@ -1130,6 +1115,28 @@ export function DataManagementPage() {
           )}
           {foreignKeyTables.some((name) => references[name]?.rows.length === 500) ? <p className="mt-2 text-xs text-muted">Los selectores de relaciones muestran como máximo 500 opciones por tabla.</p> : null}
         </>
+      ) : null}
+
+      {/* Modo avanzado (todas las tablas, también las de relación): solo administración,
+          como recurso para casos que la vista normal no cubre. */}
+      {isAdmin ? (
+        <p className="mt-8 border-t border-line pt-4 text-sm text-muted">
+          <button
+            className="font-bold text-ink underline"
+            type="button"
+            onClick={() => {
+              const next = !friendlyMode
+              setFriendlyMode(next)
+              if (next) {
+                const group = friendlyGroups.find((candidate) => candidate.tables.includes(table))
+                setFriendlyCategory(group?.id ?? 'other')
+              }
+            }}
+          >
+            {friendlyMode ? 'Modo avanzado' : 'Volver a la vista normal'}
+          </button>
+          {friendlyMode ? ' · todas las tablas de la base, para casos que esta vista no cubre.' : ' · estás viendo todas las tablas de la base.'}
+        </p>
       ) : null}
     </section>
   )
