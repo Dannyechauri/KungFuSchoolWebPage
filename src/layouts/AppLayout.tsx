@@ -135,7 +135,7 @@ export function AppLayout() {
                 end={item.to === '/'}
                 onClick={() => setAccountOpen(false)}
                 className={({ isActive }) =>
-                  `relative flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.7rem] font-bold transition-colors lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                  `relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
                     count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
                   }`
@@ -143,13 +143,13 @@ export function AppLayout() {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={`grid size-8 place-items-center rounded-soft font-black lg:size-9 ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'}`} aria-hidden="true">
+                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'}`} aria-hidden="true">
                       {item.icon}
                     </span>
                     {item.label}
                     {count ? (
                       <>
-                        <span className="absolute top-1.5 left-1/2 ml-3 size-2.5 rounded-full bg-red ring-2 ring-sidebar lg:hidden" aria-hidden="true" />
+                        <span className="absolute top-1 left-1/2 ml-2.5 size-2.5 rounded-full bg-red ring-2 ring-sidebar lg:hidden" aria-hidden="true" />
                         <span className="ml-auto hidden size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white lg:grid" aria-label={noticeLabel(item, count)}>
                           {count > 99 ? '99+' : count}
                         </span>
@@ -182,7 +182,7 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <main className="min-w-0 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-9">
+      <main className="min-w-0 p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-9">
         <Outlet context={{
           onPendingConfirmationsChange: setPendingConfirmations,
           onPendingCancellationNoticesChange: setPendingCancellationNotices,

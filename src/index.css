@@ -22,6 +22,20 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Móvil: franja fija del color de la cabecera bajo la barra de estado (hora, batería).
+     iOS ya no usa theme-color y tiñe esa zona con lo que hay pegado arriba; así queda
+     oscura y continua con la cabecera, también como app instalada. */
+  @media (width < 64rem) {
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 60;
+      height: env(safe-area-inset-top, 0px);
+      background: var(--color-sidebar);
+    }
+  }
+
   body {
     min-width: 0;
     min-height: 100vh;
