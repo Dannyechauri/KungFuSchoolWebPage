@@ -30,6 +30,24 @@ export function AppLayout() {
   // En el móvil, las opciones de la cuenta se abren en un panel desde el botón con las iniciales.
   const [accountOpen, setAccountOpen] = useState(false)
   const accountButtonRef = useRef<HTMLButtonElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+
+  // Alturas de la cabecera y del menú del móvil (--app-header-h, --app-nav-h), para que las
+  // pantallas de detalle quepan entre los dos sin taparlos.
+  useEffect(() => {
+    const header = headerRef.current
+    const nav = navRef.current
+    if (!header || !nav || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--app-header-h', `${header.offsetHeight}px`)
+      root.style.setProperty('--app-nav-h', `${nav.offsetHeight}px`)
+    })
+    observer.observe(header)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     if (userId === undefined) return
@@ -108,6 +126,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[18.25rem_minmax(0,1fr)]">
       <aside
+        ref={headerRef}
         className="sticky top-0 z-30 flex min-w-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:px-6 lg:py-7"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && accountOpen) closeAccount(true)
@@ -135,6 +154,7 @@ export function AppLayout() {
         </div>
 
         <nav
+          ref={navRef}
           className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-[minmax(0,7.5rem)] grid-flow-col justify-center border-t border-white/10 bg-sidebar pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-1.25rem))] lg:static lg:auto-cols-auto lg:auto-rows-min lg:grid-flow-row lg:justify-stretch lg:gap-2 lg:border-0 lg:bg-transparent lg:pb-0"
           aria-label="Navegación principal"
         >

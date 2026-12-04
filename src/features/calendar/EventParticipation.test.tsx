@@ -47,9 +47,10 @@ describe('EventParticipation', () => {
 
     render(<EventParticipation event={baseEvent} canParticipate canChooseInstructorRole canSeeParticipants={false} hasStarted={false} onChanged={onChanged} />)
 
-    expect(screen.getByText('4 / 10 plazas ocupadas · 1 instructor')).toBeTruthy()
-    await user.click(screen.getByLabelText('Toda la serie'))
-    await user.click(screen.getByLabelText('Instructor'))
+    expect(screen.getByText('4 de 10 plazas ocupadas')).toBeTruthy()
+    expect(screen.getByText('Y 1 instructor de apoyo.')).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: /^Todos los/u }))
+    await user.click(screen.getByRole('radio', { name: 'Como instructor' }))
     await user.click(screen.getByRole('button', { name: 'Apuntarme' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
@@ -69,10 +70,10 @@ describe('EventParticipation', () => {
 
     render(<EventParticipation event={event} canParticipate canChooseInstructorRole={false} canSeeParticipants={false} hasStarted={false} onChanged={vi.fn()} />)
 
-    expect(screen.getByText('Plazas completas')).toBeTruthy()
-    expect(screen.getByText(/a toda la serie/u)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Quitarme de la serie' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Quitarme de este día' }))
+    expect(screen.getByText('No quedan plazas')).toBeTruthy()
+    expect(screen.getByText(/✓ Vas a esta clase · todos los/u)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Dejar la serie' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'No puedo ir este día' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/40/participation?scope=occurrence', expect.objectContaining({ method: 'DELETE' })))
   })
 

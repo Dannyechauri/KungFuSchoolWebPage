@@ -405,13 +405,19 @@ export function CalendarPage() {
   const [weekDate, setWeekDate] = useState(() => startOfWeek(dateFromKey(restoredCalendarState?.weekDate ?? initialToday)))
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(restoredCalendarState?.roomId ?? null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  // La clase abierta recuerda en qué navegación se abrió: si se toca el menú (aunque sea
+  // «Calendario» otra vez), el detalle se cierra solo.
+  const [selection, setSelection] = useState<{ event: CalendarEvent; at: string } | null>(null)
+  const selectedEvent = selection && selection.at === location.key ? selection.event : null
+  function setSelectedEvent(event: CalendarEvent | null) {
+    setSelection(event ? { event, at: location.key } : null)
+  }
   const [editing, setEditing] = useState<{ eventKey: string; scope: EventEditScope } | null>(null)
   const [eventNotice, setEventNotice] = useState<{ eventKey: string; text: string } | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   function closeEvent() {
-    setSelectedEvent(null)
+    setSelection(null)
     setEditing(null)
     setEventNotice(null)
     setDeleteError(null)
@@ -445,8 +451,12 @@ export function CalendarPage() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        if (selectedEvent) closeEvent()
-        else setSelectedDate(null)
+        if (selectedEvent) {
+          setSelection(null)
+          setEditing(null)
+          setEventNotice(null)
+          setDeleteError(null)
+        } else setSelectedDate(null)
       }
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -952,19 +962,17 @@ export function CalendarPage() {
       ) : null}
 
       {shownEvent ? (
-        // Móvil: hoja que sube desde abajo, por encima del menú. Ordenador: ventana centrada.
-        // Móvil: pantalla completa y opaca, como al abrir un elemento en una app (se vuelve con «‹ Volver»).
+        // Móvil: el detalle ocupa, opaco, el hueco entre la cabecera y el menú (que siguen ahí) y se
+        // cierra con la ✕ redonda de abajo a la derecha, donde llega el pulgar.
         // Ordenador: ventana centrada (se cierra con × o tocando fuera).
-        <div className={mobile ? 'fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
-          <div className={mobile ? 'min-h-full w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal="true" aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
+        <div className={mobile ? 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
+          <div className={mobile ? 'w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal={!mobile} aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
             {mobile ? (
-              <div className="sticky top-0 z-10 flex items-center bg-sidebar px-2 pt-[env(safe-area-inset-top)] text-cream">
-                <button className="flex min-h-12 items-center gap-1 px-2 font-bold" type="button" onClick={closeEvent} aria-label="Volver">
-                  <span className="text-2xl leading-none" aria-hidden="true">‹</span> Volver
-                </button>
-              </div>
+              <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 grid size-14 place-items-center rounded-full bg-sidebar text-cream shadow-lg shadow-ink/30" type="button" onClick={closeEvent} aria-label="Cerrar">
+                <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
             ) : null}
-            <PanelCard className={mobile ? 'min-h-full rounded-none border-0 bg-transparent p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-none' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
+            <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
               <span className={`block h-1.5 rounded-full ${courseColor(shownEvent.id_curso).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -1022,7 +1030,7 @@ export function CalendarPage() {
                 />
               </div>
               )}
-              {editScope ? null : (
+              {editScope || !((canManage && shownEvent.puede_modificar) || (user?.role === 'ADMIN' && !shownEvent.activo) || deleteError) ? null : (
               <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
                 {mobile && canManage && shownEvent.puede_modificar ? (
                   // En el móvil, editar y cancelar quedan en «⋯ Más» para que la ficha quede limpia.
