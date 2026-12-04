@@ -963,13 +963,14 @@ export function CalendarPage() {
 
       {shownEvent ? (
         // Móvil: el detalle ocupa, opaco, el hueco entre la cabecera y el menú (que siguen ahí) y se
-        // cierra con la ✕ redonda de abajo a la derecha, donde llega el pulgar.
+        // cierra con «‹ Atrás» abajo a la derecha, donde llega el pulgar.
         // Ordenador: ventana centrada (se cierra con × o tocando fuera).
         <div className={mobile ? 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
           <div className={mobile ? 'w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal={!mobile} aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
             {mobile ? (
-              <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 grid size-14 place-items-center rounded-full bg-sidebar text-cream shadow-lg shadow-ink/30" type="button" onClick={closeEvent} aria-label="Cerrar">
-                <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30" type="button" onClick={closeEvent}>
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                Atrás
               </button>
             ) : null}
             <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>

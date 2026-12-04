@@ -79,9 +79,9 @@ describe('CalendarPage', () => {
 
     await user.click(cards[0]!)
     expect(screen.getByRole('dialog', { name: 'Sesión temprana' })).toBeTruthy()
-    // En el móvil hay una sola forma de cerrar: la ✕ de abajo a la derecha.
-    expect(screen.getAllByRole('button', { name: 'Cerrar' })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    // En el móvil hay una sola forma de salir: «Atrás», abajo a la derecha.
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.queryByRole('dialog')).toBeNull()
 
     vi.stubGlobal('innerWidth', 1024)
