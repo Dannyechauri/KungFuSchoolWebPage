@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { beltSwatch } from './belt'
+import { BeltMark } from './BeltMark'
 import {
   addKnownForms,
   getGrades,
@@ -164,13 +164,12 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
             <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Lista de alumnos">
               {shown.map((student) => {
                 const grade = gradeById.get(key(student.id_grado))
-                const swatch = beltSwatch(grade?.color_cinturon)
                 const style = styleById.get(studentStyle(student))
                 const toValidate = pendingByStudent.get(key(student.id_alumno)) ?? 0
                 return (
                   <li key={key(student.id_alumno)}>
                     <Link className="flex min-h-14 items-center gap-3 py-2 text-ink no-underline" to={`${base}/${key(student.id_alumno)}`}>
-                      <span className="size-3.5 shrink-0 rounded-full ring-1 ring-ink/15" style={{ background: swatch ?? 'transparent' }} aria-hidden="true" />
+                      <BeltMark color={grade?.color_cinturon} className="size-4 ring-1 ring-ink/15" />
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}</strong>
                         <small className="block truncate text-xs text-muted">

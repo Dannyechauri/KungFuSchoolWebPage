@@ -149,7 +149,7 @@ describe('Alumnos y Gestión', () => {
 })
 
 describe('Menú', () => {
-  it('el botón central solo va relleno cuando estás en Hoy', () => {
+  it('el botón activo lleva relleno y halo, también el central; los demás no', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ requests: [], responses: [] })))
     const layout = (path: string) => render(
       <AuthContext.Provider value={{ user: instructor, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
@@ -160,10 +160,11 @@ describe('Menú', () => {
     )
     const centerIcon = () => screen.getByRole('link', { name: /Hoy/u }).querySelector('span')!.className
     layout('/')
-    expect(centerIcon()).toContain('max-lg:bg-gold')
+    expect(centerIcon()).toContain('max-lg:outline-gold/45')
     cleanup()
     layout('/calendario')
-    expect(centerIcon()).toContain('max-lg:border-gold')
-    expect(centerIcon()).not.toContain('max-lg:bg-gold')
+    expect(centerIcon()).not.toContain('max-lg:outline-gold/45')
+    // El activo (Calendario) lleva el mismo halo que llevaría el central.
+    expect(screen.getByRole('link', { name: /Calendario/u }).querySelector('span')!.className).toContain('max-lg:outline-gold/45')
   })
 })

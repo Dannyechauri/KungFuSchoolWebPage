@@ -4,7 +4,7 @@ import { apiRequest } from '../../api/client'
 import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { beltSwatch } from './belt'
+import { BeltMark } from './BeltMark'
 import {
   addKnownForms,
   getForms,
@@ -311,7 +311,6 @@ export function StudentFilePage({ management = false }: { management?: boolean }
   if (!data) return <p className="text-muted">Cargando ficha…</p>
   if (!student) return <section className="grid gap-3"><p className="m-0 text-muted">No se encontró este alumno.</p>{backButton}</section>
 
-  const swatch = beltSwatch(grade?.color_cinturon)
   const knownGroups = groupByStyle(known, (form) => form.estilo, styleById.get(studentStyleId))
   const gradeGroups = groupByStyle(gradeFormRows, (row) => styleById.get(key(formById.get(key(row.id_forma))?.id_estilo)) ?? 'Sin estilo', styleById.get(studentStyleId))
 
@@ -320,7 +319,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
       <Link className="justify-self-start text-sm font-bold text-red-dark underline max-lg:hidden" to={base}>← {management ? 'Volver a Gestión' : 'Volver a Alumnos'}</Link>
 
       <PanelCard className="flex items-center gap-4 p-4">
-        <span className="size-14 shrink-0 rounded-full border-4 border-line" style={{ background: swatch ?? 'var(--color-sidebar)' }} aria-hidden="true" />
+        {grade ? <BeltMark color={grade.color_cinturon} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <h1 className="m-0 break-words text-xl font-bold text-ink">{student.nombre}</h1>
           <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>

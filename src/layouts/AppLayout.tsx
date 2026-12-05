@@ -179,7 +179,7 @@ export function AppLayout() {
                 end={item.to === '/'}
                 onClick={() => setAccountOpen(false)}
                 className={({ isActive }) =>
-                  `group ${mobileOrder(item)} ${hiddenOnMobile(item) ? 'max-lg:hidden' : ''} relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:order-none lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                  `group ${mobileOrder(item)} ${hiddenOnMobile(item) ? 'max-lg:hidden' : ''} relative flex min-h-13 flex-col items-center justify-center gap-0.5 max-lg:gap-1.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:order-none lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
                     item === centerItem ? 'max-lg:-mt-6' : ''} ${
                     count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
@@ -188,13 +188,14 @@ export function AppLayout() {
               >
                 {({ isActive }) => (
                   <>
-                    {/* Al pulsar, el icono se hunde un instante. El central (Hoy o Inicio) va relleno y
-                        con halo solo cuando estás en él; en el resto de secciones, con contorno dorado. */}
-                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black transition-transform duration-100 group-active:scale-90 lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'} ${
-                      item !== centerItem ? ''
-                        : `max-lg:size-14 max-lg:rounded-full max-lg:text-2xl max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)] max-lg:ring-4 max-lg:ring-sidebar ${isActive
-                          ? 'max-lg:bg-gold max-lg:text-ink max-lg:outline-3 max-lg:outline-offset-4 max-lg:outline-gold/45'
-                          : 'max-lg:border-2 max-lg:border-gold max-lg:bg-sidebar max-lg:text-gold'}`}`} aria-hidden="true">
+                    {/* Todos los botones se comportan igual: activo = relleno dorado con halo; inactivo =
+                        fondo oscuro. El central (Hoy o Inicio) solo es más grande y va elevado. Al
+                        pulsar, el icono se hunde un instante. */}
+                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black transition-transform duration-100 group-active:scale-90 lg:size-9 lg:text-base ${
+                      isActive || count
+                        ? `bg-gold text-ink max-lg:outline-2 max-lg:outline-gold/45 ${item === centerItem ? 'max-lg:outline-offset-[6px]' : 'max-lg:outline-offset-2'}`
+                        : `text-cream lg:bg-gold lg:text-ink ${item === centerItem ? 'max-lg:bg-[#382c28]' : 'bg-white/10'}`} ${
+                      item === centerItem ? 'max-lg:mb-1.5 max-lg:size-14 max-lg:rounded-full max-lg:text-2xl max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)] max-lg:ring-4 max-lg:ring-sidebar' : ''}`} aria-hidden="true">
                       {item.icon}
                     </span>
                     {item.label}

@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
-import { beltSwatch } from '../features/students/belt'
+import { BeltMark } from '../features/students/BeltMark'
 import { groupByStyle } from '../features/students/groupByStyle'
 
 type Profile = {
@@ -378,11 +378,7 @@ export function ProfilePage() {
 
       {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
       <PanelCard className="flex items-center gap-4 p-4">
-        <span
-          className="grid size-14 shrink-0 place-items-center rounded-full border-4 border-line text-lg font-black text-white"
-          style={{ background: beltSwatch(grade?.beltColor) ?? 'var(--color-sidebar)' }}
-          aria-hidden="true"
-        />
+        {grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
           <p className="m-0 mt-0.5 font-semibold text-red-dark">
