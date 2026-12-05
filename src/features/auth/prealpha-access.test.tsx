@@ -40,20 +40,22 @@ describe('acceso de prealfa en la web', () => {
     vi.unstubAllGlobals()
   })
 
-  it('muestra Datos al instructor, pero no Inicio', () => {
+  it('da «Alumnos» al instructor, sin «Datos» ni «Inicio» en el menú', () => {
     renderLayout('INSTRUCTOR')
 
     expect(screen.getByRole('link', { name: /calendario/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
-    expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /alumnos/i }).getAttribute('href')).toBe('/alumnos')
+    expect(screen.queryByRole('link', { name: /datos/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /inicio/i })).toBeNull()
   })
 
-  it('mantiene Inicio y Datos para la única cuenta administrativa', () => {
+  it('da «Inicio» y «Gestión» a la cuenta administrativa, sin «Datos» en el menú', () => {
     renderLayout('ADMIN')
 
     expect(screen.getByRole('link', { name: /inicio/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /datos/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /gestión/i }).getAttribute('href')).toBe('/gestion')
+    expect(screen.queryByRole('link', { name: /datos/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })

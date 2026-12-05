@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
 import { PasswordChangeForm } from '../features/auth/PasswordChangeForm'
-import { canViewSchoolData, hasOwnProfile } from '../features/auth/permissions'
+import { hasOwnProfile } from '../features/auth/permissions'
 import { version } from '../../package.json'
 import { features } from '../config/features'
 
@@ -16,6 +16,8 @@ const navigationItems = {
   performance: { to: '/mi-desempeno', label: 'Mi rendimiento', icon: '功' },
   profile: { to: '/mi-ficha', label: 'Mi ficha', icon: '我' },
   data: { to: '/datos', label: 'Datos', icon: '錄' },
+  students: { to: '/alumnos', label: 'Alumnos', icon: '徒' },
+  management: { to: '/gestion', label: 'Gestión', icon: '管' },
 }
 
 export function AppLayout() {
@@ -96,7 +98,10 @@ export function AppLayout() {
     navigationItems.calendar,
     ...(hasOwnProfile(user?.role) ? [navigationItems.profile] : []),
     ...(features.performance ? [navigationItems.performance] : []),
-    ...(canViewSchoolData(user?.role) ? [navigationItems.data] : []),
+    // «Datos» sale del menú (ticket C1): el instructor tiene «Alumnos» y el admin «Gestión»,
+    // desde donde se llega al modo avanzado (las tablas).
+    ...(isInstructor ? [navigationItems.students] : []),
+    ...(user?.role === 'ADMIN' ? [navigationItems.management] : []),
   ]
   // El instructor tiene su ficha en el botón de las iniciales cuando está en el móvil.
   const hiddenOnMobile = (item: (typeof items)[number]) => isInstructor && item === navigationItems.profile
@@ -174,8 +179,8 @@ export function AppLayout() {
                 end={item.to === '/'}
                 onClick={() => setAccountOpen(false)}
                 className={({ isActive }) =>
-                  `${mobileOrder(item)} ${hiddenOnMobile(item) ? 'max-lg:hidden' : ''} relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:order-none lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
-                    item === centerItem ? 'max-lg:-mt-6 max-lg:text-gold' : ''} ${
+                  `group ${mobileOrder(item)} ${hiddenOnMobile(item) ? 'max-lg:hidden' : ''} relative flex min-h-13 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[0.68rem] font-bold transition-colors lg:order-none lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                    item === centerItem ? 'max-lg:-mt-6' : ''} ${
                     count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
                   }`
@@ -183,8 +188,13 @@ export function AppLayout() {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'} ${
-                      item === centerItem ? 'max-lg:size-14 max-lg:rounded-full max-lg:bg-gold max-lg:text-2xl max-lg:text-ink max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)] max-lg:ring-4 max-lg:ring-sidebar' : ''}`} aria-hidden="true">
+                    {/* Al pulsar, el icono se hunde un instante. El central (Hoy o Inicio) va relleno y
+                        con halo solo cuando estás en él; en el resto de secciones, con contorno dorado. */}
+                    <span className={`grid size-7 place-items-center rounded-soft text-sm font-black transition-transform duration-100 group-active:scale-90 lg:size-9 lg:text-base ${isActive || count ? 'bg-gold text-ink' : 'bg-white/10 text-cream lg:bg-gold lg:text-ink'} ${
+                      item !== centerItem ? ''
+                        : `max-lg:size-14 max-lg:rounded-full max-lg:text-2xl max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)] max-lg:ring-4 max-lg:ring-sidebar ${isActive
+                          ? 'max-lg:bg-gold max-lg:text-ink max-lg:outline-3 max-lg:outline-offset-4 max-lg:outline-gold/45'
+                          : 'max-lg:border-2 max-lg:border-gold max-lg:bg-sidebar max-lg:text-gold'}`}`} aria-hidden="true">
                       {item.icon}
                     </span>
                     {item.label}
