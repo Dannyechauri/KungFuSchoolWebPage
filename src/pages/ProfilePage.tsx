@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
+import { beltSwatch } from '../features/students/belt'
 
 type Profile = {
   student: {
@@ -87,17 +88,6 @@ function DataItem({ label, value }: { label: string; value: string }) {
       <dd className="m-0 mt-1 font-bold text-ink">{value}</dd>
     </div>
   )
-}
-
-// Color del cinturón tal como está escrito en la base de datos («Verde», «Marrón»…).
-const beltColors: Record<string, string> = {
-  blanco: '#ffffff', amarillo: '#f2c230', naranja: '#e07a1f', verde: '#2f8f4e',
-  azul: '#2d5fc4', marron: '#7a4a2a', rojo: '#c62828', negro: '#1d1d1d',
-}
-
-function beltSwatch(color: string | undefined) {
-  const key = (color ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
-  return beltColors[key] ?? null
 }
 
 /** Una forma del grado: nombre y estado en una línea; el avance se cambia desplegando la fila. */
