@@ -585,4 +585,36 @@ describe('CalendarPage', () => {
     await user.click(screen.getByRole('button', { name: 'Todas' }))
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
   })
+
+  it('Actividades: buscador y filtros por instructor y tipo', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([
+          { ...weekEvent(day, 1, 'Clase diaria', 18, false), instructor_nombre: 'Marta Serra', id_instructor: 5 },
+          { ...weekEvent(day, 2, 'Taller de abanico', 19, false), instructor_nombre: 'Chen Wei', id_instructor: 6, tipo_curso: 'CURSO_ESPECIAL' },
+          { ...weekEvent(day, 3, 'Taiji para todos', 20, false), instructor_nombre: 'Chen Wei', id_instructor: 6 },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('ADMIN', undefined, 'activities')
+    const names = async () => (await screen.findAllByRole('button', { name: /^Ver /u }, { timeout: 3000 })).map((card) => card.getAttribute('aria-label')?.split(',')[0]).filter(Boolean)
+    // El admin no tiene «Mis clases»: ve todas.
+    expect(screen.queryByRole('button', { name: 'Mis clases' })).toBeNull()
+    expect(await names()).toHaveLength(3)
+    await user.selectOptions(screen.getByLabelText('Instructor'), '6')
+    expect(await names()).toEqual(['Ver Taller de abanico', 'Ver Taiji para todos'])
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'CURSO_ESPECIAL')
+    expect(await names()).toEqual(['Ver Taller de abanico'])
+    await user.selectOptions(screen.getByLabelText('Tipo'), '')
+    await user.selectOptions(screen.getByLabelText('Instructor'), '')
+    await user.type(screen.getByLabelText('Buscar actividad'), 'taiji')
+    expect(await names()).toEqual(['Ver Taiji para todos'])
+  })
 })

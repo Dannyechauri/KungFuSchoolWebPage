@@ -407,6 +407,10 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   // En Actividades, de serie solo lo tuyo: a lo que vas o lo que das.
   const [mineOnly, setMineOnly] = useState(true)
   const [upcomingDays, setUpcomingDays] = useState(30)
+  // Filtros de Actividades (ticket B2): buscador, instructor y tipo; las fechas usan upcomingDays.
+  const [search, setSearch] = useState('')
+  const [instructorFilter, setInstructorFilter] = useState('')
+  const [kindFilter, setKindFilter] = useState<'' | 'HABITUAL' | 'CURSO_ESPECIAL'>('')
   const [monthDay, setMonthDay] = useState(initialToday)
   const [joiningKey, setJoiningKey] = useState<string | null>(null)
   const [joinError, setJoinError] = useState<string | null>(null)
@@ -543,8 +547,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const range = useMemo(() => {
     if (view === 'week') return { from: `${weekKeys[0]}T00:00`, to: `${addDaysToKey(weekKeys[6] ?? today.date, 1)}T00:00` }
     if (view === 'month') return { from: `${monthKeys[0]}T00:00`, to: `${addDaysToKey(monthKeys[41] ?? today.date, 1)}T00:00` }
-    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, mobile ? upcomingDays : 90)}T23:59` }
-  }, [view, weekKeys, monthKeys, today.date, mobile, upcomingDays])
+    return { from: `${today.date}T00:00`, to: `${addDaysToKey(today.date, activities || mobile ? upcomingDays : 90)}T23:59` }
+  }, [view, weekKeys, monthKeys, today.date, mobile, upcomingDays, activities])
   const metadataRequestKey = `rooms:${metadataVersion}`
   const eventsRequestKey = `${range.from}|${range.to}|${selectedRoomId ?? 'all'}|${eventsVersion}`
   const metadataLoading = loadedMetadataKey !== metadataRequestKey
@@ -564,6 +568,22 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     .filter((event) => event.activo && event.fecha_hora_fin >= today.dateTime)
     .filter((event) => !showMineToggle || !mineOnly || Boolean(event.mi_participacion) || (instructorId !== null && Number(event.id_instructor) === Number(instructorId)))
     .sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora)), [events, today.dateTime, showMineToggle, mineOnly, instructorId])
+  // Instructores con alguna clase en las fechas elegidas, para el filtro.
+  const instructorOptions = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const event of events) if (event.instructor_nombre) byId.set(entityKey(event.id_instructor), event.instructor_nombre)
+    return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'es'))
+  }, [events])
+  const listEvents = useMemo(() => {
+    if (!activities) return upcomingEvents
+    const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    const term = normalize(search.trim())
+    return upcomingEvents.filter((event) =>
+      (!instructorFilter || entityKey(event.id_instructor) === instructorFilter)
+      && (!kindFilter || event.tipo_curso === kindFilter)
+      && (!term || normalize([event.curso_nombre, event.curso_tema, event.instructor_nombre, event.sala_nombre].filter(Boolean).join(' ')).includes(term)))
+  }, [activities, upcomingEvents, search, instructorFilter, kindFilter])
+
 
   useEffect(() => {
     let active = true
@@ -809,7 +829,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             )}
             {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${activities ? 'hidden' : ''}`}>
             <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
@@ -843,7 +863,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
         )}
         {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>+ Programar clases</button> : null}
-        <label className="grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center">
+        <label className={`grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center ${activities ? 'hidden' : ''}`}>
           Filtrar por sala
           <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
             <option value="">Todas las salas</option>
@@ -862,6 +882,32 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
 
       )}
 
+
+      {activities ? (
+        <div className="mt-3 grid gap-2 lg:mt-4" role="group" aria-label="Filtros de actividades">
+          <input className="min-h-11 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar clase, curso o instructor" aria-label="Buscar actividad" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <SelectField aria-label="Fechas" className="min-h-10 text-sm" value={String(upcomingDays)} onChange={(event) => setUpcomingDays(Number(event.target.value))}>
+              <option value="7">Esta semana</option>
+              <option value="30">Próximos 30 días</option>
+              <option value="90">Próximos 3 meses</option>
+            </SelectField>
+            <SelectField aria-label="Instructor" className="min-h-10 text-sm" value={instructorFilter} onChange={(event) => setInstructorFilter(event.target.value)}>
+              <option value="">Todos los instructores</option>
+              {instructorOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </SelectField>
+            <SelectField aria-label="Tipo" className="min-h-10 text-sm" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)}>
+              <option value="">Clases y cursos</option>
+              <option value="HABITUAL">Solo clases</option>
+              <option value="CURSO_ESPECIAL">Solo cursos especiales</option>
+            </SelectField>
+            <SelectField aria-label="Sala" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+              <option value="">Todas las salas</option>
+              {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
+            </SelectField>
+          </div>
+        </div>
+      ) : null}
       {mobile ? null : <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>}
       {joinError ? <p className="mt-3 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{joinError}</p> : null}
 
@@ -889,9 +935,9 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             />
           ) : (
             <MobileAgenda
-              events={view === 'week' ? [...events].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)) : upcomingEvents}
+              events={view === 'week' ? [...events].sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)) : listEvents}
               todayKey={today.date}
-              hasMore={view === 'upcoming' && upcomingDays < 90}
+              hasMore={!activities && view === 'upcoming' && upcomingDays < 90}
               onMore={() => setUpcomingDays((days) => Math.min(90, days + 30))}
               instructorId={user?.instructorId}
               onOpen={setSelectedEvent}
@@ -948,11 +994,11 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         <PanelCard className="mt-5 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div><h2 className="m-0 text-xl font-bold text-ink">{showMineToggle && mineOnly ? 'Mis próximas clases' : 'Próximas actividades'}</h2><p className="mt-1 text-sm text-muted">Clases y cursos de los próximos 90 días.</p></div>
-            <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{upcomingEvents.length}</span>
+            <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{listEvents.length}</span>
           </div>
-          {!upcomingEvents.length ? <p className="mt-5 text-sm text-muted">{showMineToggle && mineOnly ? 'No estás apuntado a ninguna clase próxima. Mira «Todas».' : 'No hay clases próximas en esta sala.'}</p> : (
+          {!listEvents.length ? <p className="mt-5 text-sm text-muted">{showMineToggle && mineOnly ? 'No tienes clases con estos filtros. Mira «Todas».' : 'No hay clases con estos filtros.'}</p> : (
             <ul className="mt-4 grid divide-y divide-line">
-              {upcomingEvents.map((event) => (
+              {listEvents.map((event) => (
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
                   <EventCardButton event={event} className="text-left" onSelect={() => setSelectedEvent(event)}>
                     <span className="flex items-start gap-3">
