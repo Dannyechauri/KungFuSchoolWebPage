@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { KeyIcon } from '../../components/WushuIcons'
 import { apiRequest } from '../../api/client'
 
 export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: () => Promise<void> }) {
@@ -42,7 +43,7 @@ export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: 
   return (
     <details className="group">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-ink">
-        <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-sm font-black text-red" aria-hidden="true">鑰</span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-red" aria-hidden="true"><KeyIcon className="size-5" /></span>
         <span className="flex-1">Cambiar contraseña</span>
         <span className="text-xl leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
       </summary>

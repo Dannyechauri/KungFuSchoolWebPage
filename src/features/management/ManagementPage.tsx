@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
+import { BeltIcon, CoursesIcon, GateIcon, StudentsIcon, TableIcon, TeacherIcon } from '../../components/WushuIcons'
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { getExamReady, getForms, getInstructors, getStudents, getStyles, type ExamReady, type FormRow, type InstructorRow, type StudentRow, type StyleRow } from '../students/studentsApi'
 import { ExamReadyList } from './ExamReadyList'
 
-type Task = { to: string; icon: string; label: string; detail: string }
+type Task = { to: string; icon: ReactNode; label: string; detail: string }
 
 function TaskRow({ task, advanced = false }: { task: Task; advanced?: boolean }) {
   return (
     <li>
       <Link className={`flex min-h-16 items-center gap-3 py-2.5 text-ink no-underline ${advanced ? 'opacity-80' : ''}`} to={task.to}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-lg font-black text-red" aria-hidden="true">{task.icon}</span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-red [&>svg]:size-6" aria-hidden="true">{task.icon}</span>
         <span className="min-w-0 flex-1">
           <strong className="block text-base">{task.label}</strong>
           <small className="block truncate text-sm text-muted">{task.detail}</small>
@@ -52,11 +53,11 @@ export function ManagementPage() {
   const special = (data?.courses.length ?? 0) - regular
   const activeRooms = data?.rooms.filter((room) => room.activo).length ?? 0
   const tasks: Task[] = [
-    { to: '/gestion/alumnos', icon: '徒', label: 'Alumnos', detail: data ? `${plural(activeStudents, 'activo', 'activos')}${formerStudents ? ` · ${plural(formerStudents, 'antiguo', 'antiguos')}` : ''} · datos, grado y formas` : 'datos, grado y formas' },
-    { to: '/gestion/instructores', icon: '師', label: 'Instructores', detail: data ? `${plural(activeInstructors, 'activo', 'activos')} · estilos que enseñan` : 'estilos que enseñan' },
-    { to: '/gestion/cursos', icon: '課', label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
-    { to: '/gestion/salas', icon: '室', label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
-    { to: '/gestion/grados', icon: '形', label: 'Grados y formas', detail: data ? `${plural(data.styles.length, 'estilo', 'estilos')} · ${plural(data.forms.length, 'forma', 'formas')}` : 'formas de cada cinturón' },
+    { to: '/gestion/alumnos', icon: <StudentsIcon />, label: 'Alumnos', detail: data ? `${plural(activeStudents, 'activo', 'activos')}${formerStudents ? ` · ${plural(formerStudents, 'antiguo', 'antiguos')}` : ''} · datos, grado y formas` : 'datos, grado y formas' },
+    { to: '/gestion/instructores', icon: <TeacherIcon />, label: 'Instructores', detail: data ? `${plural(activeInstructors, 'activo', 'activos')} · estilos que enseñan` : 'estilos que enseñan' },
+    { to: '/gestion/cursos', icon: <CoursesIcon />, label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
+    { to: '/gestion/salas', icon: <GateIcon />, label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
+    { to: '/gestion/grados', icon: <BeltIcon />, label: 'Grados y formas', detail: data ? `${plural(data.styles.length, 'estilo', 'estilos')} · ${plural(data.forms.length, 'forma', 'formas')}` : 'formas de cada cinturón' },
   ]
 
   return (
@@ -80,7 +81,7 @@ export function ManagementPage() {
 
       <PanelCard className="px-4 py-1">
         <ul className="m-0 list-none p-0">
-          <TaskRow task={{ to: '/datos', icon: '錄', label: 'Modo avanzado', detail: 'para cambios poco habituales' }} advanced />
+          <TaskRow task={{ to: '/datos', icon: <TableIcon />, label: 'Modo avanzado', detail: 'para cambios poco habituales' }} advanced />
         </ul>
       </PanelCard>
     </section>

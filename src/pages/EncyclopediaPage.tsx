@@ -1,16 +1,17 @@
 import { PanelCard } from '../components/PanelCard'
+import { BaguaIcon, BreathIcon, HeartIcon, SwordIcon, TeacherIcon, TreeIcon } from '../components/WushuIcons'
 
 const oldSite = 'https://institutodewushu.com/index.php'
 
 // Portada mínima (ticket C3): las secciones llevan, de momento, a la web de la escuela.
 // El contenido propio llegará con el ticket H.
 const sections = [
-  { icon: '流', title: 'Estilos de la escuela', detail: 'Externos, internos y complementarios', href: `${oldSite}/estilos/` },
-  { icon: '師', title: 'Grandes maestros', detail: 'Los maestros que dieron forma al wushu', href: `${oldSite}/wushu/grandes-maestros/` },
-  { icon: '譜', title: 'Árbol genealógico', detail: 'De quién viene lo que aprendemos', href: `${oldSite}/wushu/arbol-genealogico/` },
-  { icon: '劍', title: 'Armas del wushu', detail: 'Espada, sable, lanza, bastón…', href: `${oldSite}/material-deportivo/` },
-  { icon: '德', title: 'Valores de la escuela', detail: 'Respeto, disciplina y constancia', href: `${oldSite}/valores-de-la-escuela/` },
-  { icon: '氣', title: 'Qi Gong', detail: 'Respiración, energía y salud', href: `${oldSite}/clases-qi-gong/` },
+  { icon: <BaguaIcon />, title: 'Estilos de la escuela', detail: 'Externos, internos y complementarios', href: `${oldSite}/estilos/` },
+  { icon: <TeacherIcon />, title: 'Grandes maestros', detail: 'Los maestros que dieron forma al wushu', href: `${oldSite}/wushu/grandes-maestros/` },
+  { icon: <TreeIcon />, title: 'Árbol genealógico', detail: 'De quién viene lo que aprendemos', href: `${oldSite}/wushu/arbol-genealogico/` },
+  { icon: <SwordIcon />, title: 'Armas del wushu', detail: 'Espada, sable, lanza, bastón…', href: `${oldSite}/material-deportivo/` },
+  { icon: <HeartIcon />, title: 'Valores de la escuela', detail: 'Respeto, disciplina y constancia', href: `${oldSite}/valores-de-la-escuela/` },
+  { icon: <BreathIcon />, title: 'Qi Gong', detail: 'Respiración, energía y salud', href: `${oldSite}/clases-qi-gong/` },
 ]
 
 export function EncyclopediaPage() {
@@ -25,7 +26,7 @@ export function EncyclopediaPage() {
           {sections.map((section) => (
             <li key={section.href}>
               <a className="flex min-h-16 items-center gap-3 py-2.5 text-ink no-underline" href={section.href} target="_blank" rel="noreferrer">
-                <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-lg font-black text-red" aria-hidden="true">{section.icon}</span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-red [&>svg]:size-6" aria-hidden="true">{section.icon}</span>
                 <span className="min-w-0 flex-1">
                   <strong className="block text-base">{section.title}</strong>
                   <small className="block truncate text-sm text-muted">{section.detail}</small>
