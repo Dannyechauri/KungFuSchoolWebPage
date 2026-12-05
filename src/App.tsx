@@ -8,9 +8,11 @@ import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
+import { CoursesPage } from './features/management/CoursesPage'
+import { ManagementPage } from './features/management/ManagementPage'
+import { RoomsPage } from './features/management/RoomsPage'
 import { StudentFilePage } from './features/students/StudentFilePage'
 import { StudentsPage } from './features/students/StudentsPage'
-import { HomePage } from './pages/HomePage'
 import { PerformancePage } from './pages/PerformancePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { TodayPage } from './pages/TodayPage'
@@ -29,7 +31,7 @@ function AuthenticatedApp() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-      <Route index element={user.role === 'ADMIN' ? <HomePage /> : <TodayPage />} />
+        <Route index element={<TodayPage />} />
         <Route path="calendario" element={<CalendarPage />} />
         {/* Oculto en la v1: sin la ruta, /mi-desempeno cae en la redirección al inicio. */}
         {features.performance ? <Route path="mi-desempeno" element={<PerformancePage />} /> : null}
@@ -66,14 +68,11 @@ function AuthenticatedApp() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="gestion"
-          element={
-            <ProtectedRoute required="ADMIN">
-              <StudentsPage management />
-            </ProtectedRoute>
-          }
-        />
+        {/* Gestión del admin por tareas (ticket C2). */}
+        <Route path="gestion" element={<ProtectedRoute required="ADMIN"><ManagementPage /></ProtectedRoute>} />
+        <Route path="gestion/alumnos" element={<ProtectedRoute required="ADMIN"><StudentsPage management /></ProtectedRoute>} />
+        <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
+        <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
 
         <Route
           path="alumnos/:studentId"

@@ -1,13 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
-import { SelectField } from '../../components/SelectField'
 import { useAuth } from '../auth/useAuth'
 import { canManageCalendar, canManageSchoolData } from '../auth/permissions'
 import {
   cancelCalendarEvent,
   cancelRecurringRule,
-  createCalendarCourse,
   createCalendarEvent,
   createRecurringRules,
   entityKey,
@@ -15,14 +13,12 @@ import {
   getCalendarInstructors,
   getCalendarRooms,
   getRecurringRules,
-  updateCalendarCourse,
   updateCalendarEvent,
   updateRecurringRule,
   type CalendarCourse,
   type CalendarEvent,
   type CalendarInstructor,
   type CalendarRoom,
-  type CoursePayload,
   type EventPayload,
   type RecurringPayload,
   type RecurringRule,
@@ -30,14 +26,12 @@ import {
 import { calendarErrorMessage } from './calendarErrors'
 import { dateFromKey, dateKey, formatCalendarDate, madridNowParts, startOfMonth, startOfWeek } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState } from './calendarNavigation'
-import { RoomManager } from './RoomManager'
 import { ScheduleForm, type ScheduleFormTarget } from './ScheduleForm'
 
-type ManagementSection = 'activities' | 'rules' | 'courses' | 'rooms'
+// Cursos y Salas viven en Gestión (ticket C2); aquí solo se programa.
+type ManagementSection = 'activities' | 'rules'
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold'
-const inputClass = 'min-h-11 w-full rounded-soft border border-line bg-white px-3 text-ink'
-const labelClass = 'grid gap-2 text-sm font-bold text-muted'
 const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
 function weekdayLabel(value: number) {
@@ -80,9 +74,6 @@ export function CalendarManagementPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [metadataVersion, setMetadataVersion] = useState(0)
-  const [editingCourse, setEditingCourse] = useState<CalendarCourse | null>(null)
-  const [courseError, setCourseError] = useState<string | null>(null)
-  const [courseSaving, setCourseSaving] = useState(false)
   const loading = loadedMetadataVersion !== metadataVersion
 
   useEffect(() => {
@@ -190,37 +181,6 @@ export function CalendarManagementPage() {
     }
   }
 
-  async function saveCourse(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const payload: CoursePayload = {
-      nombre: String(data.get('nombre')).trim(),
-      tema: String(data.get('tema')).trim(),
-      descripcion: String(data.get('descripcion') || '').trim() || null,
-      tipo_curso: String(data.get('tipo_curso')) as CoursePayload['tipo_curso'],
-    }
-    setCourseSaving(true)
-    setCourseError(null)
-    setNotice(null)
-    try {
-      if (editingCourse) {
-        await updateCalendarCourse(editingCourse.id_curso, payload)
-        setNotice('Curso actualizado.')
-      } else {
-        await createCalendarCourse(payload)
-        setNotice('Curso creado.')
-      }
-      form.reset()
-      setEditingCourse(null)
-      setMetadataVersion((version) => version + 1)
-    } catch (error) {
-      setCourseError(calendarErrorMessage(error))
-    } finally {
-      setCourseSaving(false)
-    }
-  }
-
   if (!canManage) return <Navigate to="/calendario" replace />
 
   const activeRules = rules.filter((rule) => rule.activo)
@@ -228,7 +188,6 @@ export function CalendarManagementPage() {
   const sections: Array<{ id: ManagementSection; label: string }> = [
     { id: 'activities', label: 'Nueva' },
     { id: 'rules', label: 'Horarios' },
-    ...(canManageCatalog ? [{ id: 'courses' as const, label: 'Cursos' }, { id: 'rooms' as const, label: 'Salas' }] : []),
   ]
 
   return (
@@ -352,40 +311,6 @@ export function CalendarManagementPage() {
         </PanelCard>
       ) : null}
 
-      {section === 'courses' && canManageCatalog ? (
-        <PanelCard className="mt-5 p-5 md:p-6">
-          <h2 className="m-0 text-xl font-bold text-ink">Cursos</h2>
-          <p className="mt-1 text-sm text-muted">Los horarios habituales requieren un curso de tipo habitual; los cursos especiales se programan como sesiones puntuales.</p>
-          <ul className="mt-5 grid gap-2 md:grid-cols-2">
-            {courses.map((course) => (
-              <li key={entityKey(course.id_curso)} className="flex items-center justify-between gap-3 rounded-soft border border-line bg-white/60 px-3 py-2">
-                <span className="min-w-0"><strong className="block truncate text-sm text-ink">{course.nombre}</strong><span className="text-xs text-muted">{course.tipo_curso === 'HABITUAL' ? 'Habitual' : 'Especial'} · {course.tema}</span></span>
-                <button className="shrink-0 text-sm font-bold text-red-dark underline" type="button" onClick={() => { setEditingCourse(course); setCourseError(null); setNotice(null) }}>Editar</button>
-              </li>
-            ))}
-          </ul>
-          <form className="mt-5 grid gap-4 border-t border-line pt-5 md:grid-cols-2 xl:grid-cols-4" key={editingCourse ? entityKey(editingCourse.id_curso) : 'new-course'} onSubmit={saveCourse}>
-            <h3 className="m-0 text-base font-bold text-ink md:col-span-2 xl:col-span-4">{editingCourse ? `Editar ${editingCourse.nombre}` : 'Añadir curso'}</h3>
-            <label className={labelClass}>Nombre<input className={inputClass} name="nombre" defaultValue={editingCourse?.nombre ?? ''} maxLength={100} required /></label>
-            <label className={labelClass}>Tema<input className={inputClass} name="tema" defaultValue={editingCourse?.tema ?? ''} maxLength={120} required /></label>
-            <label className={labelClass}>Tipo<SelectField name="tipo_curso" defaultValue={editingCourse?.tipo_curso ?? 'HABITUAL'}><option value="HABITUAL">Habitual</option><option value="CURSO_ESPECIAL">Curso especial</option></SelectField></label>
-            <label className={labelClass}>Descripción<input className={inputClass} name="descripcion" defaultValue={editingCourse?.descripcion ?? ''} maxLength={255} /></label>
-            {courseError ? <p className="m-0 text-sm font-bold text-red-dark md:col-span-2 xl:col-span-4" role="alert">{courseError}</p> : null}
-            <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-4">
-              <button className={`${buttonClass} bg-red text-white disabled:opacity-50`} type="submit" disabled={courseSaving}>{courseSaving ? 'Guardando…' : editingCourse ? 'Guardar curso' : 'Crear curso'}</button>
-              {editingCourse ? <button className={`${buttonClass} border border-line text-muted`} type="button" onClick={() => { setEditingCourse(null); setCourseError(null) }}>Dejar de editar</button> : null}
-            </div>
-          </form>
-        </PanelCard>
-      ) : null}
-
-      {section === 'rooms' && canManageCatalog ? (
-        <PanelCard className="mt-5 p-5 md:p-6">
-          <h2 className="m-0 text-xl font-bold text-ink">Salas</h2>
-          <p className="mt-1 text-sm text-muted">Las salas con actividades futuras deben vaciarse antes de desactivarlas.</p>
-          <div className="mt-5"><RoomManager rooms={rooms} onChanged={() => setMetadataVersion((version) => version + 1)} /></div>
-        </PanelCard>
-      ) : null}
     </section>
   )
 }

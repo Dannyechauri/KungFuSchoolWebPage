@@ -172,7 +172,7 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('heading', { name: 'Como instructor' })).toBeNull()
   })
 
-  it('limita al instructor a sesiones y horarios; cursos y salas quedan para el administrador', async () => {
+  it('«Programar clases» solo tiene sesiones y horarios; cursos y salas están en Gestión (C2)', async () => {
     mockedFetch.mockImplementation((url: string) => {
       if (url.endsWith('/api/calendar/courses')) return Promise.resolve(jsonResponse([]))
       if (url.endsWith('/api/calendar/instructors')) return Promise.resolve(jsonResponse([]))
@@ -196,8 +196,9 @@ describe('acceso de prealfa en la web', () => {
     cleanup()
 
     renderManagement('ADMIN')
-    expect(await screen.findByRole('button', { name: 'Salas' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Cursos' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Horarios' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Salas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cursos' })).toBeNull()
   })
 
   it('permite al alumno entrar en la web con el calendario en solo lectura', async () => {

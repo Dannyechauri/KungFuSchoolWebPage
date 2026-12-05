@@ -25,6 +25,7 @@ import { calendarErrorMessage } from '../features/calendar/calendarErrors'
 import { eventColor, isMultiDay } from '../features/calendar/calendarDisplay'
 import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate } from '../features/calendar/calendarDate'
+import { SchoolNumbers } from '../features/management/SchoolNumbers'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -103,11 +104,15 @@ function connectedSpecials(events: CalendarEvent[]): ConnectedSpecial[] {
   return result.filter((group) => group.from !== group.to).sort((a, b) => a.from.localeCompare(b.from))
 }
 
-/** «Hoy»: lo primero que ven alumnos e instructores al abrir la app (ticket A). */
+/**
+ * «Hoy»: lo primero que ven alumnos e instructores al abrir la app (ticket A). El admin ve aquí su
+ * «Inicio» (ticket C2): los números de la escuela y todas las clases, con cuántos vienen.
+ */
 export function TodayPage() {
   const { user } = useAuth()
   const layout = useOutletContext<LayoutContext>()
   const isInstructor = user?.role === 'INSTRUCTOR'
+  const isAdmin = user?.role === 'ADMIN'
   const firstName = (user?.displayName ?? '').split(/\s+/u)[0] ?? ''
   const [now] = useState(() => new Date())
 
@@ -137,8 +142,9 @@ export function TodayPage() {
     end.setHours(23, 59, 0, 0)
     Promise.all([
       getCalendarEvents(localDateTime(start), localDateTime(end), null),
-      getPendingCancellationNotifications(),
-      apiRequest<PromotionNotice[]>('/api/me/promotions'),
+      // El admin no es alumno: no recibe avisos de cancelación ni de ascenso.
+      isAdmin ? [] : getPendingCancellationNotifications(),
+      isAdmin ? [] : apiRequest<PromotionNotice[]>('/api/me/promotions'),
       getEventNotifications(),
       apiRequest<Birthday[]>('/api/me/birthdays/today').catch(() => []),
     ])
@@ -155,7 +161,7 @@ export function TodayPage() {
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [now, version])
+  }, [now, version, isAdmin])
 
   const instructorId = user?.instructorId ?? null
   const teaches = useCallback(
@@ -164,8 +170,8 @@ export function TodayPage() {
   )
 
   const visible = useMemo(() => events
-    .filter((event) => event.activo && new Date(event.fecha_hora_fin) > now && (event.estado_instructor === 'ACEPTADO' || teaches(event)))
-    .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)), [events, now, teaches])
+    .filter((event) => event.activo && new Date(event.fecha_hora_fin) > now && (isAdmin || event.estado_instructor === 'ACEPTADO' || teaches(event)))
+    .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)), [events, now, teaches, isAdmin])
   // Los cursos especiales de varios días van en su propia franja arriba, como uno solo: tanto si es
   // un bloque de sábado a domingo como si son sesiones del mismo curso en días seguidos.
   const longCourses = useMemo(() => connectedSpecials(visible), [visible])
@@ -176,10 +182,12 @@ export function TodayPage() {
 
   // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
   // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
-  const hero = upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
+  // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
+  const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
+  const hero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
     ?? upcoming.find((event) => event.mi_participacion)
     ?? upcoming[0]
-  const rest = upcoming.filter((event) => event !== hero).slice(0, maxUpcoming)
+  const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
   const navigate = useNavigate()
   // Tocar una clase abre su detalle en el calendario; «Atrás» vuelve aquí.
@@ -250,6 +258,10 @@ export function TodayPage() {
     const key = entityKey(event.id_curso_agendado)
     const button = compact ? 'min-h-9 px-3 text-xs' : 'min-h-10 px-4 text-sm'
     if (teaches(event)) return null
+    if (isAdmin) {
+      const count = event.asistentes?.alumnos ?? 0
+      return <span className="rounded-full bg-ink/8 px-2.5 py-0.5 text-xs font-bold text-ink tabular-nums" aria-label={`${count} ${count === 1 ? 'apuntado' : 'apuntados'}`}>{count}</span>
+    }
     if (askSeriesFor === key) {
       return (
         <div className="grid w-full gap-2 rounded-soft bg-gold/15 p-3" role="group" aria-label="Elegir a qué clases te apuntas">
@@ -321,6 +333,8 @@ export function TodayPage() {
         <h1 className="m-0 text-3xl font-bold tracking-tight text-ink">Hola{firstName ? `, ${firstName}` : ''}</h1>
         <p className="m-0 mt-1 text-muted first-letter:uppercase">{dayFormatter.format(now)}</p>
       </div>
+
+      {isAdmin ? <SchoolNumbers now={now} /> : null}
 
       {error ? (
         <PanelCard className="p-4">
@@ -397,7 +411,28 @@ export function TodayPage() {
         </article>
       ) : null}
 
-      {!loading && !error && !hero ? (
+      {!loading && !error && isAdmin ? (
+        <PanelCard className="p-5">
+          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Hoy en la escuela</p>
+          {schoolToday.length ? (
+            <ul className="m-0 mt-2 grid list-none divide-y divide-line p-0" aria-label="Clases de hoy">
+              {schoolToday.map((event) => (
+                <li key={entityKey(event.id_curso_agendado)} className={`grid grid-cols-[0.25rem_3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `-mx-2 rounded-soft px-2 ${eventColor(event).surface}` : ''}`}>
+                  <span className={`h-9 w-1 rounded-full ${eventColor(event).marker}`} aria-hidden="true" />
+                  <span className="text-sm font-bold text-ink tabular-nums">{timeFormatter.format(new Date(event.fecha_hora))}</span>
+                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                    <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
+                    <small className="block truncate text-xs text-muted">{[event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, event.instructor_nombre].filter(Boolean).join(' · ')}</small>
+                  </button>
+                  <span className="justify-self-end">{attendance(event, true)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="m-0 mt-2 text-sm text-muted">No quedan clases hoy.</p>}
+        </PanelCard>
+      ) : null}
+
+      {!loading && !error && !isAdmin && !hero ? (
         <PanelCard className="p-5">
           <p className="m-0 text-sm text-muted">No hay clases en los próximos {daysAhead} días.</p>
           <Link className="mt-2 inline-block text-sm font-bold text-red" to="/calendario">Ver el calendario</Link>

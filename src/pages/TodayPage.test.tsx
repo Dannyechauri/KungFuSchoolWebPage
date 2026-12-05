@@ -56,6 +56,7 @@ function renderToday(user: AuthUser) {
 
 const student: AuthUser = { authenticated: true, role: 'USER', userId: 10, displayName: 'Marc Soler', studentId: 10 }
 const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 20, displayName: 'Marta Serra', studentId: 20, instructorId: 7 }
+const admin: AuthUser = { authenticated: true, role: 'ADMIN', userId: 1, displayName: 'Georgina Vidal', studentId: null }
 
 describe('TodayPage', () => {
   it('muestra los cumpleaños arriba del todo y se pueden cerrar', async () => {
@@ -136,5 +137,40 @@ describe('TodayPage', () => {
     expect(screen.getByText('Taller de abanico')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Aceptar' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/api/calendar/event-requests/9/respond') && init?.method === 'POST')).toBe(true))
+  })
+  it('el admin ve su Inicio: números de la escuela y todas las clases de hoy con cuántos vienen', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith('/api/calendar/events?')) {
+        return json([
+          event(1, 0, { asistentes: { alumnos: 6, instructores: 1 } }),
+          event(2, 0, { curso_nombre: 'Masterclass de abanico', tipo_curso: 'CURSO_ESPECIAL', estado_instructor: 'PENDIENTE', asistentes: { alumnos: 1, instructores: 0 } }),
+          event(3, 2, { curso_nombre: 'Taiji para todos' }),
+        ])
+      }
+      if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
+      if (url.startsWith('/api/database/tables/alumnos/')) return json([{ id_alumno: 1, nombre: 'A', activo: true }, { id_alumno: 2, nombre: 'B', activo: true }, { id_alumno: 3, nombre: 'C', activo: false }])
+      if (url === '/api/calendar/instructors') return json([{ id_instructor: 7, nombre: 'Marta Serra', activo: true }])
+      if (url === '/api/database/students/pending-validations') return json([{ id_alumno: '1', id_forma: '9' }])
+      return json([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderToday(admin)
+
+    const numbers = await screen.findByLabelText('La escuela en números')
+    expect(numbers.textContent).toContain('2alumnos')
+    expect(numbers.textContent).toContain('1instructores')
+    expect(numbers.textContent).toContain('3clases esta semana')
+    expect(screen.getByRole('link', { name: /por validar/u }).getAttribute('href')).toBe('/gestion')
+
+    // Todas las clases de hoy, también las que el instructor aún no ha aceptado, con cuántos vienen.
+    const today = await screen.findByRole('list', { name: 'Clases de hoy' })
+    expect(today.textContent).toContain('Clase 1')
+    expect(today.textContent).toContain('Masterclass de abanico')
+    expect(screen.getByLabelText('6 apuntados')).toBeTruthy()
+    expect(screen.getByLabelText('1 apuntado')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Apuntarme' })).toBeNull()
+    expect(screen.getByText('Taiji para todos')).toBeTruthy()
+    // El admin no es alumno: no se piden sus avisos de ascenso ni de cancelación.
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/me/promotions' || url === '/api/calendar/cancellation-notifications')).toBe(false)
   })
 })
