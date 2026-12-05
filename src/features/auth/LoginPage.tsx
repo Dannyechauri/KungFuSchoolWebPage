@@ -1,6 +1,11 @@
 import type { FormEvent } from 'react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useAuth } from './useAuth'
+
+// Solo en la demo estática (npm run build:demo): selector de perfil y cualquier correo vale.
+// En la web normal esto desaparece del build.
+const demo = import.meta.env.MODE === 'demo'
+const DemoRolePicker = demo ? lazy(() => import('../../demo/DemoRolePicker')) : null
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -32,14 +37,16 @@ export function LoginPage() {
           </div>
         </div>
 
-        <form className="mt-8 grid gap-5" onSubmit={handleSubmit}>
+        {DemoRolePicker ? <Suspense fallback={null}><DemoRolePicker /></Suspense> : null}
+
+        <form className={`${demo ? 'mt-5' : 'mt-8'} grid gap-5`} onSubmit={handleSubmit} noValidate={demo}>
           <label className="grid gap-2 text-sm font-bold text-muted">
             Correo electrónico
-            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="email" type="email" autoComplete="email" required />
+            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="email" type="email" autoComplete="email" required defaultValue={demo ? 'demo@demo.es' : undefined} />
           </label>
           <label className="grid gap-2 text-sm font-bold text-muted">
             Contraseña
-            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" type="password" autoComplete="current-password" required />
+            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" type="password" autoComplete="current-password" required defaultValue={demo ? 'demo' : undefined} />
           </label>
           {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
           <button className="min-h-12 rounded-full bg-red px-5 font-bold text-white hover:bg-red-dark disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isSubmitting}>

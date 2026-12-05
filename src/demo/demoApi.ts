@@ -1,7 +1,8 @@
 // Demo estática: responde a la web sin servidor, con las respuestas grabadas de la base de
 // demostración (datos inventados, ver scripts/demo/grabar.mjs). Solo se carga en el modo demo.
 //
-// - Iniciar sesión acepta cualquier correo y contraseña; se entra con el rol elegido arriba.
+// - Iniciar sesión acepta cualquier correo y contraseña; se entra con el perfil elegido en el
+//   login (Alumno, Instructor o Admin). Para cambiar de perfil: cerrar sesión y elegir otro.
 // - Las fechas se mueven por semanas enteras para que la demo siempre parezca «de esta semana».
 // - Apuntarse, «No puedo ir», cerrar avisos y cambiar el avance funcionan mientras se mira;
 //   al recargar vuelve a empezar. El resto de cambios se aceptan pero no se guardan.
@@ -41,11 +42,9 @@ export function demoRole(): DemoRole {
   return stored === 'INSTRUCTOR' || stored === 'ADMIN' ? stored : 'USER'
 }
 
-/** Cambia el rol y recarga la demo en la pantalla principal. */
-export function switchDemoRole(role: DemoRole) {
+/** Perfil con el que se entrará al iniciar sesión (lo elige el selector del login). */
+export function setDemoRole(role: DemoRole) {
   writeStorage(roleKey, role)
-  window.location.hash = '#/'
-  window.location.reload()
 }
 
 export function isDemoLoggedIn() {
@@ -92,16 +91,22 @@ function overlaps(event: DemoEvent, from: string, to: string) {
 
 /** Instala la demo: a partir de aquí, toda llamada a /api la responde la propia página. */
 export async function installDemoApi() {
-  const role = demoRole()
   const loaders: Record<DemoRole, () => Promise<{ default: Fixture }>> = {
     USER: () => import('./fixtures/user.json') as Promise<{ default: Fixture }>,
     INSTRUCTOR: () => import('./fixtures/instructor.json') as Promise<{ default: Fixture }>,
     ADMIN: () => import('./fixtures/admin.json') as Promise<{ default: Fixture }>,
   }
-  const fixture = (await loaders[role]()).default
-  const responses = shiftDates(fixture.responses, weeksSince(fixture.recordedOn)) as Record<string, Entry>
-  const events = (responses.__events__?.body ?? []) as DemoEvent[]
-  const me = responses['/api/auth/me']?.body
+  // Los datos del perfil se cargan al iniciar sesión (y al recargar, si ya había sesión).
+  let responses: Record<string, Entry> = {}
+  let events: DemoEvent[] = []
+  let me: unknown = null
+  async function load(role: DemoRole) {
+    const fixture = (await loaders[role]()).default
+    responses = shiftDates(fixture.responses, weeksSince(fixture.recordedOn)) as Record<string, Entry>
+    events = (responses.__events__?.body ?? []) as DemoEvent[]
+    me = responses['/api/auth/me']?.body
+  }
+  if (isDemoLoggedIn()) await load(demoRole())
 
   const list = (path: string) => (responses[path]?.body ?? []) as { id_aviso?: unknown; id?: unknown }[]
   const removeFrom = (path: string, id: string, field: 'id_aviso' | 'id' = 'id_aviso') => {
@@ -146,7 +151,7 @@ export async function installDemoApi() {
     const path = url.pathname
     const body = (typeof rawBody === 'string' && rawBody ? JSON.parse(rawBody) : {}) as Record<string, unknown>
 
-    if (path === '/api/auth/login') { writeStorage(sessionKey, '1'); return json(200, me) }
+    if (path === '/api/auth/login') { await load(demoRole()); writeStorage(sessionKey, '1'); return json(200, me) }
     if (path === '/api/auth/logout') { writeStorage(sessionKey, null); return json(200, {}) }
     if (path === '/api/auth/me') return isDemoLoggedIn() ? json(200, me) : json(401, { message: 'Inicie sesión para continuar' })
     if (!isDemoLoggedIn()) return json(401, { message: 'Inicie sesión para continuar' })

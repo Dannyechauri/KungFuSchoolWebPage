@@ -1,4 +1,4 @@
-import { StrictMode, type ComponentType } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router'
 import App from './App'
@@ -8,12 +8,11 @@ import './index.css'
 // con # para funcionar en cualquier alojamiento estático (p. ej. GitHub Pages).
 const demo = import.meta.env.MODE === 'demo'
 
-function start(DemoBar?: ComponentType) {
+function start() {
   const Router = demo ? HashRouter : BrowserRouter
   // React toma el control del contenedor que hemos definido en index.html.
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      {DemoBar ? <DemoBar /> : null}
       {/* El router permite navegar entre páginas sin recargar el documento. */}
       <Router>
         <App />
@@ -23,9 +22,9 @@ function start(DemoBar?: ComponentType) {
 }
 
 if (demo) {
-  void Promise.all([import('./demo/demoApi'), import('./demo/DemoBar')]).then(async ([{ installDemoApi }, { DemoBar }]) => {
+  void import('./demo/demoApi').then(async ({ installDemoApi }) => {
     await installDemoApi()
-    start(DemoBar)
+    start()
   })
 } else {
   start()
