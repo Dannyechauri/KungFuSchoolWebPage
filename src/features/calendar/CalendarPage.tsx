@@ -928,8 +928,10 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                     </div>
                     <div className="mt-2 grid gap-1">
                       {dayActivities.slice(0, 3).map((activity) => (
-                        <EventCardButton key={entityKey(activity.id_curso_agendado)} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${eventColor(activity).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${eventColor(activity).surface} ${eventColor(activity).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
-                          <span className={`block truncate ${!activity.activo ? 'line-through' : ''}`}>{eventTimeRangeForDay(activity, day)} {activity.curso_nombre} · {eventRoom(activity)}</span>
+                        <EventCardButton key={entityKey(activity.id_curso_agendado)} className={`rounded-soft border px-2 py-1 text-left text-[0.68rem] font-bold ${eventColor(activity).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${eventColor(activity).surface} ${eventColor(activity).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
+                          {/* La hora pequeña encima y el nombre entero debajo (ticket B2). */}
+                          <span className="block text-[0.6rem] font-bold opacity-80">{eventTimeRangeForDay(activity, day)}</span>
+                          <span lang="es" className={`block line-clamp-2 leading-tight [overflow-wrap:normal] hyphens-auto ${!activity.activo ? 'line-through' : ''}`}>{activity.curso_nombre}</span>
                         </EventCardButton>
                       ))}
                       {dayActivities.length > 3 ? <button className="text-left text-xs font-bold text-red-dark" type="button" onClick={() => setSelectedDate(day)}>+{dayActivities.length - 3} más</button> : null}
