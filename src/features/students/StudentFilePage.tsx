@@ -9,6 +9,7 @@ import { StudentDataSheet } from '../management/StudentDataSheet'
 import { BeltMark } from './BeltMark'
 import {
   addKnownForms,
+  updateStudent,
   getForms,
   getGradeForms,
   getGrades,
@@ -278,15 +279,27 @@ export function StudentFilePage({ management = false }: { management?: boolean }
   const required = gradeFormRows.filter((row) => !row.es_opcional)
   const knownRequired = required.filter((row) => knownIds.has(key(row.id_forma))).length
 
-  async function validate(formId: string, name: string) {
-    setBusyForm(formId)
+  // Listo para examen: todas las obligatorias de su grado sabidas o al 100 %, y hay un grado siguiente.
+  const done = (formId: string) => knownIds.has(formId) || learningById.get(formId)?.porcentaje === 100
+  const nextGrade = grade ? (data?.grades ?? [])
+    .filter((row) => key(row.id_estilo) === key(grade.id_estilo) && (row.orden_grado ?? 0) > (grade.orden_grado ?? 0))
+    .sort((x, y) => (x.orden_grado ?? 0) - (y.orden_grado ?? 0))[0] : undefined
+  const examReady = Boolean(nextGrade) && required.length > 0 && required.every((row) => done(key(row.id_forma)))
+  const [confirmPromotion, setConfirmPromotion] = useState(false)
+
+  async function promote() {
+    if (!nextGrade || !student) return
+    setBusyForm('promotion')
     setNotice(null)
     try {
-      await addKnownForms(studentId, [formId], todayKey())
-      setNotice(`${name} validada: ya figura como sabida.`)
+      // Al subir de grado, la base de datos registra como sabidas las obligatorias del grado que deja.
+      await updateStudent(studentId, { id_grado: key(nextGrade.id_grado) })
+      setConfirmPromotion(false)
+      setNotice(`¡Ascenso registrado! ${student.nombre} ya es ${nextGrade.nombre}.`)
+      setDataVersion((value) => value + 1)
       setVersion((value) => value + 1)
-    } catch (validateError) {
-      setError(calendarErrorMessage(validateError))
+    } catch (promoteError) {
+      setError(calendarErrorMessage(promoteError))
     } finally {
       setBusyForm(null)
     }
@@ -324,13 +337,31 @@ export function StudentFilePage({ management = false }: { management?: boolean }
           <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>
           <p className="m-0 mt-0.5 text-sm text-muted">{student.es_instructor ? 'Alumno e instructor' : 'Alumno'} desde {monthFormatter.format(new Date(`${student.fecha_ingreso.slice(0, 10)}T12:00:00`))}</p>
           {!student.activo ? <span className="mt-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted">De baja</span> : null}
+          {isAdmin && management ? (
+            <button className="mt-2 block min-h-10 rounded-full border border-line bg-white px-3.5 text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setEditing(true) }}>Editar datos</button>
+          ) : null}
         </div>
-        {isAdmin && management ? (
-          <button className="min-h-10 shrink-0 self-start rounded-full border border-line bg-white px-3.5 text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setEditing(true) }}>Editar datos</button>
-        ) : null}
       </PanelCard>
 
       {notice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
+
+      {examReady && nextGrade ? (
+        <section className="grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-label="Listo para examen">
+          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Listo para examen</p>
+          <p className="m-0 text-sm text-ink">Tiene todas las formas obligatorias de su grado listas para el examen de <strong>{nextGrade.nombre}</strong>.</p>
+          {isAdmin && management ? (confirmPromotion ? (
+            <div className="grid gap-2" role="group" aria-label="Confirmar el ascenso">
+              <p className="m-0 text-sm text-ink">Pasará a <strong>{nextGrade.nombre}</strong>, las formas de su grado quedarán como sabidas y verá «¡Enhorabuena!» al entrar.</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="min-h-10 rounded-full bg-red px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void promote()}>{busyForm === 'promotion' ? 'Guardando…' : 'Sí, subir de grado'}</button>
+                <button className="min-h-10 rounded-full px-4 text-sm font-bold text-muted" type="button" onClick={() => setConfirmPromotion(false)}>Cancelar</button>
+              </div>
+            </div>
+          ) : (
+            <button className="min-h-10 w-fit rounded-full bg-red px-4 text-sm font-bold text-white" type="button" onClick={() => setConfirmPromotion(true)}>Ha aprobado: subir a {nextGrade.nombre}</button>
+          )) : null}
+        </section>
+      ) : null}
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
       <PanelCard className="px-4 pt-4">
@@ -357,9 +388,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
                         {row.es_opcional ? <span className="block text-xs text-muted">opcional</span> : null}
                       </div>
                       {isKnown ? <span className="shrink-0 rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
-                        : full ? (isAdmin
-                          ? <button className="min-h-9 shrink-0 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void validate(formId, form?.nombre ?? 'Forma')}>{busyForm === formId ? 'Validando…' : 'Validar'}</button>
-                          : <span className="shrink-0 rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink">100 % · por validar</span>)
+                        : full ? <span className="shrink-0 rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
                           : progress ? <span className="shrink-0 rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
                             : <span className="shrink-0 text-xs font-bold text-muted">Pendiente</span>}
                     </div>

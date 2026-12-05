@@ -3,8 +3,8 @@ import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { getInstructors, getPendingValidations, getStudents, type InstructorRow, type PendingValidation, type StudentRow } from '../students/studentsApi'
-import { PendingValidations } from './PendingValidations'
+import { getExamReady, getInstructors, getStudents, type ExamReady, type InstructorRow, type StudentRow } from '../students/studentsApi'
+import { ExamReadyList } from './ExamReadyList'
 
 type Task = { to: string; icon: string; label: string; detail: string }
 
@@ -28,17 +28,17 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 /** «Gestión» del admin (ticket C2): lo pendiente arriba y, debajo, las tareas del día a día en vez de las tablas. */
 export function ManagementPage() {
   const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[] } | null>(null)
-  const [pending, setPending] = useState<PendingValidation[]>([])
+  const [ready, setReady] = useState<ExamReady[]>([])
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([getStudents(), getInstructors(), getCalendarCourses(), getCalendarRooms(), getPendingValidations()])
-      .then(([students, instructors, courses, rooms, loadedPending]) => {
+    Promise.all([getStudents(), getInstructors(), getCalendarCourses(), getCalendarRooms(), getExamReady()])
+      .then(([students, instructors, courses, rooms, loadedReady]) => {
         if (!active) return
         setData({ students, instructors, courses, rooms })
-        setPending(loadedPending)
+        setReady(loadedReady)
         setError(null)
       })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
@@ -62,7 +62,7 @@ export function ManagementPage() {
     <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0">
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Gestión</h1>
 
-      <PendingValidations items={pending} onValidated={(item) => setPending((current) => current.filter((row) => row !== item))} />
+      <ExamReadyList items={ready} base="/gestion/alumnos" />
 
       {error ? (
         <PanelCard className="p-4">

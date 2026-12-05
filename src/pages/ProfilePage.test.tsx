@@ -78,14 +78,16 @@ describe('ProfilePage', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
 
-  it('al 100 % la forma queda pendiente de validar por la escuela y las sabidas se agrupan por estilo', async () => {
+  it('con todas las obligatorias al 100 % avisa de que está listo para examen; las sabidas se agrupan por estilo', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/exam')) return new Response(JSON.stringify({ nextGrade: 'Cinta Azul' }), { status: 200 })
       return new Response(JSON.stringify(profile({ percent: 100, updatedOn: '2026-02-01' })), { status: 200 })
     }))
     render(<ProfilePage />)
-    expect(await screen.findByText('100 % · por validar')).toBeTruthy()
-    expect(screen.getByText('Pendiente de validar por la escuela.')).toBeTruthy()
+    expect((await screen.findAllByText('100%')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/validar/u)).toBeNull()
+    expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinta Azul')
     const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
     expect(headings).toEqual(['Shaolin · 1', 'Ving Tsun · 1'])
   })

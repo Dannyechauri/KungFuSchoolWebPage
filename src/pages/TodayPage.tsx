@@ -26,6 +26,7 @@ import { eventColor, isMultiDay } from '../features/calendar/calendarDisplay'
 import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
+import { getMyExam } from '../features/students/studentsApi'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -122,6 +123,7 @@ export function TodayPage() {
   const [responses, setResponses] = useState<EventResponseNotice[]>([])
   const [promotions, setPromotions] = useState<PromotionNotice[]>([])
   const [birthdays, setBirthdays] = useState<Birthday[]>([])
+  const [examGrade, setExamGrade] = useState<string | null>(null)
   const [birthdayDismissedKey, setBirthdayDismissedKey] = useState<string | null>(() => {
     try { return localStorage.getItem('wushu:cumple-cerrado') } catch { return null }
   })
@@ -147,8 +149,10 @@ export function TodayPage() {
       isAdmin ? [] : apiRequest<PromotionNotice[]>('/api/me/promotions'),
       getEventNotifications(),
       apiRequest<Birthday[]>('/api/me/birthdays/today').catch(() => []),
+      // El admin no tiene ficha de alumno; para el resto, el aviso de examen es un extra que puede fallar.
+      isAdmin ? { nextGrade: null } : getMyExam().catch(() => ({ nextGrade: null })),
     ])
-      .then(([loadedEvents, loadedCancellations, loadedPromotions, notices, loadedBirthdays]) => {
+      .then(([loadedEvents, loadedCancellations, loadedPromotions, notices, loadedBirthdays, exam]) => {
         if (!active) return
         setEvents(loadedEvents)
         setCancellations(loadedCancellations)
@@ -156,6 +160,7 @@ export function TodayPage() {
         setRequests(notices.requests)
         setResponses(notices.responses)
         setBirthdays(loadedBirthdays)
+        setExamGrade(exam.nextGrade)
         setError(null)
       })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
@@ -344,6 +349,13 @@ export function TodayPage() {
       ) : null}
       {actionError ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{actionError}</p> : null}
       {loading ? <p className="m-0 text-sm text-muted">Cargando tu día…</p> : null}
+
+      {examGrade ? (
+        <Link className="grid gap-0.5 rounded-panel border border-gold/50 bg-gold/15 p-4 text-ink no-underline" to="/mi-ficha">
+          <span className="text-xs font-black uppercase tracking-[0.12em] text-red">¡Listo para examen!</span>
+          <span className="text-sm">Tienes todas las formas obligatorias de tu grado listas para el examen de <strong>{examGrade}</strong>. <span className="font-bold text-red-dark">Ver mi ficha ›</span></span>
+        </Link>
+      ) : null}
 
       {notices ? (
         <div className="grid gap-3" aria-label="Avisos">
