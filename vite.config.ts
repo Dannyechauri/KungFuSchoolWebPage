@@ -15,7 +15,10 @@ const previewAllowedHosts = [
   ...(process.env.PREVIEW_ALLOWED_HOSTS ?? '').split(','),
 ].map((host) => host?.trim()).filter((host): host is string => Boolean(host))
 
-export default defineConfig({
+// En el modo demo (npm run build:demo) las rutas son relativas para publicarla en cualquier
+// carpeta de un alojamiento estático (p. ej. GitHub Pages).
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? './' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     host: '127.0.0.1',
@@ -34,4 +37,4 @@ export default defineConfig({
       '/api': { target: apiProxyTarget, changeOrigin: true },
     },
   },
-})
+}))
