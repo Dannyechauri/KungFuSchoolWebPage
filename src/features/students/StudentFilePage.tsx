@@ -232,7 +232,7 @@ function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string
 }
 
 /** Ficha de un alumno para el instructor y el admin: el mismo diseño que Mi ficha. */
-export function StudentFilePage({ management = false }: { management?: boolean }) {
+export function StudentFilePage({ management = false, embedded = false }: { management?: boolean; embedded?: boolean }) {
   const { studentId = '' } = useParams()
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
@@ -317,7 +317,8 @@ export function StudentFilePage({ management = false }: { management?: boolean }
     }
   }
 
-  const backButton = <BackLink to={base} label="Volver a Alumnos" />
+  // Al lado de la lista (ordenador) no hace falta «Volver».
+  const backButton = embedded ? null : <BackLink to={base} label="Volver a Alumnos" />
 
   if (error && !data) return <p className="text-sm font-bold text-red-dark" role="alert">{error}</p>
   if (!data) return <p className="text-muted">Cargando ficha…</p>
@@ -327,7 +328,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
   const gradeGroups = groupByStyle(gradeFormRows, (row) => styleById.get(key(formById.get(key(row.id_forma))?.id_estilo)) ?? 'Sin estilo', styleById.get(studentStyleId))
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+    <section className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${embedded ? '' : 'mx-auto max-w-2xl pb-20 lg:mx-0 lg:pb-0'}`}>
       {backButton}
 
       <PanelCard className="flex items-center gap-4 p-4">
