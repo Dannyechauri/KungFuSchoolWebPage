@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { invalidateRows } from '../features/students/studentsApi'
 import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
@@ -638,6 +639,8 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
 }
 
 export function DataManagementPage() {
+  // Aquí se puede cambiar cualquier tabla: al salir, las pantallas de Gestión vuelven a pedirlas.
+  useEffect(() => () => invalidateRows(), [])
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   const isInstructor = user?.role === 'INSTRUCTOR'

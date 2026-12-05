@@ -1,5 +1,5 @@
 import { configure } from '@testing-library/react'
-import { vi } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 // Las pruebas simulan el backend con rutas relativas (/api/...). Un VITE_API_URL en el
 // .env.local de quien las ejecuta no debe cambiarlas.
@@ -10,3 +10,7 @@ configure({ asyncUtilTimeout: 5_000 })
 
 // jsdom no implementa el scroll de la ventana; la app lo usa al cambiar de página.
 window.scrollTo = (() => undefined) as typeof window.scrollTo
+
+// Cada prueba empieza sin tablas guardadas en memoria. Se carga aquí (y no arriba) para no fijar
+// el cliente de la API antes de que alguna prueba cambie VITE_API_URL.
+afterEach(async () => { (await import('../features/students/studentsApi')).invalidateRows() })

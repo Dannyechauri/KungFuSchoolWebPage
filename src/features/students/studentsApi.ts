@@ -20,7 +20,35 @@ export type GradeFormRow = { id_grado: string | number; id_forma: string | numbe
 /** Alumno con todas las formas obligatorias de su grado al 100 % o sabidas, y el grado al que optaría. */
 export type ExamReady = { id_alumno: string; alumno: string; grado: string; id_grado_siguiente: string; grado_siguiente: string; formas: number }
 
-const rows = <T,>(table: string) => apiRequest<T[]>(`/api/database/tables/${table}/rows?limit=500`)
+// Las tablas de consulta (alumnos, grados, estilos, formas…) se guardan un minuto en memoria: cada
+// pantalla de Gestión pide varias y el backend limita las consultas por minuto. Dos pantallas que
+// piden la misma tabla a la vez comparten la petición. Al guardar un cambio se vacían.
+const cacheMs = 60_000
+const rowsCache = new Map<string, { at: number; promise: Promise<unknown[]> }>()
+
+function rows<T>(table: string): Promise<T[]> {
+  const cached = rowsCache.get(table)
+  if (cached && Date.now() - cached.at < cacheMs) return cached.promise as Promise<T[]>
+  const promise = apiRequest<T[]>(`/api/database/tables/${table}/rows?limit=500`)
+  rowsCache.set(table, { at: Date.now(), promise })
+  promise.catch(() => { if (rowsCache.get(table)?.promise === promise) rowsCache.delete(table) })
+  return promise
+}
+
+/** Vacía las tablas guardadas (todas, o las indicadas) para que la próxima lectura vaya al servidor. */
+export function invalidateRows(...tables: string[]) {
+  if (!tables.length) rowsCache.clear()
+  for (const table of tables) rowsCache.delete(table)
+}
+
+/** Tras guardar algo, se vacía lo guardado aunque falle (puede haberse guardado a medias). */
+async function changing<T>(tables: string[], request: () => Promise<T>) {
+  try {
+    return await request()
+  } finally {
+    invalidateRows(...tables)
+  }
+}
 
 export const getStudents = () => rows<StudentRow>('alumnos')
 export const getGrades = () => rows<GradeRow>('grados')
@@ -40,15 +68,16 @@ export type StudentPatch = Partial<Pick<StudentRow, 'nombre' | 'activo' | 'id_gr
  * crea, reactiva o desactiva su ficha de instructor; al darlo de baja, le quita las clases futuras.
  */
 export function updateStudent(studentId: string, patch: StudentPatch) {
-  return apiRequest<StudentRow>(`/api/database/tables/alumnos/rows/${encodeURIComponent(studentId)}`, { method: 'PUT', body: JSON.stringify(patch) })
+  // Cambiar «es instructor» o dar de baja también toca la tabla de instructores (lo hace la base de datos).
+  return changing(['alumnos', 'instructores'], () => apiRequest<StudentRow>(`/api/database/tables/alumnos/rows/${encodeURIComponent(studentId)}`, { method: 'PUT', body: JSON.stringify(patch) }))
 }
 
 export function addInstructorStyle(instructorId: string, styleId: string) {
-  return apiRequest('/api/database/tables/instructor_estilo/rows', { method: 'POST', body: JSON.stringify({ id_instructor: instructorId, id_estilo: styleId }) })
+  return changing(['instructor_estilo'], () => apiRequest('/api/database/tables/instructor_estilo/rows', { method: 'POST', body: JSON.stringify({ id_instructor: instructorId, id_estilo: styleId }) }))
 }
 
 export function removeInstructorStyle(instructorId: string, styleId: string) {
-  return apiRequest(`/api/database/tables/instructor_estilo/rows/${encodeURIComponent(`${instructorId},${styleId}`)}`, { method: 'DELETE' })
+  return changing(['instructor_estilo'], () => apiRequest(`/api/database/tables/instructor_estilo/rows/${encodeURIComponent(`${instructorId},${styleId}`)}`, { method: 'DELETE' }))
 }
 
 const gradeFormPath = (gradeId: string, formId: string) => `/api/database/tables/grado_forma/rows/${encodeURIComponent(`${gradeId},${formId}`)}`
@@ -56,14 +85,14 @@ const gradeFormPath = (gradeId: string, formId: string) => `/api/database/tables
 /** Formas de un grado (solo admin): añadir como obligatorias, cambiar a opcional y quitar. */
 export async function addGradeForms(gradeId: string, formIds: string[]) {
   for (const formId of formIds) {
-    await apiRequest('/api/database/tables/grado_forma/rows', { method: 'POST', body: JSON.stringify({ id_grado: gradeId, id_forma: formId, es_opcional: false }) })
+    await changing(['grado_forma'], () => apiRequest('/api/database/tables/grado_forma/rows', { method: 'POST', body: JSON.stringify({ id_grado: gradeId, id_forma: formId, es_opcional: false }) }))
   }
 }
 export const setGradeFormOptional = (gradeId: string, formId: string, optional: boolean) =>
-  apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify({ es_opcional: optional }) })
-export const removeGradeForm = (gradeId: string, formId: string) => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' })
+  changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify({ es_opcional: optional }) }))
+export const removeGradeForm = (gradeId: string, formId: string) => changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' }))
 export const createForm = (styleId: string, nombre: string, descripcion: string | null) =>
-  apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) })
+  changing(['formas'], () => apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) }))
 
 export const getExamReady = () => apiRequest<ExamReady[]>('/api/database/students/exam-ready')
 /** El propio alumno: el grado al que optaría si ya tiene todas las formas para el examen. */
