@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { BeltMark } from './BeltMark'
 import {
-  addKnownForms,
   getGrades,
   getPendingValidations,
   getStudents,
   getStyles,
   key,
-  todayKey,
   type GradeRow,
   type PendingValidation,
   type StudentRow,
@@ -19,56 +18,9 @@ import {
 
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-/** Formas al 100 % pendientes de validar (solo admin). «Validar» las pasa a sabidas. */
-function PendingValidations({ items, onValidated }: { items: PendingValidation[]; onValidated: (item: PendingValidation) => void }) {
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  if (!items.length) return null
-
-  async function validate(item: PendingValidation) {
-    const itemKey = `${item.id_alumno}-${item.id_forma}`
-    setBusy(itemKey)
-    setError(null)
-    try {
-      await addKnownForms(item.id_alumno, [item.id_forma], todayKey())
-      onValidated(item)
-    } catch (validateError) {
-      setError(calendarErrorMessage(validateError))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-1 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-validations-title">
-      <h2 id="pending-validations-title" className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Para validar · {items.length}</h2>
-      <ul className="m-0 list-none divide-y divide-ink/10 p-0">
-        {items.map((item) => (
-          <li key={`${item.id_alumno}-${item.id_forma}`} className="flex items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1">
-              <strong className="block truncate text-sm text-ink">{item.alumno}</strong>
-              <small className="block truncate text-xs text-muted">{item.forma} · {item.estilo} · al 100 %</small>
-            </span>
-            <button
-              className="min-h-9 shrink-0 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50"
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void validate(item)}
-              aria-label={`Validar ${item.forma} de ${item.alumno}`}
-            >
-              {busy === `${item.id_alumno}-${item.id_forma}` ? 'Validando…' : 'Validar'}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-    </section>
-  )
-}
-
 /**
  * «Alumnos» (instructor) y «Gestión» (admin): una línea por alumno con el color de su cinturón,
- * buscador y filtro por estilo. En Gestión, arriba, las formas para validar; abajo, el modo avanzado.
+ * buscador y filtro por estilo. En Gestión muestra cuántas formas tiene cada uno por validar.
  */
 export function StudentsPage({ management = false }: { management?: boolean }) {
   const [students, setStudents] = useState<StudentRow[] | null>(null)
@@ -119,10 +71,9 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
   const base = management ? '/gestion/alumnos' : '/alumnos'
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0">
-      <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">{management ? 'Gestión' : 'Alumnos'}</h1>
-
-      {management ? <PendingValidations items={pending} onValidated={(item) => setPending((current) => current.filter((row) => row !== item))} /> : null}
+    <section className={`mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0 ${management ? 'pb-20 lg:pb-0' : ''}`}>
+      {management ? <BackLink to="/gestion" label="Volver a Gestión" /> : null}
+      <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Alumnos</h1>
 
       {error ? (
         <PanelCard className="p-4">
@@ -132,7 +83,6 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
       ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        {management ? <h2 className="m-0 text-xs font-black uppercase tracking-[0.12em] text-muted">Alumnos</h2> : null}
         <label className="sr-only" htmlFor="students-search">Buscar alumno</label>
         <input
           id="students-search"
@@ -186,9 +136,6 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
         </PanelCard>
       ) : null}
 
-      {management ? (
-        <Link className="justify-self-start text-sm font-bold text-muted underline" to="/datos">Modo avanzado · todas las tablas</Link>
-      ) : null}
     </section>
   )
 }

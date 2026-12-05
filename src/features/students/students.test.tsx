@@ -66,7 +66,7 @@ function renderAt(user: AuthUser, path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/alumnos" element={<StudentsPage />} />
-          <Route path="/gestion" element={<StudentsPage management />} />
+          <Route path="/gestion/alumnos" element={<StudentsPage management />} />
           <Route path="/alumnos/:studentId" element={<StudentFilePage />} />
           <Route path="/gestion/alumnos/:studentId" element={<StudentFilePage management />} />
         </Routes>
@@ -94,17 +94,12 @@ describe('Alumnos y Gestión', () => {
     expect(within(screen.getByRole('list', { name: 'Lista de alumnos' })).getByRole('link').getAttribute('href')).toBe('/alumnos/11')
   })
 
-  it('en Gestión el admin ve lo pendiente de validar y lo valida con fecha de hoy', async () => {
-    const calls = mockApi()
-    const user = userEvent.setup()
-    renderAt(admin, '/gestion')
-    expect(await screen.findByText('Para validar · 1')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Validar Fu Pao de Marc Soler' }))
-    await waitFor(() => expect(screen.queryByText('Para validar · 1')).toBeNull())
-    const post = calls.find((call) => call.init?.method === 'POST')!
-    expect(post.url).toBe('/api/database/students/10/known-forms')
-    expect(JSON.parse(String(post.init?.body))).toEqual({ formIds: ['101'], learnedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) })
-    expect(screen.getByRole('link', { name: /Modo avanzado/u }).getAttribute('href')).toBe('/datos')
+  it('en Gestión › Alumnos, el admin ve cuántas formas tiene cada uno por validar', async () => {
+    mockApi()
+    renderAt(admin, '/gestion/alumnos')
+    const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('1 por validar')
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).getAttribute('href')).toBe('/gestion/alumnos/10')
   })
 
   it('en la ficha, el instructor ve «por validar» pero solo el admin puede validar', async () => {

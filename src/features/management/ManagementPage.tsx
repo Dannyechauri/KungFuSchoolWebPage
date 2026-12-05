@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { PanelCard } from '../../components/PanelCard'
+import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
+import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { getPendingValidations, getStudents, type PendingValidation, type StudentRow } from '../students/studentsApi'
+import { PendingValidations } from './PendingValidations'
+
+type Task = { to: string; icon: string; label: string; detail: string }
+
+function TaskRow({ task, advanced = false }: { task: Task; advanced?: boolean }) {
+  return (
+    <li>
+      <Link className={`flex min-h-16 items-center gap-3 py-2.5 text-ink no-underline ${advanced ? 'opacity-80' : ''}`} to={task.to}>
+        <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-lg font-black text-red" aria-hidden="true">{task.icon}</span>
+        <span className="min-w-0 flex-1">
+          <strong className="block text-base">{task.label}</strong>
+          <small className="block truncate text-sm text-muted">{task.detail}</small>
+        </span>
+        <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
+      </Link>
+    </li>
+  )
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** «Gestión» del admin (ticket C2): lo pendiente arriba y, debajo, las tareas del día a día en vez de las tablas. */
+export function ManagementPage() {
+  const [data, setData] = useState<{ students: StudentRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[] } | null>(null)
+  const [pending, setPending] = useState<PendingValidation[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getStudents(), getCalendarCourses(), getCalendarRooms(), getPendingValidations()])
+      .then(([students, courses, rooms, loadedPending]) => {
+        if (!active) return
+        setData({ students, courses, rooms })
+        setPending(loadedPending)
+        setError(null)
+      })
+      .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+    return () => { active = false }
+  }, [reload])
+
+  const activeStudents = data?.students.filter((student) => student.activo).length ?? 0
+  const regular = data?.courses.filter((course) => course.tipo_curso === 'HABITUAL').length ?? 0
+  const special = (data?.courses.length ?? 0) - regular
+  const activeRooms = data?.rooms.filter((room) => room.activo).length ?? 0
+  const tasks: Task[] = [
+    { to: '/gestion/alumnos', icon: '徒', label: 'Alumnos', detail: data ? `${plural(activeStudents, 'activo', 'activos')} · datos, grado y formas` : 'datos, grado y formas' },
+    { to: '/gestion/cursos', icon: '課', label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
+    { to: '/gestion/salas', icon: '室', label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
+  ]
+
+  return (
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0">
+      <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Gestión</h1>
+
+      <PendingValidations items={pending} onValidated={(item) => setPending((current) => current.filter((row) => row !== item))} />
+
+      {error ? (
+        <PanelCard className="p-4">
+          <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p>
+          <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => setReload((value) => value + 1)}>Reintentar</button>
+        </PanelCard>
+      ) : null}
+
+      <PanelCard className="px-4 py-1">
+        <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Tareas de gestión">
+          {tasks.map((task) => <TaskRow key={task.to} task={task} />)}
+        </ul>
+      </PanelCard>
+
+      <PanelCard className="px-4 py-1">
+        <ul className="m-0 list-none p-0">
+          <TaskRow task={{ to: '/datos', icon: '錄', label: 'Modo avanzado', detail: 'todas las tablas, para casos raros' }} advanced />
+        </ul>
+      </PanelCard>
+    </section>
+  )
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { apiRequest } from '../../api/client'
+import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
@@ -233,7 +234,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
   const { studentId = '' } = useParams()
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
-  const base = management ? '/gestion' : '/alumnos'
+  const base = management ? '/gestion/alumnos' : '/alumnos'
   const [data, setData] = useState<{ students: StudentRow[]; grades: GradeRow[]; styles: StyleRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] } | null>(null)
   const [known, setKnown] = useState<KnownForm[]>([])
   const [learning, setLearning] = useState<LearningForm[]>([])
@@ -300,12 +301,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
     }
   }
 
-  const backButton = (
-    <Link className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-20 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream no-underline shadow-lg shadow-ink/30 lg:hidden" to={base}>
-      <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      Atrás
-    </Link>
-  )
+  const backButton = <BackLink to={base} label="Volver a Alumnos" />
 
   if (error && !data) return <p className="text-sm font-bold text-red-dark" role="alert">{error}</p>
   if (!data) return <p className="text-muted">Cargando ficha…</p>
@@ -316,7 +312,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
 
   return (
     <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
-      <Link className="justify-self-start text-sm font-bold text-red-dark underline max-lg:hidden" to={base}>← {management ? 'Volver a Gestión' : 'Volver a Alumnos'}</Link>
+      {backButton}
 
       <PanelCard className="flex items-center gap-4 p-4">
         {grade ? <BeltMark color={grade.color_cinturon} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
@@ -424,7 +420,6 @@ export function StudentFilePage({ management = false }: { management?: boolean }
           }}
         />
       ) : null}
-      {backButton}
     </section>
   )
 }
