@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type ComponentPropsWithoutRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
@@ -100,69 +100,13 @@ function tooltipPosition(button: HTMLButtonElement) {
   return { left, top }
 }
 
-function EventCardButton({ event, onSelect, compact = false, className = '', children, ...buttonProps }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onDoubleClick' | 'onKeyDown'> & {
-  event: CalendarEvent
+/** Una clase en el calendario del ordenador: un clic (o Enter) abre su detalle, como en el móvil (ticket B2). */
+function EventCardButton({ onSelect, className = '', children, ...buttonProps }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick'> & {
   onSelect: () => void
-  compact?: boolean
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const collapseTimer = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (!expanded) return
-    function handleOutsideClick(clickEvent: MouseEvent) {
-      if (clickEvent.target instanceof Node && !buttonRef.current?.contains(clickEvent.target)) setExpanded(false)
-    }
-    document.addEventListener('click', handleOutsideClick, true)
-    return () => {
-      document.removeEventListener('click', handleOutsideClick, true)
-      if (collapseTimer.current !== null) {
-        window.clearTimeout(collapseTimer.current)
-        collapseTimer.current = null
-      }
-    }
-  }, [expanded])
-
   return (
-    <button
-      {...buttonProps}
-      ref={buttonRef}
-      className={`${className} min-w-0 touch-manipulation break-words aria-expanded:relative aria-expanded:z-10 aria-expanded:block aria-expanded:w-full aria-expanded:whitespace-normal aria-expanded:rounded-soft aria-expanded:bg-paper aria-expanded:p-3 aria-expanded:shadow-xl ${compact ? 'aria-expanded:h-auto aria-expanded:min-h-full aria-expanded:overflow-visible' : ''}`}
-      type="button"
-      aria-expanded={expanded}
-      title="Un clic: descripción. Doble clic o Enter: abrir actividad."
-      onClick={(clickEvent) => {
-        if (clickEvent.detail > 1) return
-        if (expanded && clickEvent.detail !== 0) {
-          // Keep the second click on the expanded card until double-click detection finishes.
-          if (collapseTimer.current !== null) window.clearTimeout(collapseTimer.current)
-          collapseTimer.current = window.setTimeout(() => setExpanded(false), 500)
-        } else {
-          setExpanded((current) => !current)
-        }
-      }}
-      onDoubleClick={() => { setExpanded(false); onSelect() }}
-      onKeyDown={(keyEvent) => {
-        if (keyEvent.key === 'Escape' && expanded) {
-          keyEvent.stopPropagation()
-          setExpanded(false)
-        }
-        if (keyEvent.key === 'Enter') {
-          keyEvent.preventDefault()
-          setExpanded(false)
-          onSelect()
-        }
-      }}
-    >
+    <button {...buttonProps} className={`${className} min-w-0 touch-manipulation break-words`} type="button" onClick={onSelect}>
       {children}
-      {expanded ? (
-        <span className="mt-2 grid gap-2 whitespace-pre-wrap break-words text-xs font-normal leading-5 text-ink">
-          {event.descripcion ? <span>{event.descripcion}</span> : null}
-          {event.curso_descripcion ? <span>{event.curso_descripcion}</span> : null}
-          {!event.descripcion && !event.curso_descripcion ? <span>Sin descripción.</span> : null}
-        </span>
-      ) : null}
     </button>
   )
 }
@@ -185,8 +129,6 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
   return (
     <>
       <EventCardButton
-        event={event}
-        compact={compact}
         className={`w-full rounded-soft border text-left ${compact ? 'h-full min-h-0 overflow-hidden' : ''} ${compactLabel ? duration < 22 ? 'px-1 py-0' : 'p-1.5' : compact ? 'p-2' : 'p-3'} ${color.border} ${color.surface} ${color.text} ${assignedToCurrentInstructor ? 'ring-2 ring-ink ring-offset-1' : ''} ${event.activo ? 'hover:brightness-95' : 'opacity-70'}`}
         onSelect={openEvent}
         onMouseEnter={(mouseEvent) => { if (showTooltip) updateTooltip(mouseEvent.currentTarget) }}
@@ -204,7 +146,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, sho
         ) : (
           <>
             <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{eventTimeRange(event)}</span>
-            <strong className={`mt-1 block leading-5 ${compact ? 'truncate text-xs' : 'text-sm'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
+            <strong className={`mt-0.5 block ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
         {!compact ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
@@ -249,12 +191,13 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
 }) {
   const singleDayEvents = events.filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
   const allTimes = singleDayEvents.flatMap((event) => [minutesOfDateTime(event.fecha_hora), minutesOfDateTime(event.fecha_hora_fin)])
-  const firstHour = Math.min(8, ...allTimes.map((minutes) => Math.floor(minutes / 60)))
-  const lastHour = Math.max(21, ...allTimes.map((minutes) => Math.ceil(minutes / 60)))
+  // Solo el tramo con clases (de 9 a 21 si no hay ninguna), como mucho de 8:00 a 22:00.
+  const firstHour = allTimes.length ? Math.max(8, Math.min(...allTimes.map((minutes) => Math.floor(minutes / 60)))) : 9
+  const lastHour = allTimes.length ? Math.min(22, Math.max(...allTimes.map((minutes) => Math.ceil(minutes / 60)))) : 21
   const startMinute = Math.max(0, firstHour * 60)
   const endMinute = Math.min(24 * 60, lastHour * 60)
-  const pixelsPerMinute = 1.2
-  const timelineHeight = Math.max((endMinute - startMinute) * pixelsPerMinute, 13 * 60 * pixelsPerMinute)
+  const pixelsPerMinute = 0.85
+  const timelineHeight = (endMinute - startMinute) * pixelsPerMinute
   const hours = Array.from({ length: Math.max(1, Math.ceil(endMinute / 60) - Math.floor(startMinute / 60) + 1) }, (_, index) => Math.floor(startMinute / 60) + index)
   const spanningEvents = events.filter((event) => event.fecha_hora.slice(0, 10) !== event.fecha_hora_fin.slice(0, 10))
 
@@ -290,8 +233,8 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
 
   return (
     <div className="grid gap-4">
-      <div className="overflow-auto rounded-soft border border-line bg-white/70">
-        <div className="min-w-[76rem]">
+      <div className="rounded-soft border border-line bg-white/70">
+        <div>
           <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-line bg-paper/70">
             <div />
             {weekKeys.map((day, index) => (
@@ -311,7 +254,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
           <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
             <div className="relative text-right text-xs font-semibold text-muted" style={{ height: timelineHeight }}>
               {hours.map((hour) => (
-                <span key={hour} className="absolute right-2 -translate-y-1/2" style={{ top: (hour * 60 - startMinute) * pixelsPerMinute }}>{String(hour).padStart(2, '0')}:00</span>
+                <span key={hour} className="absolute right-2 -translate-y-1/2" style={{ top: Math.max(6, (hour * 60 - startMinute) * pixelsPerMinute) }}>{String(hour).padStart(2, '0')}:00</span>
               ))}
             </div>
             {weekKeys.map((day) => {
@@ -321,11 +264,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                 <div
                   key={day}
                   className={`relative border-l border-line ${today ? 'bg-gold/5' : ''}`}
-                  style={{
-                    height: timelineHeight,
-                    backgroundImage: 'linear-gradient(to bottom, rgb(225 210 196 / 36%) 1px, transparent 1px)',
-                    backgroundSize: `100% ${5 * pixelsPerMinute}px`,
-                  }}
+                  style={{ height: timelineHeight }}
                 >
                   {hours.map((hour) => (
                     <div key={hour} className="absolute inset-x-0 border-t border-line/70" style={{ top: (hour * 60 - startMinute) * pixelsPerMinute }} />
@@ -908,7 +847,6 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
         </div>
       ) : null}
-      {mobile ? null : <p className="mt-3 text-xs text-muted">Un clic en una actividad muestra u oculta su descripción; un clic fuera la oculta y doble clic abre el detalle. Con teclado: Espacio para alternar la descripción, Escape para contraerla y Enter para el detalle.</p>}
       {joinError ? <p className="mt-3 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{joinError}</p> : null}
 
       {eventsError ? (
@@ -978,7 +916,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                     </div>
                     <div className="mt-2 grid gap-1">
                       {dayActivities.slice(0, 3).map((activity) => (
-                        <EventCardButton key={entityKey(activity.id_curso_agendado)} event={activity} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${eventColor(activity).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${eventColor(activity).surface} ${eventColor(activity).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
+                        <EventCardButton key={entityKey(activity.id_curso_agendado)} className={`rounded-full border px-2 py-1 text-left text-[0.68rem] font-bold ${eventColor(activity).border} ${isCurrentInstructor(activity, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${activity.activo ? `${eventColor(activity).surface} ${eventColor(activity).text}` : 'bg-line text-muted'}`} onSelect={() => setSelectedEvent(activity)}>
                           <span className={`block truncate ${!activity.activo ? 'line-through' : ''}`}>{eventTimeRangeForDay(activity, day)} {activity.curso_nombre} · {eventRoom(activity)}</span>
                         </EventCardButton>
                       ))}
@@ -1000,7 +938,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             <ul className="mt-4 grid divide-y divide-line">
               {listEvents.map((event) => (
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-                  <EventCardButton event={event} className="text-left" onSelect={() => setSelectedEvent(event)}>
+                  <EventCardButton className="text-left" onSelect={() => setSelectedEvent(event)}>
                     <span className="flex items-start gap-3">
                       <span className={`mt-1.5 size-3 shrink-0 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
                       <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
@@ -1031,7 +969,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                     <article key={entityKey(event.id_curso_agendado)} className={`rounded-soft border ${eventColor(event).border} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''} ${eventColor(event).surface} p-4`}>
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
-                          <h3 className="m-0"><EventCardButton event={event} className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
+                          <h3 className="m-0"><EventCardButton className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
                           <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>
                           <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)} · {eventRoom(event)}</p>
                           <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Cambiada' : ''}</p>
