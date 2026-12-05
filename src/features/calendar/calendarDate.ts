@@ -80,3 +80,17 @@ export function eventOverlapsDay(event: { fecha_hora: string; fecha_hora_fin: st
   const dayEnd = `${addDaysToKey(day, 1)}T00:00:00`
   return event.fecha_hora < dayEnd && event.fecha_hora_fin > dayStart
 }
+// Año Nuevo chino (inicio del año del zodiaco) de 2024 a 2035. Fuera de la tabla se aproxima al 4 de febrero.
+const chineseNewYear: Record<number, string> = {
+  2024: '2024-02-10', 2025: '2025-01-29', 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13',
+  2030: '2030-02-03', 2031: '2031-01-23', 2032: '2032-02-11', 2033: '2033-01-31', 2034: '2034-02-19', 2035: '2035-02-08',
+}
+const zodiacAnimals = ['Rata', 'Buey', 'Tigre', 'Conejo', 'Dragón', 'Serpiente', 'Caballo', 'Cabra', 'Mono', 'Gallo', 'Perro', 'Cerdo']
+
+/** Animal del año chino para una fecha AAAA-MM-DD (el año chino cambia en su Año Nuevo, no el 1 de enero). */
+export function chineseZodiac(key: string) {
+  const year = Number(key.slice(0, 4))
+  const start = chineseNewYear[year] ?? `${year}-02-04`
+  const chineseYear = key >= start ? year : year - 1
+  return zodiacAnimals[(((chineseYear - 2020) % 12) + 12) % 12]!
+}

@@ -31,6 +31,7 @@ import {
   addDays,
   addDaysToKey,
   addMonths,
+  chineseZodiac,
   dateFromKey,
   dateKey,
   formatCalendarDate,
@@ -373,7 +374,12 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
   )
 }
 
-export function CalendarPage() {
+/**
+ * «Calendario» (Semana y Mes) y «Actividades» (la lista de próximas clases, con «Mis clases» y «Todas»)
+ * son la misma página en dos modos (ticket C3).
+ */
+export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activities' }) {
+  const activities = mode === 'activities'
   const { user } = useAuth()
   const [mobile, setMobile] = useState(() => window.innerWidth < 768)
   useEffect(() => {
@@ -395,8 +401,11 @@ export function CalendarPage() {
   const navigationState = location.state as CalendarNavigationState | null
   const restoredCalendarState = navigationState?.calendarState
   const initialToday = madridNowParts().date
-  // En el móvil la vista por defecto es la lista (ticket B); en el ordenador, la semana.
-  const [view, setView] = useState<CalendarView>(restoredCalendarState?.view ?? (window.innerWidth < 768 ? 'upcoming' : 'week'))
+  // Actividades es siempre la lista; el calendario, Semana (por defecto) o Mes.
+  const restoredView = restoredCalendarState?.view
+  const [view, setView] = useState<CalendarView>(activities ? 'upcoming' : restoredView && restoredView !== 'upcoming' ? restoredView : 'week')
+  // En Actividades, de serie solo lo tuyo: a lo que vas o lo que das.
+  const [mineOnly, setMineOnly] = useState(true)
   const [upcomingDays, setUpcomingDays] = useState(30)
   const [monthDay, setMonthDay] = useState(initialToday)
   const [joiningKey, setJoiningKey] = useState<string | null>(null)
@@ -549,9 +558,12 @@ export function CalendarPage() {
   const shownEventKey = shownEvent ? entityKey(shownEvent.id_curso_agendado) : ''
   const editScope = shownEvent && editing?.eventKey === shownEventKey ? editing.scope : null
   const shownNotice = shownEvent && eventNotice?.eventKey === shownEventKey ? eventNotice.text : null
+  const instructorId = user?.instructorId ?? null
+  const showMineToggle = activities && (canParticipate || instructorId !== null)
   const upcomingEvents = useMemo(() => events
     .filter((event) => event.activo && event.fecha_hora_fin >= today.dateTime)
-    .sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora)), [events, today.dateTime])
+    .filter((event) => !showMineToggle || !mineOnly || Boolean(event.mi_participacion) || (instructorId !== null && Number(event.id_instructor) === Number(instructorId)))
+    .sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora)), [events, today.dateTime, showMineToggle, mineOnly, instructorId])
 
   useEffect(() => {
     let active = true
@@ -686,11 +698,16 @@ export function CalendarPage() {
 
   return (
     <section className="w-full">
-      {mobile ? <h1 className="sr-only">Calendario</h1> : (
+      {mobile ? <h1 className="sr-only">{activities ? 'Actividades' : 'Calendario'}</h1> : activities ? (
+        <>
+          <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Actividades</p>
+          <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Próximas clases y cursos</h1>
+        </>
+      ) : (
         <>
           <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Calendario</p>
-          <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Agenda de clases y actividades</h1>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">Consulta las actividades por semana, mes o sala. Las sesiones simultáneas se muestran en paralelo cuando ocupan salas diferentes.</p>
+          <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Clases de la semana y del mes</h1>
+          <p className="mt-3 max-w-3xl text-base leading-7 text-muted sm:mt-4">Por semana o por mes, y por sala. Las clases a la misma hora en salas distintas salen una al lado de la otra.</p>
         </>
       )}
 
@@ -777,11 +794,19 @@ export function CalendarPage() {
       {mobile ? (
         <div className="grid gap-3">
           <div className="flex items-center gap-2">
-            <div className="grid flex-1 grid-cols-3 rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
-              {([['upcoming', 'Lista'], ['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
-                <button key={value} className={`min-h-9 rounded-full text-sm font-bold ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
-              ))}
-            </div>
+            {activities ? (showMineToggle ? (
+              <div className="grid flex-1 grid-cols-2 rounded-full border border-line bg-paper p-1" role="group" aria-label="Qué actividades ver">
+                {([[true, 'Mis clases'], [false, 'Todas']] as const).map(([value, label]) => (
+                  <button key={label} className={`min-h-9 rounded-full text-sm font-bold ${mineOnly === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setMineOnly(value)} aria-pressed={mineOnly === value}>{label}</button>
+                ))}
+              </div>
+            ) : <span className="flex-1" />) : (
+              <div className="grid flex-1 grid-cols-2 rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
+                {([['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
+                  <button key={value} className={`min-h-9 rounded-full text-sm font-bold ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
+                ))}
+              </div>
+            )}
             {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
           </div>
           <div className="flex items-center gap-2">
@@ -795,7 +820,7 @@ export function CalendarPage() {
                 {/* Mes (o semana) y, debajo, el año: así enero de un año no se confunde con el de otro. */}
                 <strong className="grid min-w-24 text-center text-sm leading-tight text-ink">
                   <span className="first-letter:uppercase">{view === 'month' ? formatCalendarDate(dateKey(monthDate), { month: 'long' }) : `${formatCalendarDate(weekKeys[0] ?? today.date, { day: 'numeric', month: 'short' })}–${formatCalendarDate(weekKeys[6] ?? today.date, { day: 'numeric', month: 'short' })}`}</span>
-                  <span className="text-xs font-bold text-muted">{(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date).slice(0, 4)}</span>
+                  <span className="text-xs font-bold text-muted">{(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date).slice(0, 4)} · {chineseZodiac(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date)}</span>
                 </strong>
                 <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>›</button>
               </div>
@@ -804,11 +829,19 @@ export function CalendarPage() {
         </div>
       ) : (
       <div className="mt-7 flex flex-wrap items-center gap-3">
-        <div className="grid w-full grid-cols-3 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Vista de calendario">
-          {([['month', 'Mes'], ['week', 'Semana'], ['upcoming', 'Próximas']] as const).map(([value, label]) => (
-            <button key={value} className={`${buttonClass} ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
-          ))}
-        </div>
+        {activities ? (showMineToggle ? (
+          <div className="grid w-full grid-cols-2 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Qué actividades ver">
+            {([[true, 'Mis clases'], [false, 'Todas']] as const).map(([value, label]) => (
+              <button key={label} className={`${buttonClass} ${mineOnly === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setMineOnly(value)} aria-pressed={mineOnly === value}>{label}</button>
+            ))}
+          </div>
+        ) : null) : (
+          <div className="grid w-full grid-cols-2 rounded-full border border-line bg-paper p-1 sm:inline-flex sm:w-fit" role="group" aria-label="Vista de calendario">
+            {([['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
+              <button key={value} className={`${buttonClass} ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
+            ))}
+          </div>
+        )}
         {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>+ Programar clases</button> : null}
         <label className="grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center">
           Filtrar por sala
@@ -821,7 +854,7 @@ export function CalendarPage() {
         {view !== 'upcoming' ? (
           <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
-            <strong className="text-center text-sm text-ink first-letter:uppercase sm:text-base">{view === 'month' ? monthTitle : weekTitle}</strong>
+            <strong className="grid text-center text-sm text-ink sm:text-base"><span className="first-letter:uppercase">{view === 'month' ? monthTitle : weekTitle}</span><span className="text-xs font-bold text-muted">Año del {chineseZodiac(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date)}</span></strong>
             <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
           </div>
         ) : null}
@@ -914,10 +947,10 @@ export function CalendarPage() {
       ) : (
         <PanelCard className="mt-5 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div><h2 className="m-0 text-xl font-bold text-ink">Próximas actividades</h2><p className="mt-1 text-sm text-muted">Sesiones activas de los próximos 90 días.</p></div>
-            <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{upcomingEvents.length} activas</span>
+            <div><h2 className="m-0 text-xl font-bold text-ink">{showMineToggle && mineOnly ? 'Mis próximas clases' : 'Próximas actividades'}</h2><p className="mt-1 text-sm text-muted">Clases y cursos de los próximos 90 días.</p></div>
+            <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{upcomingEvents.length}</span>
           </div>
-          {!upcomingEvents.length ? <p className="mt-5 text-sm text-muted">No hay actividades próximas para este filtro.</p> : (
+          {!upcomingEvents.length ? <p className="mt-5 text-sm text-muted">{showMineToggle && mineOnly ? 'No estás apuntado a ninguna clase próxima. Mira «Todas».' : 'No hay clases próximas en esta sala.'}</p> : (
             <ul className="mt-4 grid divide-y divide-line">
               {upcomingEvents.map((event) => (
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">

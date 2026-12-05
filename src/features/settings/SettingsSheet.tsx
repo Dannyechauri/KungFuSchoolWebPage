@@ -1,0 +1,55 @@
+import type { ReactNode } from 'react'
+import { Sheet } from '../../components/Sheet'
+import { version } from '../../../package.json'
+import { PasswordChangeForm } from '../auth/PasswordChangeForm'
+
+// Contacto de la escuela (el que aparece en su web).
+export const schoolPhone = '+34 93 453 67 88'
+export const schoolEmail = 'institutodewushu@hotmail.com'
+
+function Row({ icon, title, detail, href, children }: { icon: string; title: string; detail?: string; href?: string; children?: ReactNode }) {
+  const content = (
+    <>
+      <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-sm font-black text-red" aria-hidden="true">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold text-ink">{title}</span>
+        {detail ? <span className="block truncate text-sm text-muted">{detail}</span> : null}
+      </span>
+      {children}
+    </>
+  )
+  return href
+    ? <a className="flex min-h-14 items-center gap-3 no-underline" href={href}>{content}<span className="text-xl leading-none text-muted" aria-hidden="true">›</span></a>
+    : <div className="flex min-h-14 items-center gap-3">{content}</div>
+}
+
+/** Ajustes (ticket C3): se abre con la rueda de arriba a la derecha. */
+export function SettingsSheet({ name, onClose, onLogout }: { name: string; onClose: () => void; onLogout: () => Promise<void> }) {
+  return (
+    <Sheet title="Ajustes" onClose={onClose}>
+      <p className="m-0 text-sm text-muted">{name}</p>
+      <div className="grid divide-y divide-line">
+        <PasswordChangeForm onPasswordChanged={onLogout} />
+        <details className="group">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-sm font-black text-red" aria-hidden="true">機</span>
+            <span className="min-w-0 flex-1"><span className="block text-base font-bold text-ink">Instalar la app en el móvil</span><span className="block text-sm text-muted">iPhone y Android, paso a paso</span></span>
+            <span className="text-xl leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+          </summary>
+          <div className="mb-3 grid gap-2 pl-12 text-sm text-ink">
+            <p className="m-0"><strong>iPhone (Safari):</strong> toca Compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».</p>
+            <p className="m-0"><strong>Android (Chrome):</strong> toca el menú ⋮ y luego «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
+            <p className="m-0 text-muted">Se abrirá a pantalla completa, como una app más.</p>
+          </div>
+        </details>
+        <Row icon="話" title="Llamar a la escuela" detail={schoolPhone} href={`tel:${schoolPhone.replace(/\s/gu, '')}`} />
+        <Row icon="信" title="Escribir a la escuela" detail={schoolEmail} href={`mailto:${schoolEmail}`} />
+        <button className="flex min-h-14 items-center gap-3 text-left" type="button" onClick={() => void onLogout()}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-sm font-black text-red" aria-hidden="true">出</span>
+          <span className="text-base font-bold text-ink">Cerrar sesión</span>
+        </button>
+      </div>
+      <p className="m-0 pb-2 text-center text-xs text-muted">Versión {version} · Instituto de Wushu de Barcelona</p>
+    </Sheet>
+  )
+}
