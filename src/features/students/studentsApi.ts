@@ -51,6 +51,20 @@ export function removeInstructorStyle(instructorId: string, styleId: string) {
   return apiRequest(`/api/database/tables/instructor_estilo/rows/${encodeURIComponent(`${instructorId},${styleId}`)}`, { method: 'DELETE' })
 }
 
+const gradeFormPath = (gradeId: string, formId: string) => `/api/database/tables/grado_forma/rows/${encodeURIComponent(`${gradeId},${formId}`)}`
+
+/** Formas de un grado (solo admin): añadir como obligatorias, cambiar a opcional y quitar. */
+export async function addGradeForms(gradeId: string, formIds: string[]) {
+  for (const formId of formIds) {
+    await apiRequest('/api/database/tables/grado_forma/rows', { method: 'POST', body: JSON.stringify({ id_grado: gradeId, id_forma: formId, es_opcional: false }) })
+  }
+}
+export const setGradeFormOptional = (gradeId: string, formId: string, optional: boolean) =>
+  apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify({ es_opcional: optional }) })
+export const removeGradeForm = (gradeId: string, formId: string) => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' })
+export const createForm = (styleId: string, nombre: string, descripcion: string | null) =>
+  apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) })
+
 export const getExamReady = () => apiRequest<ExamReady[]>('/api/database/students/exam-ready')
 /** El propio alumno: el grado al que optaría si ya tiene todas las formas para el examen. */
 export const getMyExam = () => apiRequest<{ nextGrade: string | null }>('/api/me/exam')

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CoursesPage } from './CoursesPage'
+import { GradesFormsPage } from './GradesFormsPage'
 import { InstructorsPage } from './InstructorsPage'
 import { ManagementPage } from './ManagementPage'
 import { RoomsPage } from './RoomsPage'
@@ -39,6 +40,21 @@ function mockApi(overrides: (url: string, init?: RequestInit) => Response | unde
     }
     if (url.startsWith('/api/database/tables/instructor_estilo/')) return json([{ id_instructor: 7, id_estilo: 1 }])
     if (url.startsWith('/api/database/tables/estilos/')) return json([{ id_estilo: 1, nombre: 'Shaolin Norte' }, { id_estilo: 2, nombre: 'Taiji' }])
+    if (url.startsWith('/api/database/tables/grados/')) {
+      return json([
+        { id_grado: 11, nombre: 'Cinturón amarillo', color_cinturon: 'Amarillo', id_estilo: 1, orden_grado: 2 },
+        { id_grado: 10, nombre: 'Cinturón blanco', color_cinturon: 'Blanco', id_estilo: 1, orden_grado: 1 },
+      ])
+    }
+    if (url.startsWith('/api/database/tables/formas/')) {
+      return json([
+        { id_forma: 100, nombre: 'Tan Tui', id_estilo: 1, descripcion: null },
+        { id_forma: 101, nombre: 'Lian Bu Quan', id_estilo: 1, descripcion: null },
+        { id_forma: 102, nombre: 'Gong Li Quan', id_estilo: 1, descripcion: null },
+        { id_forma: 200, nombre: 'Forma 24', id_estilo: 2, descripcion: null },
+      ])
+    }
+    if (url.startsWith('/api/database/tables/grado_forma/')) return json([{ id_grado: 10, id_forma: 100, es_opcional: false }, { id_grado: 10, id_forma: 101, es_opcional: true }])
     if (url === '/api/calendar/rooms') return json([{ id_sala: 1, nombre: 'Sala principal', activo: true }, { id_sala: 2, nombre: 'Patio', activo: false }])
     if (url === '/api/database/students/exam-ready') return json([{ id_alumno: '1', alumno: 'Aina', grado: 'Cinturón blanco', id_grado_siguiente: '2', grado_siguiente: 'Cinturón amarillo', formas: 3 }])
     return json([])
@@ -54,6 +70,7 @@ function renderAt(path: string) {
         <Route path="/gestion/cursos" element={<CoursesPage />} />
         <Route path="/gestion/salas" element={<RoomsPage />} />
         <Route path="/gestion/instructores" element={<InstructorsPage />} />
+        <Route path="/gestion/grados" element={<GradesFormsPage />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -68,7 +85,7 @@ describe('Gestión por tareas (C2)', () => {
     expect(within(tasks).getByRole('link', { name: /Instructores/u }).textContent).toContain('1 activo')
     expect(within(tasks).getByRole('link', { name: /Cursos/u }).textContent).toContain('2 habituales · 1 especial')
     expect(within(tasks).getByRole('link', { name: /Salas/u }).textContent).toContain('1 activa')
-    expect(within(tasks).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/gestion/alumnos', '/gestion/instructores', '/gestion/cursos', '/gestion/salas'])
+    expect(within(tasks).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/gestion/alumnos', '/gestion/instructores', '/gestion/cursos', '/gestion/salas', '/gestion/grados'])
     expect(screen.getByRole('link', { name: /Modo avanzado/u }).getAttribute('href')).toBe('/datos')
 
     expect(screen.getByText('Listos para examen · 1')).toBeTruthy()
@@ -150,5 +167,39 @@ describe('Gestión por tareas (C2)', () => {
     await user.click(screen.getByRole('button', { name: 'Hacer instructor a Biel' }))
     await waitFor(() => expect(calls.some((call) => call.url === '/api/database/tables/alumnos/rows/2' && call.method === 'PUT')).toBe(true))
     expect(calls.find((call) => call.url === '/api/database/tables/alumnos/rows/2')?.body).toEqual({ es_instructor: true })
+  })
+
+  it('Grados y formas: grados en orden, obligatoria/opcional, quitar, añadir del mismo estilo y crear forma', async () => {
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt('/gestion/grados')
+    const grades = await screen.findByRole('list', { name: 'Grados de Shaolin Norte' })
+    expect(within(grades).getAllByRole('button', { expanded: false }).map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Cinturón blanco2 formas · 1 opcional'), expect.stringContaining('Cinturón amarillo0 formas'),
+    ])
+
+    await user.click(within(grades).getByRole('button', { name: /Cinturón blanco/u }))
+    const forms = screen.getByRole('list', { name: 'Formas de Cinturón blanco' })
+    expect(within(forms).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tan Tuiobligatoria', 'Lian Bu Quanopcional'])
+    await user.click(within(forms).getByRole('button', { name: 'Tan Tui: obligatoria. Cambiar' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grado_forma/rows/10%2C100', body: { es_opcional: true } }))
+    await user.click(within(forms).getByRole('button', { name: 'Quitar Lian Bu Quan de Cinturón blanco' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'DELETE')?.url).toBe('/api/database/tables/grado_forma/rows/10%2C101'))
+
+    // Solo formas de su estilo; las que ya tiene, marcadas y sin poder elegirse.
+    await user.click(screen.getByRole('button', { name: '+ Añadir formas' }))
+    const sheet = screen.getByRole('dialog', { name: 'Añadir formas · Cinturón blanco' })
+    expect(within(sheet).queryByText('Forma 24')).toBeNull()
+    expect((within(sheet).getByRole('checkbox', { name: /Tan Tui/u }) as HTMLInputElement).disabled).toBe(true)
+    await user.click(within(sheet).getByRole('checkbox', { name: /Gong Li Quan/u }))
+    await user.click(screen.getByRole('button', { name: 'Añadir 1 forma' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/database/tables/grado_forma/rows', body: { id_grado: '10', id_forma: '102', es_opcional: false } }))
+
+    await user.click(screen.getByRole('button', { name: 'Taiji' }))
+    expect(await screen.findByText('Taiji todavía no tiene grados. Se crean en el modo avanzado.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '+ Nueva forma de Taiji' }))
+    await user.type(within(screen.getByRole('dialog', { name: 'Nueva forma · Taiji' })).getByLabelText('Nombre'), 'Forma 42')
+    await user.click(screen.getByRole('button', { name: 'Crear forma' }))
+    await waitFor(() => expect(calls.find((call) => call.url === '/api/database/tables/formas/rows')).toMatchObject({ method: 'POST', body: { id_estilo: '2', nombre: 'Forma 42', descripcion: null } }))
   })
 })
