@@ -453,7 +453,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     setDeleteError(null)
     try {
       await restoreCalendarEvent(event.id_curso_agendado)
-      setEventNotice({ eventKey: entityKey(event.id_curso_agendado), text: 'Sesión restaurada.' })
+      setEventNotice({ eventKey: entityKey(event.id_curso_agendado), text: 'Clase recuperada.' })
       setEventsVersion((version) => version + 1)
     } catch (error: unknown) {
       setDeleteError(calendarErrorMessage(error))
@@ -713,14 +713,14 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
 
       {notificationError ? <p className="mt-4 text-sm font-bold text-red-dark" role="alert">No se pudieron actualizar los avisos: {notificationError}</p> : null}
       {notificationOwnerId === user?.studentId && cancellationNotifications.length ? (
-        <section className="mt-5 grid gap-3" aria-label="Avisos de sesiones canceladas">
+        <section className="mt-5 grid gap-3" aria-label="Avisos de clases canceladas">
           {cancellationNotifications.map((notification) => (
             <PanelCard key={entityKey(notification.id_aviso)} className="flex flex-col gap-3 border-l-4 border-red p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="m-0 text-xs font-black uppercase tracking-wide text-red-dark">Sesión cancelada</p>
+                <p className="m-0 text-xs font-black uppercase tracking-wide text-red-dark">Clase cancelada</p>
                 <p className="mt-1 mb-0 font-bold text-ink">{notification.curso_nombre}</p>
                 <p className="mt-1 mb-0 text-sm text-muted">
-                  {formatCalendarDate(notification.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(notification.fecha_hora)}–{formatTime(notification.fecha_hora_fin)} · {notification.sala_nombre ?? 'Sala sin asignar'}
+                  {formatCalendarDate(notification.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(notification.fecha_hora)}–{formatTime(notification.fecha_hora_fin)} · {notification.sala_nombre ?? 'Sin sala'}
                 </p>
               </div>
               <button
@@ -746,7 +746,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <p className="m-0 text-xs font-black uppercase tracking-wide text-red-dark">Solicitud como instructor</p>
                   <p className="mt-1 mb-0 font-bold text-ink">{request.curso_nombre}</p>
                   <p className="mt-1 mb-0 text-sm text-muted">
-                    {formatCalendarDate(request.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(request.fecha_hora)}–{formatTime(request.fecha_hora_fin)} · {request.sala_nombre ?? 'Sala sin asignar'}
+                    {formatCalendarDate(request.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(request.fecha_hora)}–{formatTime(request.fecha_hora_fin)} · {request.sala_nombre ?? 'Sin sala'}
                   </p>
                   <p className="mt-1 mb-0 text-sm text-muted">{request.organizador_nombre ?? 'La administración'} te ha asignado esta actividad. Los alumnos no la verán hasta que la aceptes; si la rechazas, se eliminará y se avisará a quien la creó.</p>
                   {request.descripcion ? <p className="mt-2 mb-0 whitespace-pre-wrap text-sm text-ink">{request.descripcion}</p> : null}
@@ -771,7 +771,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <p className="m-0 text-xs font-black uppercase tracking-wide text-red-dark">{accepted ? 'Actividad aceptada' : 'Actividad rechazada'}</p>
                   <p className="mt-1 mb-0 font-bold text-ink">{notice.curso_nombre}</p>
                   <p className="mt-1 mb-0 text-sm text-muted">
-                    {formatCalendarDate(notice.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(notice.fecha_hora)}–{formatTime(notice.fecha_hora_fin)} · {notice.sala_nombre ?? 'Sala sin asignar'}
+                    {formatCalendarDate(notice.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(notice.fecha_hora)}–{formatTime(notice.fecha_hora_fin)} · {notice.sala_nombre ?? 'Sin sala'}
                   </p>
                   <p className="mt-1 mb-0 text-sm text-muted">{accepted ? `${notice.instructor_nombre} ha aceptado la actividad y ya es visible para los alumnos.` : `${notice.instructor_nombre} ha rechazado la actividad y se ha eliminado.`}</p>
                 </div>
@@ -988,7 +988,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                           <h3 className="m-0"><EventCardButton event={event} className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
                           <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>
                           <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)} · {eventRoom(event)}</p>
-                          <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Sesión modificada' : ''}</p>
+                          <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Cambiada' : ''}</p>
                         </div>
                         <div className="grid justify-items-start gap-2">
                           <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${event.activo ? 'bg-green-100 text-green-800' : 'bg-line text-muted'}`}>{event.activo ? 'Activa' : 'Cancelada'}</span>
@@ -1054,7 +1054,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                 <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">
                   <span aria-hidden="true">↻</span>
                   {shownEvent.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long' })}` : shownEvent.tipo_curso === 'HABITUAL' ? 'Clase suelta, no se repite' : 'Curso especial'}
-                  {canManage && shownEvent.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Sesión modificada</span> : null}
+                  {canManage && shownEvent.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Cambiada</span> : null}
                 </p>
                 {shownEvent.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.descripcion}</p></section> : null}
                 {shownEvent.curso_descripcion || shownEvent.curso_tema ? (
@@ -1082,15 +1082,15 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <details className="w-full">
                     <summary className="w-fit cursor-pointer list-none rounded-full border border-line px-4 py-2 text-sm font-bold text-ink">⋯ Más</summary>
                     <div className="mt-3 flex flex-wrap gap-3">
-                      <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button>
-                      {!shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
+                      <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta clase' : 'Editar clase'}</button>
+                      {!shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Recuperar clase</button> : null}
                       {shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
                       {user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
                     </div>
                   </details>
                 ) : null}
-                {!mobile && canManage && shownEvent.puede_modificar ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta sesión' : 'Editar sesión'}</button> : null}
-                {!mobile && canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Restaurar sesión</button> : null}
+                {!mobile && canManage && shownEvent.puede_modificar ? <button className={`${buttonClass} bg-red text-white`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'event' }) }}>{shownEvent.id_horario_recurrente ? 'Editar esta clase' : 'Editar clase'}</button> : null}
+                {!mobile && canManage && shownEvent.puede_modificar && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void restoreEvent(shownEvent)}>Recuperar clase</button> : null}
                 {!mobile && canManage && shownEvent.puede_modificar && shownEvent.activo && shownEvent.id_horario_recurrente ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => { setEventNotice(null); setEditing({ eventKey: shownEventKey, scope: 'rule' }) }}>Editar horario habitual</button> : null}
                 {!mobile && user?.role === 'ADMIN' && !shownEvent.activo ? <button className={`${buttonClass} border border-red text-red-dark`} type="button" onClick={() => void deleteEvent(shownEvent)}>Eliminar actividad</button> : null}
                 {deleteError ? <p className="m-0 w-full text-sm font-bold text-red-dark" role="alert">{deleteError}</p> : null}

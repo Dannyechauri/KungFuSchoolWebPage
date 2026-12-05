@@ -80,7 +80,7 @@ export function ManagementPage() {
 
       <PanelCard className="px-4 py-1">
         <ul className="m-0 list-none p-0">
-          <TaskRow task={{ to: '/datos', icon: '錄', label: 'Modo avanzado', detail: 'todas las tablas, para casos raros' }} advanced />
+          <TaskRow task={{ to: '/datos', icon: '錄', label: 'Modo avanzado', detail: 'para cambios poco habituales' }} advanced />
         </ul>
       </PanelCard>
     </section>

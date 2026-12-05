@@ -297,7 +297,7 @@ describe('CalendarPage', () => {
     await screen.findByText('Curso especial')
     await user.click(screen.getByRole('button', { name: 'Confirmar que la vi' }))
 
-    expect(screen.queryByRole('region', { name: 'Avisos de sesiones canceladas' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Avisos de clases canceladas' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/calendar/cancellation-notifications/12/acknowledge', expect.objectContaining({ method: 'POST' }))
   })
 
@@ -381,12 +381,12 @@ describe('CalendarPage', () => {
     renderCalendar('INSTRUCTOR', 2)
 
     await user.dblClick(await screen.findByRole('button', { name: /Clase propia/u }, { timeout: 3000 }))
-    expect(screen.getByRole('button', { name: 'Editar sesión' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Editar clase' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
 
     await user.dblClick(screen.getByRole('button', { name: /Clase ajena/u }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Editar sesión' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar clase' })).toBeNull()
   })
 
   it('muestra la descripción de la clase y la del curso sin tener que desplegarlas', async () => {
@@ -521,9 +521,9 @@ describe('CalendarPage', () => {
     const user = userEvent.setup()
     renderCalendar('INSTRUCTOR', 2)
     await user.dblClick(await screen.findByRole('button', { name: /Clase cancelada/u }, { timeout: 3000 }))
-    expect(screen.getByRole('button', { name: 'Editar sesión' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Restaurar sesión' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Restaurar sesión' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Editar clase' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Recuperar clase' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Recuperar clase' })).toBeNull())
     expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/1/restore', expect.objectContaining({ method: 'POST' }))
   })
 

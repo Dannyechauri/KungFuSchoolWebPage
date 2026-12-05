@@ -396,8 +396,8 @@ export function ProfilePage() {
 
       {examGrade ? (
         <section className="mt-4 grid gap-1 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-label="Listo para examen">
-          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">¡Listo para examen!</p>
-          <p className="m-0 text-sm text-ink">Tienes todas las formas obligatorias de tu grado listas para el examen de <strong>{examGrade}</strong>. Cuando lo apruebes, la escuela te subirá de grado y pasarán a «Sabida».</p>
+          <p className="m-0 text-base font-bold text-ink">¡Listo para el examen de {examGrade}!</p>
+          <p className="m-0 text-sm text-muted">Cuando lo apruebes, tus formas pasarán a «Sabida».</p>
         </section>
       ) : null}
 

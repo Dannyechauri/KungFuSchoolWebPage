@@ -174,15 +174,21 @@ describe('TodayPage', () => {
     expect(fetchMock.mock.calls.some(([url]) => ['/api/me/promotions', '/api/calendar/cancellation-notifications', '/api/me/exam'].includes(url))).toBe(false)
   })
 
-  it('avisa al alumno de que está listo para examen y le lleva a Mi ficha', async () => {
+  it('avisa al alumno de que está listo para examen; con «Entendido» deja de salir en Hoy', async () => {
+    localStorage.clear()
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/me/exam') return json({ nextGrade: 'Cinturón verde' })
       if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
       return json([])
     }))
+    const user = userEvent.setup()
     renderToday(student)
-    const notice = await screen.findByRole('link', { name: /Listo para examen/u })
-    expect(notice.textContent).toContain('examen de Cinturón verde')
-    expect(notice.getAttribute('href')).toBe('/mi-ficha')
+    expect((await screen.findByText('¡Listo para el examen de Cinturón verde!'))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByText(/Listo para el examen/u)).toBeNull()
+    cleanup()
+    renderToday(student)
+    await waitFor(() => expect(screen.getByText('Hola, Marc')).toBeTruthy())
+    expect(screen.queryByText(/Listo para el examen/u)).toBeNull()
   })
 })

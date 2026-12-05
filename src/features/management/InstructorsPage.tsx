@@ -192,7 +192,7 @@ export function InstructorsPage() {
             <strong className={`block truncate text-sm ${instructor.activo === false ? 'text-muted' : 'text-ink'}`}>{instructor.nombre}</strong>
             <span className="mt-1 flex flex-wrap gap-1">
               {taught.length ? taught.map((name) => <span key={name} className="rounded-full bg-canvas px-2 py-px text-[0.7rem] font-bold text-muted">{name}</span>)
-                : <span className="text-xs text-muted">Sin estilos asignados</span>}
+                : <span className="text-xs text-muted">Aún no enseña ningún estilo</span>}
             </span>
           </span>
           <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>

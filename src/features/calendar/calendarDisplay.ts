@@ -81,7 +81,7 @@ export function eventTimeRangeForDay(event: CalendarEvent, day: string) {
 }
 
 export function eventRoom(event: CalendarEvent) {
-  return event.sala_nombre ?? 'Sala sin asignar'
+  return event.sala_nombre ?? 'Sin sala'
 }
 
 export function dayEvents(events: CalendarEvent[], day: string) {
