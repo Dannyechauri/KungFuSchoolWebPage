@@ -514,7 +514,7 @@ describe('CalendarPage', () => {
     }))
     renderCalendar('USER')
 
-    await screen.findByRole('heading', { name: 'Horario semanal' })
+    await screen.findByRole('heading', { name: 'Semana' })
     expect(screen.queryByRole('button', { name: /Crear actividad el .* a las/u })).toBeNull()
   })
 

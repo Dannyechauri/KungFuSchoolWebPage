@@ -209,7 +209,7 @@ describe('acceso de prealfa en la web', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'password-test')
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: /Clases de la semana y del mes/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Calendario$/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '+ Programar clases' })).toBeNull()
     expect(screen.queryByRole('link', { name: /datos/i })).toBeNull()
     expect(mockedFetch.mock.calls.some(([url]) => String(url).endsWith('/api/auth/logout'))).toBe(false)
@@ -229,7 +229,7 @@ describe('acceso de prealfa en la web', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('heading', { name: /Clases de la semana y del mes/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Calendario$/ })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Programar clases' })).toBeNull()
   })
 
