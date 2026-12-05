@@ -9,6 +9,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { CoursesPage } from './features/management/CoursesPage'
+import { InstructorsPage } from './features/management/InstructorsPage'
 import { ManagementPage } from './features/management/ManagementPage'
 import { RoomsPage } from './features/management/RoomsPage'
 import { StudentFilePage } from './features/students/StudentFilePage'
@@ -71,6 +72,7 @@ function AuthenticatedApp() {
         {/* Gestión del admin por tareas (ticket C2). */}
         <Route path="gestion" element={<ProtectedRoute required="ADMIN"><ManagementPage /></ProtectedRoute>} />
         <Route path="gestion/alumnos" element={<ProtectedRoute required="ADMIN"><StudentsPage management /></ProtectedRoute>} />
+        <Route path="gestion/instructores" element={<ProtectedRoute required="ADMIN"><InstructorsPage /></ProtectedRoute>} />
         <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
         <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
 

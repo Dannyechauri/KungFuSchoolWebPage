@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { getPendingValidations, getStudents, type PendingValidation, type StudentRow } from '../students/studentsApi'
+import { getInstructors, getPendingValidations, getStudents, type InstructorRow, type PendingValidation, type StudentRow } from '../students/studentsApi'
 import { PendingValidations } from './PendingValidations'
 
 type Task = { to: string; icon: string; label: string; detail: string }
@@ -27,17 +27,17 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 /** «Gestión» del admin (ticket C2): lo pendiente arriba y, debajo, las tareas del día a día en vez de las tablas. */
 export function ManagementPage() {
-  const [data, setData] = useState<{ students: StudentRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[] } | null>(null)
+  const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[] } | null>(null)
   const [pending, setPending] = useState<PendingValidation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([getStudents(), getCalendarCourses(), getCalendarRooms(), getPendingValidations()])
-      .then(([students, courses, rooms, loadedPending]) => {
+    Promise.all([getStudents(), getInstructors(), getCalendarCourses(), getCalendarRooms(), getPendingValidations()])
+      .then(([students, instructors, courses, rooms, loadedPending]) => {
         if (!active) return
-        setData({ students, courses, rooms })
+        setData({ students, instructors, courses, rooms })
         setPending(loadedPending)
         setError(null)
       })
@@ -46,11 +46,14 @@ export function ManagementPage() {
   }, [reload])
 
   const activeStudents = data?.students.filter((student) => student.activo).length ?? 0
+  const formerStudents = (data?.students.length ?? 0) - activeStudents
+  const activeInstructors = data?.instructors.filter((instructor) => instructor.activo !== false).length ?? 0
   const regular = data?.courses.filter((course) => course.tipo_curso === 'HABITUAL').length ?? 0
   const special = (data?.courses.length ?? 0) - regular
   const activeRooms = data?.rooms.filter((room) => room.activo).length ?? 0
   const tasks: Task[] = [
-    { to: '/gestion/alumnos', icon: '徒', label: 'Alumnos', detail: data ? `${plural(activeStudents, 'activo', 'activos')} · datos, grado y formas` : 'datos, grado y formas' },
+    { to: '/gestion/alumnos', icon: '徒', label: 'Alumnos', detail: data ? `${plural(activeStudents, 'activo', 'activos')}${formerStudents ? ` · ${plural(formerStudents, 'antiguo', 'antiguos')}` : ''} · datos, grado y formas` : 'datos, grado y formas' },
+    { to: '/gestion/instructores', icon: '師', label: 'Instructores', detail: data ? `${plural(activeInstructors, 'activo', 'activos')} · estilos que enseñan` : 'estilos que enseñan' },
     { to: '/gestion/cursos', icon: '課', label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
     { to: '/gestion/salas', icon: '室', label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
   ]

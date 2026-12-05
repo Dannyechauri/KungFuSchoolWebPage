@@ -141,6 +141,35 @@ describe('Alumnos y Gestión', () => {
     expect(JSON.parse(String(post.init?.body)).formIds).toEqual(['101', '200'])
     expect(screen.getByRole('status').textContent).toContain('2 formas añadidas')
   })
+  it('en Gestión, «Antiguos» enseña los de baja; «Editar datos» guarda solo lo cambiado y la baja pide confirmación', async () => {
+    mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos')
+    await user.click(await screen.findByRole('button', { name: 'Antiguos · 1' }))
+    expect(within(screen.getByRole('list', { name: 'Lista de alumnos' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringContaining('Baja Antigua')])
+    cleanup()
+
+    const calls = mockApi()
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }))
+    const sheet = screen.getByRole('dialog', { name: 'Editar datos' })
+    // Al cambiar de estilo solo salen sus grados.
+    await user.selectOptions(within(sheet).getByLabelText('Estilo'), '2')
+    expect(within(within(sheet).getByLabelText('Grado')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Sin grado', 'Cinturón verde'])
+    await user.selectOptions(within(sheet).getByLabelText('Grado'), '2')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('status').textContent).toBe('Datos guardados.')
+    const puts = () => calls.filter((call) => call.init?.method === 'PUT').map((call) => [call.url, JSON.parse(String(call.init?.body))])
+    expect(puts()).toEqual([['/api/database/tables/alumnos/rows/10', { id_estilo_principal: '2', id_grado: '2' }]])
+
+    await user.click(screen.getByRole('button', { name: 'Editar datos' }))
+    await user.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    expect(screen.getByRole('group', { name: 'Confirmar la baja' }).textContent).toContain('Se puede reactivar')
+    await user.click(screen.getByRole('button', { name: 'Sí, dar de baja' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Marc Soler está de baja.'))
+    expect(puts().at(-1)).toEqual(['/api/database/tables/alumnos/rows/10', { activo: false }])
+  })
 })
 
 describe('Menú', () => {

@@ -30,6 +30,8 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [styleId, setStyleId] = useState<string | null>(null)
+  // Solo en Gestión: ver a los dados de baja («Antiguos») en vez de a los activos.
+  const [former, setFormer] = useState(false)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -60,8 +62,9 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
   }, [pending])
 
   const active = useMemo(() => (students ?? [])
-    .filter((student) => student.activo)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [students])
+    .filter((student) => student.activo !== former)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [students, former])
+  const formerCount = (students ?? []).filter((student) => !student.activo).length
   const stylesInUse = styles
     .map((style) => ({ style, count: active.filter((student) => studentStyle(student) === key(style.id_estilo)).length }))
     .filter((item) => item.count > 0)
@@ -104,13 +107,23 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
               {option.label}
             </button>
           ))}
+          {management && (formerCount || former) ? (
+            <button
+              className={`min-h-9 shrink-0 rounded-full border border-dashed px-3 text-xs font-bold ${former ? 'border-ink bg-ink text-cream' : 'border-line bg-paper text-muted'}`}
+              type="button"
+              aria-pressed={former}
+              onClick={() => { setFormer((value) => !value); setStyleId(null) }}
+            >
+              Antiguos · {formerCount}
+            </button>
+          ) : null}
         </div>
       </div>
 
       {students === null && !error ? <p className="m-0 text-sm text-muted">Cargando alumnos…</p> : null}
       {students !== null ? (
         <PanelCard className="px-4 py-1">
-          {shown.length === 0 ? <p className="m-0 py-3 text-sm text-muted">No hay alumnos con ese nombre o estilo.</p> : (
+          {shown.length === 0 ? <p className="m-0 py-3 text-sm text-muted">{former && !formerCount ? 'No hay alumnos dados de baja.' : 'No hay alumnos con ese nombre o estilo.'}</p> : (
             <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Lista de alumnos">
               {shown.map((student) => {
                 const grade = gradeById.get(key(student.id_grado))

@@ -27,6 +27,29 @@ export const getStyles = () => rows<StyleRow>('estilos')
 export const getForms = () => rows<FormRow>('formas')
 export const getGradeForms = () => rows<GradeFormRow>('grado_forma')
 
+export type InstructorRow = { id_instructor: string | number; nombre: string; activo: boolean | null; id_alumno: string | number; id_estilo_especialidad: string | number | null }
+export type InstructorStyleRow = { id_instructor: string | number; id_estilo: string | number }
+export const getInstructors = () => rows<InstructorRow>('instructores')
+export const getInstructorStyles = () => rows<InstructorStyleRow>('instructor_estilo')
+
+export type StudentPatch = Partial<Pick<StudentRow, 'nombre' | 'activo' | 'id_grado' | 'es_instructor' | 'id_estilo_principal' | 'fecha_ingreso' | 'correo_electronico' | 'fecha_nacimiento'>>
+
+/**
+ * Cambia datos de un alumno (solo admin). Al marcar o desmarcar «es instructor», la base de datos
+ * crea, reactiva o desactiva su ficha de instructor; al darlo de baja, le quita las clases futuras.
+ */
+export function updateStudent(studentId: string, patch: StudentPatch) {
+  return apiRequest<StudentRow>(`/api/database/tables/alumnos/rows/${encodeURIComponent(studentId)}`, { method: 'PUT', body: JSON.stringify(patch) })
+}
+
+export function addInstructorStyle(instructorId: string, styleId: string) {
+  return apiRequest('/api/database/tables/instructor_estilo/rows', { method: 'POST', body: JSON.stringify({ id_instructor: instructorId, id_estilo: styleId }) })
+}
+
+export function removeInstructorStyle(instructorId: string, styleId: string) {
+  return apiRequest(`/api/database/tables/instructor_estilo/rows/${encodeURIComponent(`${instructorId},${styleId}`)}`, { method: 'DELETE' })
+}
+
 export const getPendingValidations = () => apiRequest<PendingValidation[]>('/api/database/students/pending-validations')
 
 /** Registra formas como sabidas (validar o añadir). Solo admin. */

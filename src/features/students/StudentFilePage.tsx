@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { apiRequest } from '../../api/client'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { StudentDataSheet } from '../management/StudentDataSheet'
 import { BeltMark } from './BeltMark'
 import {
   addKnownForms,
@@ -243,6 +244,8 @@ export function StudentFilePage({ management = false }: { management?: boolean }
   const [pickerOpen, setPickerOpen] = useState(false)
   const [busyForm, setBusyForm] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const [dataVersion, setDataVersion] = useState(0)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -250,7 +253,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
       .then(([students, grades, styles, forms, gradeForms]) => { if (active) setData({ students, grades, styles, forms, gradeForms }) })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
     return () => { active = false }
-  }, [])
+  }, [dataVersion])
 
   useEffect(() => {
     let active = true
@@ -320,7 +323,11 @@ export function StudentFilePage({ management = false }: { management?: boolean }
           <h1 className="m-0 break-words text-xl font-bold text-ink">{student.nombre}</h1>
           <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>
           <p className="m-0 mt-0.5 text-sm text-muted">{student.es_instructor ? 'Alumno e instructor' : 'Alumno'} desde {monthFormatter.format(new Date(`${student.fecha_ingreso.slice(0, 10)}T12:00:00`))}</p>
+          {!student.activo ? <span className="mt-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted">De baja</span> : null}
         </div>
+        {isAdmin && management ? (
+          <button className="min-h-10 shrink-0 self-start rounded-full border border-line bg-white px-3.5 text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setEditing(true) }}>Editar datos</button>
+        ) : null}
       </PanelCard>
 
       {notice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
@@ -400,9 +407,18 @@ export function StudentFilePage({ management = false }: { management?: boolean }
             {'correo_electronico' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Correo electrónico</dt><dd className="m-0 mt-0.5 break-all font-bold text-ink">{student.correo_electronico ?? 'Sin indicar'}</dd></div> : null}
             {'fecha_nacimiento' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Fecha de nacimiento</dt><dd className="m-0 mt-0.5 font-bold text-ink">{formatDay(student.fecha_nacimiento)}</dd></div> : null}
           </dl>
-          {isAdmin ? <Link className="mt-3 inline-block text-sm font-bold text-muted underline" to="/datos">Editar en el modo avanzado</Link> : null}
         </Fold>
       </PanelCard>
+
+      {editing ? (
+        <StudentDataSheet
+          student={student}
+          styles={data.styles}
+          grades={data.grades}
+          onClose={() => setEditing(false)}
+          onSaved={(message) => { setEditing(false); setNotice(message); setDataVersion((value) => value + 1) }}
+        />
+      ) : null}
 
       {pickerOpen ? (
         <FormsPicker
