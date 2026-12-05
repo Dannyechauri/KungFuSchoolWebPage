@@ -9,6 +9,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { CoursesPage } from './features/management/CoursesPage'
+import { GradesFormsPage } from './features/management/GradesFormsPage'
 import { InstructorsPage } from './features/management/InstructorsPage'
 import { ManagementPage } from './features/management/ManagementPage'
 import { RoomsPage } from './features/management/RoomsPage'
@@ -74,6 +75,7 @@ function AuthenticatedApp() {
         <Route path="gestion/alumnos" element={<ProtectedRoute required="ADMIN"><StudentsPage management /></ProtectedRoute>} />
         <Route path="gestion/instructores" element={<ProtectedRoute required="ADMIN"><InstructorsPage /></ProtectedRoute>} />
         <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
+        <Route path="gestion/grados" element={<ProtectedRoute required="ADMIN"><GradesFormsPage /></ProtectedRoute>} />
         <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
 
         <Route

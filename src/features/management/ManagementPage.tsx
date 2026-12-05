@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { getExamReady, getInstructors, getStudents, type ExamReady, type InstructorRow, type StudentRow } from '../students/studentsApi'
+import { getExamReady, getForms, getInstructors, getStudents, getStyles, type ExamReady, type FormRow, type InstructorRow, type StudentRow, type StyleRow } from '../students/studentsApi'
 import { ExamReadyList } from './ExamReadyList'
 
 type Task = { to: string; icon: string; label: string; detail: string }
@@ -27,17 +27,17 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 /** «Gestión» del admin (ticket C2): lo pendiente arriba y, debajo, las tareas del día a día en vez de las tablas. */
 export function ManagementPage() {
-  const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[] } | null>(null)
+  const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[]; styles: StyleRow[]; forms: FormRow[] } | null>(null)
   const [ready, setReady] = useState<ExamReady[]>([])
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([getStudents(), getInstructors(), getCalendarCourses(), getCalendarRooms(), getExamReady()])
-      .then(([students, instructors, courses, rooms, loadedReady]) => {
+    Promise.all([getStudents(), getInstructors(), getCalendarCourses(), getCalendarRooms(), getExamReady(), getStyles(), getForms()])
+      .then(([students, instructors, courses, rooms, loadedReady, styles, forms]) => {
         if (!active) return
-        setData({ students, instructors, courses, rooms })
+        setData({ students, instructors, courses, rooms, styles, forms })
         setReady(loadedReady)
         setError(null)
       })
@@ -56,6 +56,7 @@ export function ManagementPage() {
     { to: '/gestion/instructores', icon: '師', label: 'Instructores', detail: data ? `${plural(activeInstructors, 'activo', 'activos')} · estilos que enseñan` : 'estilos que enseñan' },
     { to: '/gestion/cursos', icon: '課', label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
     { to: '/gestion/salas', icon: '室', label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
+    { to: '/gestion/grados', icon: '形', label: 'Grados y formas', detail: data ? `${plural(data.styles.length, 'estilo', 'estilos')} · ${plural(data.forms.length, 'forma', 'formas')}` : 'formas de cada cinturón' },
   ]
 
   return (

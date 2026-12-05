@@ -199,6 +199,20 @@ export async function installDemoApi() {
     const progress = /^\/api\/me\/forms\/([^/]+)\/progress$/u.exec(path)
     if (progress) return formProgress(progress[1]!, method, body)
 
+    // Editar una fila (p. ej. datos de un alumno o subirle de grado): se aplica a la copia en memoria.
+    // Quien sube de grado deja de estar «listo para examen».
+    const rowEdit = /^\/api\/database\/tables\/([a-z_]+)\/rows\/([^/]+)$/u.exec(path)
+    if (rowEdit && method === 'PUT') {
+      const rows = responses[`/api/database/tables/${rowEdit[1]}/rows?limit=500`]?.body
+      const row = Array.isArray(rows) ? (rows as Record<string, unknown>[]).find((item) => String(Object.values(item)[0]) === rowEdit[2]) : undefined
+      if (row) Object.assign(row, body)
+      const ready = responses['/api/database/students/exam-ready']
+      if (rowEdit[1] === 'alumnos' && 'id_grado' in body && Array.isArray(ready?.body)) {
+        ready.body = (ready.body as { id_alumno: unknown }[]).filter((item) => String(item.id_alumno) !== rowEdit[2])
+      }
+      return json(200, row ?? body)
+    }
+
     if (method === 'GET') {
       const entry = responses[`${path}${url.search}`] ?? responses[path] ?? responses[`${path}?limit=500`]
       if (entry) return json(entry.status, entry.body)
