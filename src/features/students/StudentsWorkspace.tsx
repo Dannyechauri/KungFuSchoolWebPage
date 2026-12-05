@@ -28,7 +28,7 @@ export function StudentsWorkspace({ management = false }: { management?: boolean
   return (
     <div className="grid h-[calc(100dvh-4.5rem)] gap-6 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
       <div className="min-h-0 overflow-y-auto overscroll-contain pr-1">
-        <StudentsPage management={management} selectedId={studentId} />
+        <StudentsPage management={management} selectedId={studentId} split />
       </div>
       <div ref={fileColumn} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1">
         {studentId ? <StudentFilePage key={studentId} management={management} embedded /> : (

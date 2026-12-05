@@ -24,7 +24,7 @@ const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacriti
  * «Alumnos» (instructor) y «Gestión» (admin): una línea por alumno con el color de su cinturón,
  * buscador y filtro por estilo. Marca a los listos para examen (y el instructor los ve arriba).
  */
-export function StudentsPage({ management = false, selectedId }: { management?: boolean; selectedId?: string }) {
+export function StudentsPage({ management = false, selectedId, split = false }: { management?: boolean; selectedId?: string; split?: boolean }) {
   const { user } = useAuth()
   const [students, setStudents] = useState<StudentRow[] | null>(null)
   const [grades, setGrades] = useState<GradeRow[]>([])
@@ -149,7 +149,7 @@ export function StudentsPage({ management = false, selectedId }: { management?: 
                 const examNext = readyById.get(key(student.id_alumno))
                 return (
                   <li key={key(student.id_alumno)}>
-                    <Link className={`flex min-h-14 items-center gap-3 py-2 text-ink no-underline ${selectedId === key(student.id_alumno) ? '-mx-2 rounded-soft bg-gold/15 px-2' : ''}`} to={`${base}/${key(student.id_alumno)}`} aria-current={selectedId === key(student.id_alumno) ? 'page' : undefined}>
+                    <Link className={`flex min-h-14 items-center gap-3 py-2 text-ink no-underline ${selectedId === key(student.id_alumno) ? '-mx-2 rounded-soft bg-gold/15 px-2' : ''}`} to={`${base}/${key(student.id_alumno)}`} replace={split} aria-current={selectedId === key(student.id_alumno) ? 'page' : undefined}>
                       <BeltMark color={grade?.color_cinturon} className="size-4 ring-1 ring-ink/15" />
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}</strong>
