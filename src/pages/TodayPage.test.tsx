@@ -91,6 +91,12 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'Ver Taller de una tarde' }).closest('li')?.className).toContain('rounded-soft')
   })
 
+  it('si lo próximo es un curso especial, la tarjeta grande lo dice', async () => {
+    mockApi([event(1, 1, { tipo_curso: 'CURSO_ESPECIAL', id_curso: 70, curso_nombre: 'Taller de espada', mi_participacion: { rol: 'ALUMNO', serie: false } }), event(2, 2)])
+    renderToday(student)
+    expect(await screen.findByText(/Tu curso especial · mañana/u)).toBeTruthy()
+  })
+
   it('saluda y muestra la próxima clase a la que vas, con «No puedo ir»', async () => {
     mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
     renderToday(student)

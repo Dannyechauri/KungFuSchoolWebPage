@@ -290,6 +290,13 @@ export function TodayPage() {
     try { localStorage.setItem('wushu:cumple-cerrado', birthdayKey) } catch { /* sin almacenamiento: solo se cierra ahora */ }
   }
 
+  function heroLabel(event: CalendarEvent, day: string) {
+    const special = event.tipo_curso === 'CURSO_ESPECIAL'
+    if (teaches(event)) return `${special ? 'Das el curso especial' : 'Das clase'} ${day}`
+    if (event.mi_participacion) return `${special ? 'Tu curso especial' : 'Tu próxima clase'} · ${day}`
+    return `${special ? 'Curso especial' : 'Próxima clase'} · ${day}`
+  }
+
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
@@ -361,10 +368,11 @@ export function TodayPage() {
       ) : null}
 
       {!loading && hero ? (
-        <PanelCard className="relative grid gap-1.5 overflow-hidden p-5 pl-6">
+        // Si lo próximo es un curso especial, la tarjeta va en verde suave y lo dice.
+        <article className={`relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
           <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
-            {teaches(hero) ? `Das clase ${dayLabel(new Date(hero.fecha_hora), now)}` : hero.mi_participacion ? `Tu próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}` : `Próxima clase · ${dayLabel(new Date(hero.fecha_hora), now)}`}
+            {heroLabel(hero, dayLabel(new Date(hero.fecha_hora), now))}
           </p>
           <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
             <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
@@ -386,7 +394,7 @@ export function TodayPage() {
               </ul>
             ) : <p className="m-0 mt-2 text-sm text-muted">Todavía no se ha apuntado nadie.</p>
           ) : null}
-        </PanelCard>
+        </article>
       ) : null}
 
       {!loading && !error && !hero ? (
