@@ -173,14 +173,16 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
       {tooltip && showTooltip ? createPortal(
         <div
           id={`event-tooltip-${entityKey(event.id_curso_agendado)}`}
-          className={`pointer-events-none fixed z-50 w-70 rounded-panel border p-3 text-sm shadow-xl ${color.border} ${color.surface} ${color.text}`}
+          // Opaca: el fondo de las tarjetas es semitransparente y aquí el texto se mezclaría con lo de detrás.
+          className={`pointer-events-none fixed z-50 w-70 overflow-hidden rounded-panel border-2 bg-paper p-3 pl-4 text-sm text-ink shadow-xl ${color.border}`}
           style={tooltip}
           role="tooltip"
         >
+          <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker}`} aria-hidden="true" />
           <strong className="block">{event.curso_nombre}</strong>
           <span className="mt-1 block">{eventTimeRange(event)} · {eventRoom(event)}</span>
           <span className="mt-1 block">{event.instructor_nombre}</span>
-          <span className="mt-1 block text-xs opacity-80">{event.curso_tema} · {event.tipo_curso === 'HABITUAL' ? 'Habitual' : 'Especial'}</span>
+          <span className="mt-1 block text-xs text-muted">{event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.curso_tema}</span>
         </div>,
         document.body,
       ) : null}
