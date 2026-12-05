@@ -8,6 +8,7 @@ import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
+import { StudentFilePage } from './features/students/StudentFilePage'
 import { StudentsPage } from './features/students/StudentsPage'
 import { HomePage } from './pages/HomePage'
 import { PerformancePage } from './pages/PerformancePage'
@@ -70,6 +71,23 @@ function AuthenticatedApp() {
           element={
             <ProtectedRoute required="ADMIN">
               <StudentsPage management />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="alumnos/:studentId"
+          element={
+            <ProtectedRoute required="data">
+              <StudentFilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="gestion/alumnos/:studentId"
+          element={
+            <ProtectedRoute required="ADMIN">
+              <StudentFilePage management />
             </ProtectedRoute>
           }
         />
