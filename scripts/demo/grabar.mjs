@@ -34,7 +34,13 @@ async function session(role) {
   const responses = {}
   async function get(path) {
     if (path in responses) return responses[path]
-    const response = await fetch(`${api}${path}`, { headers: { cookie } })
+    // El backend limita las consultas por minuto: si responde 429, espera lo que pide y reintenta.
+    let response = await fetch(`${api}${path}`, { headers: { cookie } })
+    while (response.status === 429) {
+      const wait = Number(response.headers.get('retry-after') ?? 10)
+      await new Promise((resolve) => setTimeout(resolve, (Number.isFinite(wait) ? wait : 10) * 1000 + 500))
+      response = await fetch(`${api}${path}`, { headers: { cookie } })
+    }
     const text = await response.text()
     const entry = { status: response.status, body: text ? JSON.parse(text) : null }
     responses[path] = entry
@@ -51,6 +57,7 @@ for (const role of roles) {
     '/api/auth/me', '/api/calendar/rooms', '/api/calendar/courses', '/api/calendar/instructors',
     '/api/calendar/recurring-rules', '/api/calendar/cancellation-notifications', '/api/calendar/event-notifications',
     '/api/me/profile', '/api/me/promotions', '/api/me/birthdays/today', '/api/database/health', '/api/database/tables',
+    '/api/database/students/pending-validations',
   ]) await get(path)
 
   // Todas las clases de -35 a +120 días (el backend admite 93 días por consulta, así que
@@ -67,7 +74,8 @@ for (const role of roles) {
   }
 
   const tables = (await get('/api/database/tables')).body
-  for (const table of Array.isArray(tables) ? tables : []) {
+  // Además de las del listado, las que usan Alumnos y la ficha (el instructor puede leerlas).
+  for (const table of new Set([...(Array.isArray(tables) ? tables : []), 'alumnos', 'grados', 'estilos', 'formas', 'grado_forma'])) {
     await get(`/api/database/tables/${table}/columns`)
     await get(`/api/database/tables/${table}/rows?limit=500`)
   }
@@ -76,6 +84,8 @@ for (const role of roles) {
     for (const part of ['known-forms', 'learning-forms', 'comments']) await get(`/api/database/students/${student.id_alumno}/${part}`)
   }
 
+  const limited = Object.keys(responses).filter((path) => responses[path].status === 429)
+  if (limited.length) throw new Error(`${role}: respuestas 429 sin resolver (${limited.length})`)
   await mkdir(outDir, { recursive: true })
   const file = join(outDir, `${role.toLowerCase()}.json`)
   await writeFile(file, JSON.stringify({ recordedOn: dateKey(new Date()), responses }))

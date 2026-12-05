@@ -1,0 +1,430 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { apiRequest } from '../../api/client'
+import { PanelCard } from '../../components/PanelCard'
+import { useAuth } from '../auth/useAuth'
+import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { BeltMark } from './BeltMark'
+import {
+  addKnownForms,
+  getForms,
+  getGradeForms,
+  getGrades,
+  getStudents,
+  getStyles,
+  key,
+  todayKey,
+  type FormRow,
+  type GradeFormRow,
+  type GradeRow,
+  type StudentRow,
+  type StyleRow,
+} from './studentsApi'
+import { groupByStyle } from './groupByStyle'
+
+type KnownForm = { id_forma: string; fecha_aprendida: string; nombre: string; id_estilo: string; estilo: string }
+type LearningForm = { id_forma: string; porcentaje: number; fecha_actualizacion: string }
+type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
+
+const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+const commentFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+function formatDay(value: string | null | undefined) {
+  if (!value) return 'Sin indicar'
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+  return dateFormatter.format(new Date(year!, month! - 1, day!))
+}
+
+function Fold({ title, meta, children, open = false }: { title: string; meta?: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="group border-t border-line" open={open}>
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold text-ink">
+        <span>{title}</span>
+        <span className="flex items-center gap-2 text-sm text-muted">{meta}<span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span></span>
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  )
+}
+
+/**
+ * Selector de formas agrupado por estilo (petición del equipo): buscador, el estilo del alumno
+ * primero, las de su grado marcadas, las sabidas en gris y varias a la vez con una fecha.
+ */
+function FormsPicker({ forms, styles, studentStyleId, gradeFormIds, knownIds, onClose, onSave }: {
+  forms: FormRow[]
+  styles: StyleRow[]
+  studentStyleId: string
+  gradeFormIds: Set<string>
+  knownIds: Set<string>
+  onClose: () => void
+  onSave: (formIds: string[], learnedOn: string) => Promise<void>
+}) {
+  const [query, setQuery] = useState('')
+  const [styleFilter, setStyleFilter] = useState<string | null>(studentStyleId || null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [learnedOn, setLearnedOn] = useState(todayKey())
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set([studentStyleId]))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const styleName = new Map(styles.map((style) => [key(style.id_estilo), style.nombre]))
+  const term = normalize(query.trim())
+  const visible = forms.filter((form) => (!styleFilter || key(form.id_estilo) === styleFilter) && (!term || normalize(form.nombre).includes(term)))
+  const groups = groupByStyle(visible, (form) => key(form.id_estilo), studentStyleId)
+  const styleOptions = groupByStyle(forms, (form) => key(form.id_estilo), studentStyleId).map(([id, items]) => ({ id, count: items.length }))
+
+  function toggle(formId: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(formId)) next.delete(formId)
+      else next.add(formId)
+      return next
+    })
+  }
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave([...selected], learnedOn)
+    } catch (saveError) {
+      setError(calendarErrorMessage(saveError))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid items-end bg-ink/55 lg:place-items-center lg:p-4" role="presentation" onClick={onClose}>
+      <div className="grid max-h-[88dvh] w-full grid-rows-[auto_minmax(0,1fr)_auto] rounded-t-panel bg-paper shadow-xl lg:max-w-xl lg:rounded-panel" role="dialog" aria-modal="true" aria-labelledby="forms-picker-title" onClick={(event) => event.stopPropagation()}>
+        <div className="grid gap-2 p-4 pb-2">
+          <span className="mx-auto block h-1.5 w-11 rounded-full bg-line lg:hidden" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="forms-picker-title" className="m-0 text-xl font-bold text-ink">Añadir formas sabidas</h2>
+            <button className="grid size-9 place-items-center rounded-full border border-line text-lg font-bold text-red-dark" type="button" onClick={onClose} aria-label="Cerrar">×</button>
+          </div>
+          <input className="min-h-11 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar forma" aria-label="Buscar forma" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Estilo">
+            {[{ id: null as string | null, label: 'Todos' }, ...styleOptions.map((option) => ({ id: option.id as string | null, label: `${styleName.get(option.id) ?? 'Sin estilo'}${option.id === studentStyleId ? ' · su estilo' : ''}` }))].map((option) => (
+              <button key={option.id ?? 'todos'} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-bold ${styleFilter === option.id ? 'border-ink bg-ink text-cream' : 'border-line bg-white text-muted'}`} type="button" aria-pressed={styleFilter === option.id} onClick={() => setStyleFilter(option.id)}>
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="overflow-y-auto overscroll-contain px-4">
+          {groups.length === 0 ? <p className="m-0 py-3 text-sm text-muted">No hay formas con ese nombre.</p> : groups.map(([styleId, items]) => {
+            // Con un estilo elegido o buscando, todo abierto; si no, solo el del alumno (el resto, a un toque).
+            const open = Boolean(styleFilter) || Boolean(term) || openGroups.has(styleId)
+            return (
+              <section key={styleId} className="border-t border-line first:border-t-0">
+                <button className="flex min-h-11 w-full items-center justify-between gap-2 text-left" type="button" aria-expanded={open} onClick={() => setOpenGroups((current) => { const next = new Set(current); if (next.has(styleId)) next.delete(styleId); else next.add(styleId); return next })}>
+                  <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName.get(styleId) ?? 'Sin estilo'}</h3>
+                  <span className="text-xs font-bold text-muted">{items.length} {open ? '▾' : '▸'}</span>
+                </button>
+                {open ? (
+                  <ul className="m-0 list-none p-0 pb-2">
+                    {[...items].sort((a, b) => Number(gradeFormIds.has(key(b.id_forma))) - Number(gradeFormIds.has(key(a.id_forma))) || a.nombre.localeCompare(b.nombre, 'es')).map((form) => {
+                      const formId = key(form.id_forma)
+                      const known = knownIds.has(formId)
+                      return (
+                        <li key={formId}>
+                          <label className={`flex min-h-10 items-center gap-3 text-sm ${known ? 'text-muted' : 'text-ink'}`}>
+                            <input className="size-4.5 accent-red" type="checkbox" disabled={known} checked={known || selected.has(formId)} onChange={() => toggle(formId)} />
+                            <span className="min-w-0 flex-1">{form.nombre}</span>
+                            <small className="shrink-0 text-xs text-muted">{known ? 'ya la sabe' : gradeFormIds.has(formId) ? 'de su grado' : ''}</small>
+                          </label>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : null}
+              </section>
+            )
+          })}
+        </div>
+        <div className="grid gap-2 border-t border-line p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <label className="flex items-center justify-between gap-3 text-sm font-bold text-muted">
+            Aprendidas el
+            <input className="min-h-10 rounded-soft border border-line bg-white px-2 text-sm text-ink" type="date" value={learnedOn} max={todayKey()} onChange={(event) => setLearnedOn(event.currentTarget.value)} />
+          </label>
+          {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
+          <button className="min-h-12 rounded-full bg-red text-base font-bold text-white disabled:opacity-50" type="button" disabled={saving || selected.size === 0 || !learnedOn} onClick={() => void save()}>
+            {saving ? 'Guardando…' : selected.size ? `Añadir ${selected.size} ${selected.size === 1 ? 'forma' : 'formas'}` : 'Elige las formas'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string; viewerId: number; viewerRole: string; isAdmin: boolean }) {
+  const [comments, setComments] = useState<StudentComment[] | null>(null)
+  const [text, setText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const url = `/api/database/students/${encodeURIComponent(studentId)}/comments`
+
+  useEffect(() => {
+    let active = true
+    apiRequest<StudentComment[]>(url)
+      .then((loaded) => { if (active) setComments(loaded) })
+      .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+    return () => { active = false }
+  }, [url])
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!text.trim()) return
+    setSaving(true)
+    setError(null)
+    try {
+      const saved = await apiRequest<StudentComment>(url, { method: 'POST', body: JSON.stringify({ comment: text.trim() }) })
+      setComments((current) => [saved, ...(current ?? [])])
+      setText('')
+    } catch (saveError) {
+      setError(calendarErrorMessage(saveError))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove(commentId: number) {
+    setError(null)
+    try {
+      await apiRequest(`${url}/${commentId}`, { method: 'DELETE' })
+      setComments((current) => (current ?? []).filter((entry) => entry.id !== commentId))
+    } catch (deleteError) {
+      setError(calendarErrorMessage(deleteError))
+    }
+  }
+
+  return (
+    <div className="grid gap-3">
+      <form className="grid gap-2" onSubmit={(event) => void add(event)}>
+        <label className="sr-only" htmlFor={`note-${studentId}`}>Añadir nota</label>
+        <textarea id={`note-${studentId}`} className="min-h-20 rounded-soft border border-line bg-white p-3 text-sm text-ink" placeholder="Añadir una nota sobre el alumno" maxLength={4000} value={text} onChange={(event) => setText(event.currentTarget.value)} />
+        <button className="min-h-10 w-fit rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={saving || !text.trim()}>{saving ? 'Guardando…' : 'Añadir nota'}</button>
+      </form>
+      {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
+      {comments === null ? <p className="m-0 text-sm text-muted">Cargando notas…</p> : comments.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay notas.</p> : (
+        <ul className="m-0 list-none divide-y divide-line p-0">
+          {comments.map((entry) => (
+            <li key={entry.id} className="py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
+                <strong className="text-sm text-ink">{entry.author}</strong>
+                <span className="flex items-center gap-3">
+                  <time dateTime={entry.createdAt}>{commentFormatter.format(new Date(entry.createdAt))}</time>
+                  {isAdmin || (entry.role === viewerRole && entry.authorId === viewerId) ? <button className="font-bold text-red-dark underline" type="button" onClick={() => void remove(entry.id)} aria-label={`Borrar nota de ${entry.author}`}>Borrar</button> : null}
+                </span>
+              </div>
+              <p className="m-0 mt-1 whitespace-pre-wrap text-sm text-ink">{entry.comment}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Ficha de un alumno para el instructor y el admin: el mismo diseño que Mi ficha. */
+export function StudentFilePage({ management = false }: { management?: boolean }) {
+  const { studentId = '' } = useParams()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
+  const base = management ? '/gestion' : '/alumnos'
+  const [data, setData] = useState<{ students: StudentRow[]; grades: GradeRow[]; styles: StyleRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] } | null>(null)
+  const [known, setKnown] = useState<KnownForm[]>([])
+  const [learning, setLearning] = useState<LearningForm[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [busyForm, setBusyForm] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getStudents(), getGrades(), getStyles(), getForms(), getGradeForms()])
+      .then(([students, grades, styles, forms, gradeForms]) => { if (active) setData({ students, grades, styles, forms, gradeForms }) })
+      .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      apiRequest<KnownForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms`),
+      apiRequest<LearningForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms`),
+    ])
+      .then(([loadedKnown, loadedLearning]) => { if (active) { setKnown(loadedKnown); setLearning(loadedLearning) } })
+      .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+    return () => { active = false }
+  }, [studentId, version])
+
+  const student = data?.students.find((row) => key(row.id_alumno) === studentId)
+  const grade = data?.grades.find((row) => key(row.id_grado) === key(student?.id_grado))
+  const styleById = useMemo(() => new Map((data?.styles ?? []).map((style) => [key(style.id_estilo), style.nombre])), [data])
+  const studentStyleId = key(grade?.id_estilo ?? student?.id_estilo_principal)
+  const knownIds = new Set(known.map((form) => key(form.id_forma)))
+  const learningById = new Map(learning.map((form) => [key(form.id_forma), form]))
+  const gradeFormRows = (data?.gradeForms ?? []).filter((row) => key(row.id_grado) === key(student?.id_grado))
+  const gradeFormIds = new Set(gradeFormRows.map((row) => key(row.id_forma)))
+  const formById = new Map((data?.forms ?? []).map((form) => [key(form.id_forma), form]))
+  const required = gradeFormRows.filter((row) => !row.es_opcional)
+  const knownRequired = required.filter((row) => knownIds.has(key(row.id_forma))).length
+
+  async function validate(formId: string, name: string) {
+    setBusyForm(formId)
+    setNotice(null)
+    try {
+      await addKnownForms(studentId, [formId], todayKey())
+      setNotice(`${name} validada: ya figura como sabida.`)
+      setVersion((value) => value + 1)
+    } catch (validateError) {
+      setError(calendarErrorMessage(validateError))
+    } finally {
+      setBusyForm(null)
+    }
+  }
+
+  async function saveProgress(formId: string, percent: number) {
+    setBusyForm(formId)
+    try {
+      await apiRequest(`/api/database/students/${encodeURIComponent(studentId)}/forms/${encodeURIComponent(formId)}/progress`, { method: 'PUT', body: JSON.stringify({ percent }) })
+      setVersion((value) => value + 1)
+    } catch (saveError) {
+      setError(calendarErrorMessage(saveError))
+    } finally {
+      setBusyForm(null)
+    }
+  }
+
+  const backButton = (
+    <Link className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-20 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream no-underline shadow-lg shadow-ink/30 lg:hidden" to={base}>
+      <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      Atrás
+    </Link>
+  )
+
+  if (error && !data) return <p className="text-sm font-bold text-red-dark" role="alert">{error}</p>
+  if (!data) return <p className="text-muted">Cargando ficha…</p>
+  if (!student) return <section className="grid gap-3"><p className="m-0 text-muted">No se encontró este alumno.</p>{backButton}</section>
+
+  const knownGroups = groupByStyle(known, (form) => form.estilo, styleById.get(studentStyleId))
+  const gradeGroups = groupByStyle(gradeFormRows, (row) => styleById.get(key(formById.get(key(row.id_forma))?.id_estilo)) ?? 'Sin estilo', styleById.get(studentStyleId))
+
+  return (
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+      <Link className="justify-self-start text-sm font-bold text-red-dark underline max-lg:hidden" to={base}>← {management ? 'Volver a Gestión' : 'Volver a Alumnos'}</Link>
+
+      <PanelCard className="flex items-center gap-4 p-4">
+        {grade ? <BeltMark color={grade.color_cinturon} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 break-words text-xl font-bold text-ink">{student.nombre}</h1>
+          <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>
+          <p className="m-0 mt-0.5 text-sm text-muted">{student.es_instructor ? 'Alumno e instructor' : 'Alumno'} desde {monthFormatter.format(new Date(`${student.fecha_ingreso.slice(0, 10)}T12:00:00`))}</p>
+        </div>
+      </PanelCard>
+
+      {notice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
+      {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
+
+      <PanelCard className="px-4 pt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="m-0 text-lg font-bold text-ink">Formas de su grado</h2>
+          {required.length ? <span className="text-sm font-bold text-muted">{knownRequired} de {required.length} obligatorias</span> : null}
+        </div>
+        {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((knownRequired / required.length) * 100)}%` }} /></div> : null}
+        {gradeFormRows.length === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : gradeGroups.map(([styleName, rows]) => (
+          <div key={styleName}>
+            {gradeGroups.length > 1 ? <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName}</h3> : null}
+            <ul className="m-0 list-none divide-y divide-line p-0">
+              {rows.map((row) => {
+                const formId = key(row.id_forma)
+                const form = formById.get(formId)
+                const progress = learningById.get(formId)
+                const isKnown = knownIds.has(formId)
+                const full = !isKnown && progress?.porcentaje === 100
+                return (
+                  <li key={formId} className="grid gap-2 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <strong className="block text-ink">{form?.nombre ?? `Forma ${formId}`}</strong>
+                        {row.es_opcional ? <span className="block text-xs text-muted">opcional</span> : null}
+                      </div>
+                      {isKnown ? <span className="shrink-0 rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
+                        : full ? (isAdmin
+                          ? <button className="min-h-9 shrink-0 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void validate(formId, form?.nombre ?? 'Forma')}>{busyForm === formId ? 'Validando…' : 'Validar'}</button>
+                          : <span className="shrink-0 rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink">100 % · por validar</span>)
+                          : progress ? <span className="shrink-0 rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
+                            : <span className="shrink-0 text-xs font-bold text-muted">Pendiente</span>}
+                    </div>
+                    {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
+                    {!isKnown ? (
+                      <details className="text-sm">
+                        <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
+                        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Avance en ${form?.nombre ?? 'la forma'}`}>
+                          {[0, 25, 50, 75, 100].map((value) => (
+                            <button key={value} className={`min-h-9 rounded-full border px-3 text-xs font-bold tabular-nums ${progress?.porcentaje === value ? 'border-ink bg-ink text-cream' : 'border-line bg-white text-ink'}`} type="button" disabled={busyForm !== null} onClick={() => void saveProgress(formId, value)}>{value}%</button>
+                          ))}
+                        </div>
+                      </details>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+
+        <Fold title="Ya sabe" meta={String(known.length)}>
+          {isAdmin ? <button className="mb-3 min-h-10 rounded-full border border-line bg-white px-4 text-sm font-bold text-red-dark" type="button" onClick={() => setPickerOpen(true)}>+ Añadir formas sabidas</button> : null}
+          {known.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : knownGroups.map(([styleName, forms]) => (
+            <div key={styleName} className="mb-3 last:mb-0">
+              <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
+              <ul className="m-0 mt-1 list-none p-0 text-sm">
+                {forms.map((form) => (
+                  <li key={key(form.id_forma)} className="flex items-baseline justify-between gap-3 py-1">
+                    <span className="text-ink">{form.nombre}</span>
+                    <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </Fold>
+        <Fold title="Notas del instructor">
+          <Notes studentId={studentId} viewerId={user?.userId ?? 0} viewerRole={user?.role ?? 'USER'} isAdmin={isAdmin} />
+        </Fold>
+        <Fold title="Datos">
+          <dl className="m-0 grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Alumno desde</dt><dd className="m-0 mt-0.5 font-bold text-ink">{formatDay(student.fecha_ingreso)}</dd></div>
+            <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Estilo principal</dt><dd className="m-0 mt-0.5 font-bold text-ink">{styleById.get(key(student.id_estilo_principal)) ?? 'Sin asignar'}</dd></div>
+            {'correo_electronico' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Correo electrónico</dt><dd className="m-0 mt-0.5 break-all font-bold text-ink">{student.correo_electronico ?? 'Sin indicar'}</dd></div> : null}
+            {'fecha_nacimiento' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Fecha de nacimiento</dt><dd className="m-0 mt-0.5 font-bold text-ink">{formatDay(student.fecha_nacimiento)}</dd></div> : null}
+          </dl>
+          {isAdmin ? <Link className="mt-3 inline-block text-sm font-bold text-muted underline" to="/datos">Editar en el modo avanzado</Link> : null}
+        </Fold>
+      </PanelCard>
+
+      {pickerOpen ? (
+        <FormsPicker
+          forms={data.forms}
+          styles={data.styles}
+          studentStyleId={studentStyleId}
+          gradeFormIds={gradeFormIds}
+          knownIds={knownIds}
+          onClose={() => setPickerOpen(false)}
+          onSave={async (formIds, learnedOn) => {
+            const result = await addKnownForms(studentId, formIds, learnedOn)
+            setPickerOpen(false)
+            setNotice(`${result.added.length} ${result.added.length === 1 ? 'forma añadida' : 'formas añadidas'} como sabidas.`)
+            setVersion((value) => value + 1)
+          }}
+        />
+      ) : null}
+      {backButton}
+    </section>
+  )
+}

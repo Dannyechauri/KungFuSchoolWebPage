@@ -468,13 +468,15 @@ export function CalendarPage() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [selectedDate, selectedEvent])
 
-  // Con el detalle abierto, la página de detrás no se desplaza.
+  // En el ordenador, con el detalle abierto (ventana sobre la página), la página de detrás no se
+  // desplaza. En el móvil no hace falta: el detalle tapa todo el hueco entre cabecera y menú, y
+  // bloquear el scroll de <body> hacía que Safari (iPhone) no repintara la cabecera al volver.
   useEffect(() => {
-    if (!selectedEvent) return
+    if (!selectedEvent || mobile) return
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = previous }
-  }, [selectedEvent])
+  }, [selectedEvent, mobile])
 
   const [rooms, setRooms] = useState<CalendarRoom[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
