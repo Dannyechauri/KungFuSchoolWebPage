@@ -4,6 +4,7 @@ import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
 import { beltSwatch } from '../features/students/belt'
+import { groupByStyle } from '../features/students/groupByStyle'
 
 type Profile = {
   student: {
@@ -118,8 +119,10 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
     `Has dejado de marcar ${form.name} como en aprendizaje.`,
   )
 
-  const status = form.known ? 'Sabida' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
-  const statusClass = form.known ? 'bg-gold text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
+  // Al 100 % la forma espera a que la escuela la valide (solo el admin la marca como sabida).
+  const full = !form.known && form.learning?.percent === 100
+  const status = form.known ? 'Sabida' : full ? '100 % · por validar' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
+  const statusClass = form.known ? 'bg-gold text-ink' : full ? 'bg-gold/25 text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
 
   return (
     <li className="grid gap-2 py-3">
@@ -141,8 +144,9 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
       {form.learning && !form.known ? (
         <>
           <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
-            <div className="h-full rounded-full bg-red" style={{ width: `${form.learning.percent}%` }} />
+            <div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${form.learning.percent}%` }} />
           </div>
+          {full ? <p className="m-0 text-xs font-bold text-muted">Pendiente de validar por la escuela.</p> : null}
           <details className="text-sm">
             <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar mi avance ›</summary>
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -414,14 +418,20 @@ export function ProfilePage() {
         {/* 3. El resto, plegado. */}
         <Fold title="Formas que ya sabes" meta={String(profile.knownForms.length)}>
           {profile.knownForms.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
-            <ul className="m-0 grid list-none gap-2 p-0 text-sm">
-              {profile.knownForms.map((form) => (
-                <li key={form.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span><strong className="text-ink">{form.name}</strong> <span className="text-muted">· {form.style}</span></span>
-                  <time className="text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
-                </li>
-              ))}
-            </ul>
+            // Agrupadas por estilo, con el de tu grado primero.
+            groupByStyle(profile.knownForms, (form) => form.style, grade?.style?.name).map(([styleName, forms]) => (
+              <div key={styleName} className="mb-3 last:mb-0">
+                <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
+                <ul className="m-0 mt-1 list-none p-0 text-sm">
+                  {forms.map((form) => (
+                    <li key={form.id} className="flex items-baseline justify-between gap-3 py-1">
+                      <strong className="text-ink">{form.name}</strong>
+                      <time className="shrink-0 text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
           )}
         </Fold>
         <Fold title="Mis datos">
