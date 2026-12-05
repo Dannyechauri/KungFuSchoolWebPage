@@ -6,6 +6,7 @@ import { PasswordChangeForm } from '../features/auth/PasswordChangeForm'
 import { hasOwnProfile } from '../features/auth/permissions'
 import { version } from '../../package.json'
 import { features } from '../config/features'
+import { useScrollMemory } from './useScrollMemory'
 
 // Iconos en chino tradicional (como el escudo): 今 hoy (今日), 館 escuela (武館), 曆 calendario (日曆),
 // 功 mérito (功夫), 我 lo mío (我的), 錄 registro. Para el ticket C: 徒 alumnos (徒弟), 管 gestión (管理).
@@ -23,6 +24,7 @@ const navigationItems = {
 export function AppLayout() {
   const { user, logout } = useAuth()
   const location = useLocation()
+  useScrollMemory()
   const [pendingConfirmations, setPendingConfirmations] = useState(0)
   const [pendingCancellationNotices, setPendingCancellationNotices] = useState(0)
   const [pendingEventNotices, setPendingEventNotices] = useState(0)
