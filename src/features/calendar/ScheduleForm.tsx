@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { SelectField } from '../../components/SelectField'
 import type { CalendarCourse, CalendarEvent, CalendarInstructor, CalendarRoom, RecurringPayload, RecurringRule, EventPayload } from './calendarApi'
 import { entityKey } from './calendarApi'
 
+/** Lo que se está programando, para dibujarlo en el calendario mientras se rellena (ticket B2). */
+export type ScheduleDraft = { date?: string; weekdays?: number[]; startTime: string; endTime: string; title: string }
+
 export type ScheduleFormTarget =
   | { kind: 'event-create'; date: string; startTime?: string }
-  | { kind: 'rule-create'; date: string }
+  | { kind: 'rule-create'; date: string; startTime?: string }
   | { kind: 'event-edit'; event: CalendarEvent }
   | { kind: 'rule-edit'; rule: RecurringRule }
 
@@ -22,6 +25,12 @@ type ScheduleFormProps = {
   onCancelEvent?: (event: CalendarEvent) => void
   onSubmitEvent: (id: CalendarEvent['id_curso_agendado'] | null, payload: EventPayload) => void
   onSubmitRule: (id: RecurringRule['id_horario_recurrente'] | null, payload: RecurringPayload) => void
+  /** En un panel estrecho (al lado del calendario en el ordenador): una sola columna. */
+  compact?: boolean
+  /** Al crear: interruptor «Se repite cada semana» (cambia entre clase suelta y horario). */
+  onToggleRepeat?: (repeat: boolean) => void
+  /** Avisa de cada cambio de día, horas o curso (para la vista previa en el calendario). */
+  onDraftChange?: (draft: ScheduleDraft | null) => void
 }
 
 const weekdays = [
@@ -49,11 +58,14 @@ function defaultEndTime(startTime: string | undefined) {
   return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`
 }
 
-export function ScheduleForm({ target, courses, instructors, rooms, saving, error, canEditParticipation = false, onCancel, onCancelEvent, onSubmitEvent, onSubmitRule }: ScheduleFormProps) {
+export function ScheduleForm({ target, courses, instructors, rooms, saving, error, canEditParticipation = false, onCancel, onCancelEvent, onSubmitEvent, onSubmitRule, compact = false, onToggleRepeat, onDraftChange }: ScheduleFormProps) {
   const isRule = target.kind === 'rule-create' || target.kind === 'rule-edit'
   const isEditing = target.kind === 'event-edit' || target.kind === 'rule-edit'
   const [validationError, setValidationError] = useState<string | null>(null)
-  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(target.kind === 'rule-edit' ? [target.rule.dia_semana] : [])
+  // Al crear un horario desde un día del calendario, ese día ya viene marcado.
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(target.kind === 'rule-edit' ? [target.rule.dia_semana]
+    : target.kind === 'rule-create' && target.date ? [((new Date(`${target.date}T12:00:00`).getDay() + 6) % 7) + 1] : [])
+  const createStartTime = target.kind === 'event-create' || target.kind === 'rule-create' ? target.startTime : undefined
   const currentEvent = target.kind === 'event-edit' ? target.event : null
   const currentEventSpansDates = Boolean(currentEvent && currentEvent.fecha_hora.slice(0, 10) !== currentEvent.fecha_hora_fin.slice(0, 10))
   const currentRule = target.kind === 'rule-edit' ? target.rule : null
@@ -68,6 +80,21 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     instructor.activo !== false ||
     (currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
   )
+
+  const formRef = useRef<HTMLFormElement>(null)
+  function reportDraft() {
+    if (!onDraftChange || !formRef.current) return
+    const data = new FormData(formRef.current)
+    const course = courses.find((item) => entityKey(item.id_curso) === String(data.get('courseId')))
+    const startTime = String(data.get('startTime') ?? '')
+    const endTime = String(data.get('endTime') ?? '')
+    if (!startTime || !endTime || endTime <= startTime) { onDraftChange(null); return }
+    onDraftChange(isRule
+      ? { weekdays: selectedWeekdays, startTime, endTime, title: course?.nombre ?? 'Nueva clase' }
+      : { date: String(data.get('sessionDate') ?? ''), startTime, endTime, title: course?.nombre ?? 'Nueva clase' })
+  }
+  // Al abrir, al marcar días y al cambiar de clase suelta a horario, se vuelve a dibujar.
+  useEffect(reportDraft, [selectedWeekdays, isRule]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleWeekday(weekday: number) {
     setSelectedWeekdays((selected) => selected.includes(weekday)
@@ -138,16 +165,23 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
   }
 
   return (
-    <form className="grid gap-5" onSubmit={submit}>
+    <form ref={formRef} className="grid gap-5" onSubmit={submit} onInput={reportDraft} onChange={reportDraft}>
       <div>
         <h2 className="m-0 text-xl font-bold text-ink">
-          {target.kind === 'event-edit' ? 'Editar clase' : target.kind === 'rule-edit' ? 'Editar horario habitual' : 'Programar actividad'}
+          {target.kind === 'event-edit' ? 'Editar clase' : target.kind === 'rule-edit' ? 'Editar horario habitual' : 'Programar clase'}
         </h2>
         {currentEvent?.id_horario_recurrente ? <p className="mt-1 text-sm text-muted">Este cambio afecta solo a esta clase, no a las demás semanas.</p> : null}
         {currentEventSpansDates ? <p className="mt-1 rounded-soft bg-gold/15 p-3 text-sm text-red-dark" role="status">Esta clase antigua ocupa varios días. Al guardarla quedará solo en el primero; crea otra clase para cada uno de los demás días.</p> : null}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {onToggleRepeat && !isEditing ? (
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-soft border border-line bg-white px-3 text-sm font-bold text-ink">
+          Se repite cada semana
+          <input className="size-5 accent-red" type="checkbox" role="switch" checked={isRule} onChange={(event) => onToggleRepeat(event.target.checked)} />
+        </label>
+      ) : null}
+
+      <div className={compact ? 'grid gap-3' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
         <label className={labelClass}>
           Curso
           <SelectField name="courseId" defaultValue={entityKey(currentEvent?.id_curso ?? currentRule?.id_curso ?? availableCourses[0]?.id_curso ?? '')} required>
@@ -169,7 +203,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
 
         {isRule ? (
           <>
-            <fieldset className="grid gap-2 border-0 p-0 sm:col-span-2 xl:col-span-3">
+            <fieldset className={`grid gap-2 border-0 p-0 ${compact ? '' : 'sm:col-span-2 xl:col-span-3'}`}>
               <legend className="mb-2 text-sm font-bold text-muted">Días de la semana</legend>
               <div className="flex flex-wrap gap-2">
                 {weekdays.map((day) => {
@@ -185,11 +219,11 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
             </fieldset>
             <label className={labelClass}>
               Hora de inicio
-              <input className={inputClass} name="startTime" type="time" defaultValue={currentRule?.hora_inicio.slice(0, 5) ?? '18:30'} required />
+              <input className={inputClass} name="startTime" type="time" defaultValue={currentRule?.hora_inicio.slice(0, 5) ?? createStartTime ?? '18:30'} required />
             </label>
             <label className={labelClass}>
               Hora de fin
-              <input className={inputClass} name="endTime" type="time" defaultValue={currentRule?.hora_fin.slice(0, 5) ?? '20:00'} required />
+              <input className={inputClass} name="endTime" type="time" defaultValue={currentRule?.hora_fin.slice(0, 5) ?? defaultEndTime(createStartTime)} required />
             </label>
             <label className={labelClass}>
               Desde
@@ -203,7 +237,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         ) : (
           <>
             <label className={labelClass}>
-              Fecha de la sesión
+              Día
               <input className={inputClass} name="sessionDate" type="date" defaultValue={currentEvent?.fecha_hora.slice(0, 10) ?? initialDate} required />
             </label>
             <label className={labelClass}>
@@ -214,34 +248,45 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
               Hora de fin
               <input className={inputClass} name="endTime" type="time" defaultValue={currentEvent?.fecha_hora_fin.slice(11, 16) ?? defaultEndTime(target.kind === 'event-create' ? target.startTime : undefined)} required />
             </label>
-            <label className={`${labelClass} sm:col-span-2 xl:col-span-3`}>
-              Descripción del evento
-              <textarea className={`${inputClass} min-h-24 py-3`} name="description" defaultValue={currentEvent?.descripcion ?? ''} maxLength={2000} />
-            </label>
           </>
         )}
       </div>
 
-      {canEditParticipation ? (
-        <fieldset className="grid gap-4 rounded-soft border border-line p-4 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-bold text-muted">Participantes</legend>
-          <label className={labelClass}>
-            Límite de plazas de alumno
-            <input className={`${inputClass} disabled:opacity-60`} name="participantLimit" type="number" min={1} step={1} defaultValue={currentLimit ?? ''} disabled={unlimited} required={!unlimited} />
-          </label>
-          <div className="grid content-end gap-3">
-            <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <input type="checkbox" checked={unlimited} onChange={(event) => setUnlimited(event.target.checked)} />
-              Sin límite de participantes
+      {/* Lo que casi nunca se toca (descripción, plazas), plegado (ticket B2). */}
+      {!isRule || canEditParticipation ? <details className="group rounded-soft border border-line bg-white/60 px-3" open={Boolean(currentEvent?.descripcion) || (currentLimit !== null && currentLimit !== undefined)}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-bold text-red-dark">
+          Más opciones
+          <span className="text-lg leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+        </summary>
+        <div className="grid gap-4 pb-3">
+          {!isRule ? (
+              <label className={labelClass}>
+                Descripción
+                <textarea className={`${inputClass} min-h-24 py-3`} name="description" defaultValue={currentEvent?.descripcion ?? ''} maxLength={2000} />
+              </label>
+          ) : null}
+        {canEditParticipation ? (
+          <fieldset className={`grid gap-4 rounded-soft border border-line p-4 ${compact ? '' : 'sm:grid-cols-2'}`}>
+            <legend className="px-1 text-sm font-bold text-muted">Participantes</legend>
+            <label className={labelClass}>
+              Límite de plazas de alumno
+              <input className={`${inputClass} disabled:opacity-60`} name="participantLimit" type="number" min={1} step={1} defaultValue={currentLimit ?? ''} disabled={unlimited} required={!unlimited} />
             </label>
-            <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? true} />
-              Mostrar a los alumnos cuántos asisten
-            </label>
-          </div>
-          {isRule ? <p className="m-0 text-xs text-muted sm:col-span-2">Se aplica a todas las clases que vienen de este horario.</p> : null}
-        </fieldset>
-      ) : null}
+            <div className="grid content-end gap-3">
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <input type="checkbox" checked={unlimited} onChange={(event) => setUnlimited(event.target.checked)} />
+                Sin límite de participantes
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? true} />
+                Mostrar a los alumnos cuántos asisten
+              </label>
+            </div>
+            {isRule ? <p className="m-0 text-xs text-muted sm:col-span-2">Se aplica a todas las clases que vienen de este horario.</p> : null}
+          </fieldset>
+        ) : null}
+        </div>
+      </details> : null}
 
       {!availableCourses.length ? <p className="m-0 text-sm font-semibold text-red-dark">Crea primero un curso {isRule ? 'habitual' : ''} para poder programarlo.</p> : null}
       {!availableInstructors.length ? <p className="m-0 text-sm font-semibold text-red-dark">No hay instructores disponibles.</p> : null}
@@ -250,7 +295,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
 
       <div className="flex flex-wrap gap-3">
         <button className="min-h-11 rounded-full bg-red px-5 text-sm font-bold text-white hover:bg-red-dark disabled:opacity-50" type="submit" disabled={saving || !availableCourses.length || !availableInstructors.length || !availableRooms.length}>
-          {saving ? 'Guardando…' : isEditing ? 'Guardar cambios' : isRule ? 'Crear horario habitual' : 'Añadir a la agenda'}
+          {saving ? 'Guardando…' : isEditing ? 'Guardar cambios' : isRule ? 'Programar horario' : 'Programar clase'}
         </button>
         {target.kind === 'event-edit' && target.event.activo && onCancelEvent ? <button className="min-h-11 rounded-full border border-red px-5 text-sm font-bold text-red-dark disabled:opacity-50" type="button" onClick={() => onCancelEvent(target.event)} disabled={saving}>Cancelar clase</button> : null}
         <button className="min-h-11 rounded-full border border-line px-5 text-sm font-bold text-muted" type="button" onClick={onCancel} disabled={saving}>Cancelar</button>

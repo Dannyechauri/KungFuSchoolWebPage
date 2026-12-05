@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -177,7 +177,7 @@ describe('CalendarPage', () => {
     expect(await screen.findByText('Pantalla Hoy')).toBeTruthy()
   })
 
-  it.each([['Semana', 'calendar'], ['Mes', 'calendar'], ['Todas', 'activities']] as const)('expande la descripción con un clic y abre el detalle con doble clic en %s', async (view, mode) => {
+  it.each([['Semana', 'calendar'], ['Mes', 'calendar'], ['Todas', 'activities']] as const)('un clic abre la clase y su descripción se ve en el detalle (%s)', async (view, mode) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/calendar/rooms') return jsonResponse([])
       if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
@@ -203,32 +203,16 @@ describe('CalendarPage', () => {
       await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
     }
 
+    // Un clic (o Enter) abre la clase, y su descripción se ve en el detalle (ticket B2).
     const card = await screen.findByRole('button', { name: /Actividad con descripción/u }, { timeout: 3000 })
-    expect(screen.queryByText('Trabajo de formas')).toBeNull()
+    expect(card.getAttribute('aria-expanded')).toBeNull()
     await user.click(card)
-    expect(card.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Traer abanico Y ropa cómoda')).toBeTruthy()
-    expect(screen.getByText('Trabajo de formas')).toBeTruthy()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Trabajo de formas')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: /Cerrar|Atrás/u }))
     expect(screen.queryByRole('dialog')).toBeNull()
-
-    await user.click(card)
-    await waitFor(() => expect(card.getAttribute('aria-expanded')).toBe('false'))
-    expect(screen.queryByText('Trabajo de formas')).toBeNull()
-
-    await user.click(card)
-    await user.click(screen.getByRole('heading', { name: mode === 'activities' ? 'Próximas clases y cursos' : 'Clases de la semana y del mes' }))
-    expect(card.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Trabajo de formas')).toBeNull()
-
-    await user.click(card)
-    await user.keyboard('{Escape}')
-    expect(card.getAttribute('aria-expanded')).toBe('false')
-
-    await user.dblClick(card)
-    expect(await screen.findByRole('dialog')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
-    await user.click(card)
-    await user.dblClick(card)
+    card.focus()
+    await user.keyboard('{Enter}')
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 
@@ -416,31 +400,6 @@ describe('CalendarPage', () => {
     expect(consoleError.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
   })
 
-  it('no muestra el botón de descripción cuando la actividad no tiene ninguna', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url === '/api/calendar/rooms') return jsonResponse([])
-      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
-      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
-      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
-      if (url.startsWith('/api/calendar/events?')) {
-        const from = new URL(url, 'http://localhost').searchParams.get('from')?.slice(0, 10) ?? '2026-10-26'
-        return jsonResponse([weekEvent(from, 1, 'Clase sin detalle', 18, false)])
-      }
-      throw new Error(`Ruta inesperada: ${url}`)
-    }))
-    const user = userEvent.setup()
-    renderCalendar('USER')
-
-    const card = await screen.findByRole('button', { name: /Clase sin detalle/u }, { timeout: 3000 })
-    card.focus()
-    await user.keyboard(' ')
-    expect(card.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Sin descripción.')).toBeTruthy()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    await user.keyboard('{Enter}')
-    expect(await screen.findByRole('dialog')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Descripción' })).toBeNull()
-  })
 
   it('permite al administrador eliminar una actividad cancelada y a nadie más', async () => {
     let cancelledStillExists = true
@@ -527,11 +486,15 @@ describe('CalendarPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/1/restore', expect.objectContaining({ method: 'POST' }))
   })
 
-  it('abre la creación al hacer clic en un hueco libre y conserva día y hora', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+  it('en el ordenador, un hueco abre el panel de programar con su día y hora, y al guardar se actualiza', async () => {
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/calendar/rooms') return jsonResponse([{ id_sala: 3, nombre: 'Sala Multiusos', activo: true }])
       if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
       if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url === '/api/calendar/courses') return jsonResponse([{ id_curso: 1, nombre: 'Clase diaria', tema: 'Base', descripcion: null, tipo_curso: 'HABITUAL' }])
+      if (url === '/api/calendar/instructors') return jsonResponse([{ id_instructor: 7, nombre: 'Marta Serra', activo: true }])
+      if (url === '/api/calendar/events' && init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return jsonResponse({ id_curso_agendado: 99 }) }
       if (url.startsWith('/api/calendar/events?')) return jsonResponse([])
       throw new Error(`Ruta inesperada: ${url}`)
     }))
@@ -540,9 +503,22 @@ describe('CalendarPage', () => {
 
     const availableSlots = await screen.findAllByRole('button', { name: /Crear actividad el .* a las 18:30/u }, { timeout: 3000 })
     await user.click(availableSlots[0]!)
-
-    const state = JSON.parse(screen.getByTestId('navigation-state').textContent ?? '{}') as { createEventAt: string }
-    expect(state.createEventAt).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/u)
+    const panel = await screen.findByRole('complementary', { name: 'Programar clase' })
+    expect(screen.queryByTestId('navigation-state')).toBeNull()
+    expect((within(panel).getByLabelText('Día') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
+    expect((within(panel).getByLabelText('Hora de inicio') as HTMLInputElement).value).toBe('18:30')
+    expect(within(panel).getByRole('switch')).toBeTruthy()
+    // Vista previa en la semana: aparece con el curso y las horas, y se mueve al cambiarlas.
+    expect(await screen.findByLabelText('Nueva clase: Clase diaria, 18:30–20:00')).toBeTruthy()
+    const start = within(panel).getByLabelText('Hora de inicio')
+    await user.clear(start)
+    await user.type(start, '17:00')
+    expect(await screen.findByLabelText('Nueva clase: Clase diaria, 17:00–20:00')).toBeTruthy()
+    await user.click(within(panel).getByRole('button', { name: 'Programar clase' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({ courseId: 1, instructorId: 7, roomId: 3 })
+    expect((await screen.findByRole('status')).textContent).toBe('Clase programada.')
+    expect(screen.queryByRole('complementary', { name: 'Programar clase' })).toBeNull()
   })
 
   it('no ofrece huecos de creación a los alumnos', async () => {
@@ -555,7 +531,7 @@ describe('CalendarPage', () => {
     }))
     renderCalendar('USER')
 
-    await screen.findByRole('heading', { name: 'Horario semanal' })
+    await screen.findByRole('heading', { name: 'Semana' })
     expect(screen.queryByRole('button', { name: /Crear actividad el .* a las/u })).toBeNull()
   })
 
@@ -584,5 +560,37 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo'])
     await user.click(screen.getByRole('button', { name: 'Todas' }))
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
+  })
+
+  it('Actividades: buscador y filtros por instructor y tipo', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([
+          { ...weekEvent(day, 1, 'Clase diaria', 18, false), instructor_nombre: 'Marta Serra', id_instructor: 5 },
+          { ...weekEvent(day, 2, 'Taller de abanico', 19, false), instructor_nombre: 'Chen Wei', id_instructor: 6, tipo_curso: 'CURSO_ESPECIAL' },
+          { ...weekEvent(day, 3, 'Taiji para todos', 20, false), instructor_nombre: 'Chen Wei', id_instructor: 6 },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('ADMIN', undefined, 'activities')
+    const names = async () => (await screen.findAllByRole('button', { name: /^Ver /u }, { timeout: 3000 })).map((card) => card.getAttribute('aria-label')?.split(',')[0]).filter(Boolean)
+    // El admin no tiene «Mis clases»: ve todas.
+    expect(screen.queryByRole('button', { name: 'Mis clases' })).toBeNull()
+    expect(await names()).toHaveLength(3)
+    await user.selectOptions(screen.getByLabelText('Instructor'), '6')
+    expect(await names()).toEqual(['Ver Taller de abanico', 'Ver Taiji para todos'])
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'CURSO_ESPECIAL')
+    expect(await names()).toEqual(['Ver Taller de abanico'])
+    await user.selectOptions(screen.getByLabelText('Tipo'), '')
+    await user.selectOptions(screen.getByLabelText('Instructor'), '')
+    await user.type(screen.getByLabelText('Buscar actividad'), 'taiji')
+    expect(await names()).toEqual(['Ver Taiji para todos'])
   })
 })

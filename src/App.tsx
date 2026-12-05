@@ -14,8 +14,7 @@ import { GradesFormsPage } from './features/management/GradesFormsPage'
 import { InstructorsPage } from './features/management/InstructorsPage'
 import { ManagementPage } from './features/management/ManagementPage'
 import { RoomsPage } from './features/management/RoomsPage'
-import { StudentFilePage } from './features/students/StudentFilePage'
-import { StudentsPage } from './features/students/StudentsPage'
+import { StudentsWorkspace } from './features/students/StudentsWorkspace'
 import { PerformancePage } from './pages/PerformancePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { TodayPage } from './pages/TodayPage'
@@ -66,37 +65,20 @@ function AuthenticatedApp() {
         />
 
         <Route
-          path="alumnos"
+          path="alumnos/:studentId?"
           element={
             <ProtectedRoute required="data">
-              <StudentsPage />
+              <StudentsWorkspace />
             </ProtectedRoute>
           }
         />
         {/* Gestión del admin por tareas (ticket C2). */}
         <Route path="gestion" element={<ProtectedRoute required="ADMIN"><ManagementPage /></ProtectedRoute>} />
-        <Route path="gestion/alumnos" element={<ProtectedRoute required="ADMIN"><StudentsPage management /></ProtectedRoute>} />
+        <Route path="gestion/alumnos/:studentId?" element={<ProtectedRoute required="ADMIN"><StudentsWorkspace management /></ProtectedRoute>} />
         <Route path="gestion/instructores" element={<ProtectedRoute required="ADMIN"><InstructorsPage /></ProtectedRoute>} />
         <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
         <Route path="gestion/grados" element={<ProtectedRoute required="ADMIN"><GradesFormsPage /></ProtectedRoute>} />
         <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
-
-        <Route
-          path="alumnos/:studentId"
-          element={
-            <ProtectedRoute required="data">
-              <StudentFilePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="gestion/alumnos/:studentId"
-          element={
-            <ProtectedRoute required="ADMIN">
-              <StudentFilePage management />
-            </ProtectedRoute>
-          }
-        />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

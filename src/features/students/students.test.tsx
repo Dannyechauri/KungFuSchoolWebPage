@@ -6,6 +6,7 @@ import { AppLayout } from '../../layouts/AppLayout'
 import { AuthContext, type AuthUser } from '../auth/authContext'
 import { StudentFilePage } from './StudentFilePage'
 import { StudentsPage } from './StudentsPage'
+import { StudentsWorkspace } from './StudentsWorkspace'
 
 afterEach(() => {
   cleanup()
@@ -180,6 +181,22 @@ describe('Alumnos y Gestión', () => {
     await user.click(screen.getByRole('button', { name: 'Sí, dar de baja' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Marc Soler está de baja.'))
     expect(puts().at(-1)).toEqual(['/api/database/tables/alumnos/rows/10', { activo: false }])
+  })
+  it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    mockApi()
+    render(
+      <AuthContext.Provider value={{ user: admin, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+        <MemoryRouter initialEntries={['/gestion/alumnos/10']}>
+          <Routes><Route path="/gestion/alumnos/:studentId?" element={<StudentsWorkspace management />} /></Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).getAttribute('aria-current')).toBe('page')
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    // Al lado de la lista no hace falta «Volver».
+    expect(screen.queryByRole('link', { name: /Volver a Alumnos/u })).toBeNull()
   })
 })
 
