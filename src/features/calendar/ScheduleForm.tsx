@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { SelectField } from '../../components/SelectField'
 import type { CalendarCourse, CalendarEvent, CalendarInstructor, CalendarRoom, RecurringPayload, RecurringRule, EventPayload } from './calendarApi'
 import { entityKey } from './calendarApi'
 
+/** Lo que se está programando, para dibujarlo en el calendario mientras se rellena (ticket B2). */
+export type ScheduleDraft = { date?: string; weekdays?: number[]; startTime: string; endTime: string; title: string }
+
 export type ScheduleFormTarget =
   | { kind: 'event-create'; date: string; startTime?: string }
-  | { kind: 'rule-create'; date: string }
+  | { kind: 'rule-create'; date: string; startTime?: string }
   | { kind: 'event-edit'; event: CalendarEvent }
   | { kind: 'rule-edit'; rule: RecurringRule }
 
@@ -26,6 +29,8 @@ type ScheduleFormProps = {
   compact?: boolean
   /** Al crear: interruptor «Se repite cada semana» (cambia entre clase suelta y horario). */
   onToggleRepeat?: (repeat: boolean) => void
+  /** Avisa de cada cambio de día, horas o curso (para la vista previa en el calendario). */
+  onDraftChange?: (draft: ScheduleDraft | null) => void
 }
 
 const weekdays = [
@@ -53,11 +58,14 @@ function defaultEndTime(startTime: string | undefined) {
   return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`
 }
 
-export function ScheduleForm({ target, courses, instructors, rooms, saving, error, canEditParticipation = false, onCancel, onCancelEvent, onSubmitEvent, onSubmitRule, compact = false, onToggleRepeat }: ScheduleFormProps) {
+export function ScheduleForm({ target, courses, instructors, rooms, saving, error, canEditParticipation = false, onCancel, onCancelEvent, onSubmitEvent, onSubmitRule, compact = false, onToggleRepeat, onDraftChange }: ScheduleFormProps) {
   const isRule = target.kind === 'rule-create' || target.kind === 'rule-edit'
   const isEditing = target.kind === 'event-edit' || target.kind === 'rule-edit'
   const [validationError, setValidationError] = useState<string | null>(null)
-  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(target.kind === 'rule-edit' ? [target.rule.dia_semana] : [])
+  // Al crear un horario desde un día del calendario, ese día ya viene marcado.
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(target.kind === 'rule-edit' ? [target.rule.dia_semana]
+    : target.kind === 'rule-create' && target.date ? [((new Date(`${target.date}T12:00:00`).getDay() + 6) % 7) + 1] : [])
+  const createStartTime = target.kind === 'event-create' || target.kind === 'rule-create' ? target.startTime : undefined
   const currentEvent = target.kind === 'event-edit' ? target.event : null
   const currentEventSpansDates = Boolean(currentEvent && currentEvent.fecha_hora.slice(0, 10) !== currentEvent.fecha_hora_fin.slice(0, 10))
   const currentRule = target.kind === 'rule-edit' ? target.rule : null
@@ -72,6 +80,21 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     instructor.activo !== false ||
     (currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
   )
+
+  const formRef = useRef<HTMLFormElement>(null)
+  function reportDraft() {
+    if (!onDraftChange || !formRef.current) return
+    const data = new FormData(formRef.current)
+    const course = courses.find((item) => entityKey(item.id_curso) === String(data.get('courseId')))
+    const startTime = String(data.get('startTime') ?? '')
+    const endTime = String(data.get('endTime') ?? '')
+    if (!startTime || !endTime || endTime <= startTime) { onDraftChange(null); return }
+    onDraftChange(isRule
+      ? { weekdays: selectedWeekdays, startTime, endTime, title: course?.nombre ?? 'Nueva clase' }
+      : { date: String(data.get('sessionDate') ?? ''), startTime, endTime, title: course?.nombre ?? 'Nueva clase' })
+  }
+  // Al abrir, al marcar días y al cambiar de clase suelta a horario, se vuelve a dibujar.
+  useEffect(reportDraft, [selectedWeekdays, isRule]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleWeekday(weekday: number) {
     setSelectedWeekdays((selected) => selected.includes(weekday)
@@ -142,7 +165,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
   }
 
   return (
-    <form className="grid gap-5" onSubmit={submit}>
+    <form ref={formRef} className="grid gap-5" onSubmit={submit} onInput={reportDraft} onChange={reportDraft}>
       <div>
         <h2 className="m-0 text-xl font-bold text-ink">
           {target.kind === 'event-edit' ? 'Editar clase' : target.kind === 'rule-edit' ? 'Editar horario habitual' : 'Programar clase'}
@@ -180,7 +203,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
 
         {isRule ? (
           <>
-            <fieldset className="grid gap-2 border-0 p-0 sm:col-span-2 xl:col-span-3">
+            <fieldset className={`grid gap-2 border-0 p-0 ${compact ? '' : 'sm:col-span-2 xl:col-span-3'}`}>
               <legend className="mb-2 text-sm font-bold text-muted">Días de la semana</legend>
               <div className="flex flex-wrap gap-2">
                 {weekdays.map((day) => {
@@ -196,11 +219,11 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
             </fieldset>
             <label className={labelClass}>
               Hora de inicio
-              <input className={inputClass} name="startTime" type="time" defaultValue={currentRule?.hora_inicio.slice(0, 5) ?? '18:30'} required />
+              <input className={inputClass} name="startTime" type="time" defaultValue={currentRule?.hora_inicio.slice(0, 5) ?? createStartTime ?? '18:30'} required />
             </label>
             <label className={labelClass}>
               Hora de fin
-              <input className={inputClass} name="endTime" type="time" defaultValue={currentRule?.hora_fin.slice(0, 5) ?? '20:00'} required />
+              <input className={inputClass} name="endTime" type="time" defaultValue={currentRule?.hora_fin.slice(0, 5) ?? defaultEndTime(createStartTime)} required />
             </label>
             <label className={labelClass}>
               Desde

@@ -13,16 +13,17 @@ import {
   type RecurringPayload,
 } from './calendarApi'
 import { calendarErrorMessage } from './calendarErrors'
-import { ScheduleForm, type ScheduleFormTarget } from './ScheduleForm'
+import { ScheduleForm, type ScheduleDraft, type ScheduleFormTarget } from './ScheduleForm'
 
 /**
  * Programar una clase sin salir del calendario (ticket B2, solo en el ordenador): un panel al lado
  * con el formulario corto. «Se repite cada semana» cambia entre clase suelta y horario semanal.
  */
-export function SchedulePanel({ date, startTime, rooms, onClose, onSaved }: {
+export function SchedulePanel({ date, startTime, rooms, onClose, onSaved, onDraftChange }: {
   date: string
   startTime?: string
   rooms: CalendarRoom[]
+  onDraftChange?: (draft: ScheduleDraft | null) => void
   onClose: () => void
   onSaved: (message: string, startAt?: string) => void
 }) {
@@ -59,7 +60,7 @@ export function SchedulePanel({ date, startTime, rooms, onClose, onSaved }: {
     }
   }
 
-  const target: ScheduleFormTarget = repeat ? { kind: 'rule-create', date } : { kind: 'event-create', date, startTime }
+  const target: ScheduleFormTarget = repeat ? { kind: 'rule-create', date, startTime } : { kind: 'event-create', date, startTime }
 
   return (
     <aside className="sticky top-4 grid max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto rounded-panel border border-line bg-paper p-4 shadow-xl" aria-label="Programar clase">
@@ -78,6 +79,7 @@ export function SchedulePanel({ date, startTime, rooms, onClose, onSaved }: {
           compact
           canEditParticipation={canManageSchoolData(user?.role)}
           onToggleRepeat={setRepeat}
+          onDraftChange={onDraftChange}
           onCancel={onClose}
           onSubmitEvent={(_id, payload: EventPayload) => void save(() => createCalendarEvent(payload), 'Clase programada.', payload.startAt)}
           onSubmitRule={(_id, payload: RecurringPayload) => void save(() => createRecurringRules(payload), 'Horario semanal creado: sus clases ya están en el calendario.')}

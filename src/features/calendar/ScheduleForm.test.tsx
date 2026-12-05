@@ -83,6 +83,8 @@ describe('ScheduleForm', () => {
       />,
     )
 
+    // El día de la fecha de partida (24-oct-2026, sábado) ya viene marcado; se añade el martes.
+    expect((screen.getByLabelText('Sábado') as HTMLInputElement).checked).toBe(true)
     await user.click(screen.getByText('Martes'))
     const limit = screen.getByLabelText('Límite de plazas de alumno')
     expect((limit as HTMLInputElement).disabled).toBe(true)
@@ -92,7 +94,7 @@ describe('ScheduleForm', () => {
     await user.click(screen.getByRole('button', { name: 'Programar horario' }))
 
     expect(onSubmitRule).toHaveBeenCalledWith(null, expect.objectContaining({
-      weekdays: [2],
+      weekdays: [2, 6],
       participantLimit: 12,
       showAttendeeCount: false,
     }))

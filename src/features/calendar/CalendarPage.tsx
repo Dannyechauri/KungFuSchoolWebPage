@@ -47,6 +47,7 @@ import type { CalendarNavigationState, CalendarPageState, CalendarView } from '.
 import { dayEvents, eventColor, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
 import { MobileAgenda, MobileMonth } from './MobileCalendar'
 import { SchedulePanel } from './SchedulePanel'
+import type { ScheduleDraft } from './ScheduleForm'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
 
@@ -190,7 +191,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
   )
 }
 
-function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEvent, onCreateEvent, mobile }: {
+function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEvent, onCreateEvent, mobile, draft }: {
   events: CalendarEvent[]
   weekKeys: string[]
   instructorId?: number | null
@@ -198,9 +199,16 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
   onSelectEvent: (event: CalendarEvent) => void
   onCreateEvent?: (day: string, time: string) => void
   mobile: boolean
+  /** La clase que se está programando en el panel, dibujada destacada (ticket B2). */
+  draft?: ScheduleDraft | null
 }) {
+  const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+  const draftOn = (day: string, index: number) => Boolean(draft && (draft.date ? draft.date === day : draft.weekdays?.includes(index + 1)))
   const singleDayEvents = events.filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
-  const allTimes = singleDayEvents.flatMap((event) => [minutesOfDateTime(event.fecha_hora), minutesOfDateTime(event.fecha_hora_fin)])
+  const allTimes = [
+    ...singleDayEvents.flatMap((event) => [minutesOfDateTime(event.fecha_hora), minutesOfDateTime(event.fecha_hora_fin)]),
+    ...(draft ? [toMinutes(draft.startTime), toMinutes(draft.endTime)] : []),
+  ]
   // Solo el tramo con clases (de 9 a 21 si no hay ninguna), como mucho de 8:00 a 22:00.
   const firstHour = allTimes.length ? Math.max(8, Math.min(...allTimes.map((minutes) => Math.floor(minutes / 60)))) : 9
   const lastHour = allTimes.length ? Math.min(22, Math.max(...allTimes.map((minutes) => Math.ceil(minutes / 60)))) : 21
@@ -267,7 +275,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                 <span key={hour} className="absolute right-2 -translate-y-1/2" style={{ top: Math.max(6, (hour * 60 - startMinute) * pixelsPerMinute) }}>{String(hour).padStart(2, '0')}:00</span>
               ))}
             </div>
-            {weekKeys.map((day) => {
+            {weekKeys.map((day, dayIndex) => {
               const laidOut = layoutDayEvents(events, day)
               const today = day === madridNowParts().date
               return (
@@ -312,7 +320,17 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                       </div>
                     )
                   })}
-                  {!dayEvents(events, day).length ? <span className="absolute left-2 top-3 text-xs text-muted">Sin actividades</span> : null}
+                  {draft && draftOn(day, dayIndex) ? (
+                    <div
+                      className="pointer-events-none absolute inset-x-1 z-10 grid content-start gap-0.5 overflow-hidden rounded-soft border-2 border-dashed border-red bg-red/12 p-1.5 text-red-dark shadow-lg ring-4 ring-red/10"
+                      style={{ top: (Math.max(startMinute, toMinutes(draft.startTime)) - startMinute) * pixelsPerMinute, height: Math.max(18, (Math.min(endMinute, toMinutes(draft.endTime)) - Math.max(startMinute, toMinutes(draft.startTime))) * pixelsPerMinute) }}
+                      aria-label={`Nueva clase: ${draft.title}, ${draft.startTime}–${draft.endTime}`}
+                    >
+                      <strong lang="es" className="line-clamp-2 text-xs leading-4 [overflow-wrap:normal] hyphens-auto">{draft.title}</strong>
+                      <span className="text-[0.65rem] font-bold">{draft.startTime}–{draft.endTime}</span>
+                    </div>
+                  ) : null}
+                  {!dayEvents(events, day).length && !(draft && draftOn(day, dayIndex)) ? <span className="absolute left-2 top-3 text-xs text-muted">Sin actividades</span> : null}
                 </div>
               )
             })}
@@ -358,6 +376,13 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const [upcomingDays, setUpcomingDays] = useState(30)
   const [schedulePanel, setSchedulePanel] = useState<{ date: string; startTime?: string } | null>(null)
   const [panelNotice, setPanelNotice] = useState<string | null>(null)
+  const [draft, setDraft] = useState<ScheduleDraft | null>(null)
+  // La vista previa sigue al día elegido: si es de otra semana, el calendario salta a ella.
+  useEffect(() => {
+    if (!draft?.date || view !== 'week') return
+    const target = startOfWeek(dateFromKey(draft.date))
+    if (dateKey(target) !== dateKey(weekDate)) setWeekDate(target)
+  }, [draft?.date, view]) // eslint-disable-line react-hooks/exhaustive-deps
   // Filtros de Actividades (ticket B2): buscador, instructor y tipo; las fechas usan upcomingDays.
   const [search, setSearch] = useState('')
   const [instructorFilter, setInstructorFilter] = useState('')
@@ -909,7 +934,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
       ) : view === 'week' ? (
         <PanelCard className="mt-4 p-3">
           <h2 className="sr-only">Semana</h2>
-          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando actividades…</p> : <WeekSchedule mobile={mobile} events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
+          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando actividades…</p> : <WeekSchedule mobile={mobile} draft={schedulePanel ? draft : null} events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
         </PanelCard>
       ) : view === 'month' ? (
         <PanelCard className="mt-5 w-full overflow-x-auto overflow-y-clip p-4 md:p-5">
@@ -982,9 +1007,11 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             date={schedulePanel.date}
             startTime={schedulePanel.startTime}
             rooms={rooms}
-            onClose={() => setSchedulePanel(null)}
+            onDraftChange={setDraft}
+            onClose={() => { setSchedulePanel(null); setDraft(null) }}
             onSaved={(message, startAt) => {
               setSchedulePanel(null)
+              setDraft(null)
               setPanelNotice(message)
               if (startAt) setWeekDate(startOfWeek(dateFromKey(startAt.slice(0, 10))))
               setEventsVersion((version) => version + 1)

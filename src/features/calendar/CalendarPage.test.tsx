@@ -508,6 +508,12 @@ describe('CalendarPage', () => {
     expect((within(panel).getByLabelText('Día') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
     expect((within(panel).getByLabelText('Hora de inicio') as HTMLInputElement).value).toBe('18:30')
     expect(within(panel).getByRole('switch')).toBeTruthy()
+    // Vista previa en la semana: aparece con el curso y las horas, y se mueve al cambiarlas.
+    expect(await screen.findByLabelText('Nueva clase: Clase diaria, 18:30–20:00')).toBeTruthy()
+    const start = within(panel).getByLabelText('Hora de inicio')
+    await user.clear(start)
+    await user.type(start, '17:00')
+    expect(await screen.findByLabelText('Nueva clase: Clase diaria, 17:00–20:00')).toBeTruthy()
     await user.click(within(panel).getByRole('button', { name: 'Programar clase' }))
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]).toMatchObject({ courseId: 1, instructorId: 7, roomId: 3 })
