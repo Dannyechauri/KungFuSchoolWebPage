@@ -26,6 +26,7 @@ const tables: Record<string, unknown[]> = {
   grados: [
     { id_grado: '1', nombre: 'Cinturón amarillo', color_cinturon: 'Amarillo', id_estilo: '1', orden_grado: 1 },
     { id_grado: '2', nombre: 'Cinturón verde', color_cinturon: 'Verde', id_estilo: '2', orden_grado: 3 },
+    { id_grado: '3', nombre: 'Cinturón naranja', color_cinturon: 'Naranja', id_estilo: '1', orden_grado: 2 },
   ],
   estilos: [{ id_estilo: '1', nombre: 'Hung Gar' }, { id_estilo: '2', nombre: 'Shaolin Norte' }],
   formas: [
@@ -46,8 +47,8 @@ function mockApi() {
     calls.push({ url, init })
     const table = /^\/api\/database\/tables\/([a-z_]+)\/rows/u.exec(url)?.[1]
     if (table) return json(tables[table] ?? [])
-    if (url === '/api/database/students/pending-validations') {
-      return json([{ id_alumno: '10', alumno: 'Marc Soler', id_forma: '101', forma: 'Fu Pao', id_estilo: '1', estilo: 'Hung Gar', fecha_actualizacion: '2026-12-01' }])
+    if (url === '/api/database/students/exam-ready') {
+      return json([{ id_alumno: '10', alumno: 'Marc Soler', grado: 'Cinturón amarillo', id_grado_siguiente: '3', grado_siguiente: 'Cinturón naranja', formas: 2 }])
     }
     if (url === '/api/database/students/10/known-forms' && init?.method === 'POST') return json({ added: JSON.parse(String(init.body)).formIds, alreadyKnown: [] })
     if (url === '/api/database/students/10/known-forms') {
@@ -85,7 +86,9 @@ describe('Alumnos y Gestión', () => {
       expect.stringContaining('Aina Puig'), expect.stringContaining('Marc Soler'),
     ])
     expect(screen.queryByText('Baja Antigua')).toBeNull()
-    expect(screen.queryByText(/Para validar/u)).toBeNull()
+    // El instructor ve arriba a los listos para examen, y la etiqueta en la lista.
+    expect(screen.getByText('Listos para examen · 1')).toBeTruthy()
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('Listo para examen · Cinturón naranja')
 
     await user.click(screen.getByRole('button', { name: 'Hung Gar · 1' }))
     expect(within(list).getAllByRole('link')).toHaveLength(1)
@@ -94,26 +97,34 @@ describe('Alumnos y Gestión', () => {
     expect(within(screen.getByRole('list', { name: 'Lista de alumnos' })).getByRole('link').getAttribute('href')).toBe('/alumnos/11')
   })
 
-  it('en Gestión › Alumnos, el admin ve cuántas formas tiene cada uno por validar', async () => {
+  it('en Gestión › Alumnos, el admin ve la etiqueta de listo para examen (el apartado está en Gestión)', async () => {
     mockApi()
     renderAt(admin, '/gestion/alumnos')
     const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
-    expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('1 por validar')
+    await waitFor(() => expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('Listo para examen'))
+    expect(screen.queryByText('Listos para examen · 1')).toBeNull()
     expect(within(list).getByRole('link', { name: /Marc Soler/u }).getAttribute('href')).toBe('/gestion/alumnos/10')
   })
 
-  it('en la ficha, el instructor ve «por validar» pero solo el admin puede validar', async () => {
+  it('en la ficha, listo para examen; solo el admin sube de grado al aprobar (y no hay «Validar»)', async () => {
     mockApi()
     renderAt(instructor, '/alumnos/10')
     expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
-    expect(await screen.findByText('100 % · por validar')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Validar' })).toBeNull()
+    expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinturón naranja')
+    expect(screen.queryByText(/validar/u)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Validar|Ha aprobado/u })).toBeNull()
     expect(screen.queryByRole('button', { name: '+ Añadir formas sabidas' })).toBeNull()
     cleanup()
 
-    mockApi()
+    const calls = mockApi()
+    const user = userEvent.setup()
     renderAt(admin, '/gestion/alumnos/10')
-    expect(await screen.findByRole('button', { name: 'Validar' })).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Ha aprobado: subir a Cinturón naranja' }))
+    expect(screen.getByRole('group', { name: 'Confirmar el ascenso' }).textContent).toContain('las formas de su grado quedarán como sabidas')
+    await user.click(screen.getByRole('button', { name: 'Sí, subir de grado' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('¡Ascenso registrado! Marc Soler ya es Cinturón naranja.'))
+    const put = calls.find((call) => call.init?.method === 'PUT')!
+    expect([put.url, JSON.parse(String(put.init?.body))]).toEqual(['/api/database/tables/alumnos/rows/10', { id_grado: '3' }])
   })
 
   it('el selector agrupa las formas por estilo, con el del alumno primero, y añade varias a la vez', async () => {

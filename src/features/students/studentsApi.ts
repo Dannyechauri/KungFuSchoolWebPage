@@ -17,7 +17,8 @@ export type GradeRow = { id_grado: string | number; nombre: string; color_cintur
 export type StyleRow = { id_estilo: string | number; nombre: string }
 export type FormRow = { id_forma: string | number; nombre: string; id_estilo: string | number; descripcion: string | null }
 export type GradeFormRow = { id_grado: string | number; id_forma: string | number; es_opcional: boolean }
-export type PendingValidation = { id_alumno: string; alumno: string; id_forma: string; forma: string; id_estilo: string; estilo: string; fecha_actualizacion: string }
+/** Alumno con todas las formas obligatorias de su grado al 100 % o sabidas, y el grado al que optaría. */
+export type ExamReady = { id_alumno: string; alumno: string; grado: string; id_grado_siguiente: string; grado_siguiente: string; formas: number }
 
 const rows = <T,>(table: string) => apiRequest<T[]>(`/api/database/tables/${table}/rows?limit=500`)
 
@@ -50,9 +51,11 @@ export function removeInstructorStyle(instructorId: string, styleId: string) {
   return apiRequest(`/api/database/tables/instructor_estilo/rows/${encodeURIComponent(`${instructorId},${styleId}`)}`, { method: 'DELETE' })
 }
 
-export const getPendingValidations = () => apiRequest<PendingValidation[]>('/api/database/students/pending-validations')
+export const getExamReady = () => apiRequest<ExamReady[]>('/api/database/students/exam-ready')
+/** El propio alumno: el grado al que optaría si ya tiene todas las formas para el examen. */
+export const getMyExam = () => apiRequest<{ nextGrade: string | null }>('/api/me/exam')
 
-/** Registra formas como sabidas (validar o añadir). Solo admin. */
+/** Registra formas como sabidas (p. ej. lo que alguien ya sabía antes de usar la app). Solo admin. */
 export function addKnownForms(studentId: string, formIds: string[], learnedOn: string) {
   return apiRequest<{ added: string[]; alreadyKnown: string[] }>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms`, {
     method: 'POST',

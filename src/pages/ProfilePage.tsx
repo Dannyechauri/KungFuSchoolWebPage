@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
+import { getMyExam } from '../features/students/studentsApi'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
 import { BeltMark } from '../features/students/BeltMark'
@@ -119,9 +120,9 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
     `Has dejado de marcar ${form.name} como en aprendizaje.`,
   )
 
-  // Al 100 % la forma espera a que la escuela la valide (solo el admin la marca como sabida).
+  // Al 100 % la forma está lista para el examen; pasa a «Sabida» cuando la escuela te sube de grado.
   const full = !form.known && form.learning?.percent === 100
-  const status = form.known ? 'Sabida' : full ? '100 % · por validar' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
+  const status = form.known ? 'Sabida' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
   const statusClass = form.known ? 'bg-gold text-ink' : full ? 'bg-gold/25 text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
 
   return (
@@ -146,7 +147,6 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
           <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
             <div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${form.learning.percent}%` }} />
           </div>
-          {full ? <p className="m-0 text-xs font-bold text-muted">Pendiente de validar por la escuela.</p> : null}
           <details className="text-sm">
             <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar mi avance ›</summary>
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -285,6 +285,7 @@ export function ProfilePage() {
   const [acknowledgingPromotionId, setAcknowledgingPromotionId] = useState<string | null>(null)
   const [achievementsOpen, setAchievementsOpen] = useState(false)
   const closeAchievements = useCallback(() => setAchievementsOpen(false), [])
+  const [examGrade, setExamGrade] = useState<string | null>(null)
   const handleFormChanged = (message: string) => { setNotice(message); setReloadKey((key) => key + 1) }
 
   useEffect(() => {
@@ -307,6 +308,8 @@ export function ProfilePage() {
     apiRequest<Profile>('/api/me/profile')
       .then((loaded) => { if (active) { setProfile(loaded); setLoadError(null) } })
       .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'No se pudo cargar tu ficha.') })
+    // El aviso de examen es un extra: si falla, la ficha se ve igual.
+    getMyExam().then((exam) => { if (active) setExamGrade(exam.nextGrade) }).catch(() => undefined)
     return () => { active = false }
   }, [reloadKey])
 
@@ -390,6 +393,13 @@ export function ProfilePage() {
         </div>
         {features.performance ? <button className="min-h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-bold text-ink hover:brightness-95" type="button" onClick={() => setAchievementsOpen(true)}>Logros</button> : null}
       </PanelCard>
+
+      {examGrade ? (
+        <section className="mt-4 grid gap-1 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-label="Listo para examen">
+          <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">¡Listo para examen!</p>
+          <p className="m-0 text-sm text-ink">Tienes todas las formas obligatorias de tu grado listas para el examen de <strong>{examGrade}</strong>. Cuando lo apruebes, la escuela te subirá de grado y pasarán a «Sabida».</p>
+        </section>
+      ) : null}
 
       {/* 2. Lo que estás aprendiendo, a la vista, con tu avance. */}
       <PanelCard className="mt-4 px-4 pt-4">

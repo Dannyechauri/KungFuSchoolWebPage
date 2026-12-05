@@ -40,7 +40,7 @@ function mockApi(overrides: (url: string, init?: RequestInit) => Response | unde
     if (url.startsWith('/api/database/tables/instructor_estilo/')) return json([{ id_instructor: 7, id_estilo: 1 }])
     if (url.startsWith('/api/database/tables/estilos/')) return json([{ id_estilo: 1, nombre: 'Shaolin Norte' }, { id_estilo: 2, nombre: 'Taiji' }])
     if (url === '/api/calendar/rooms') return json([{ id_sala: 1, nombre: 'Sala principal', activo: true }, { id_sala: 2, nombre: 'Patio', activo: false }])
-    if (url === '/api/database/students/pending-validations') return json([{ id_alumno: '1', alumno: 'Aina', id_forma: '9', forma: 'Tan Tui', id_estilo: '1', estilo: 'Shaolin Norte', fecha_actualizacion: '2026-12-01' }])
+    if (url === '/api/database/students/exam-ready') return json([{ id_alumno: '1', alumno: 'Aina', grado: 'Cinturón blanco', id_grado_siguiente: '2', grado_siguiente: 'Cinturón amarillo', formas: 3 }])
     return json([])
   }))
   return calls
@@ -60,9 +60,8 @@ function renderAt(path: string) {
 }
 
 describe('Gestión por tareas (C2)', () => {
-  it('muestra lo pendiente arriba, las tareas con su recuento y el modo avanzado aparte', async () => {
-    const calls = mockApi()
-    const user = userEvent.setup()
+  it('muestra los listos para examen arriba, las tareas con su recuento y el modo avanzado aparte', async () => {
+    mockApi()
     renderAt('/gestion')
     const tasks = await screen.findByRole('list', { name: 'Tareas de gestión' })
     await waitFor(() => expect(within(tasks).getByRole('link', { name: /Alumnos/u }).textContent).toContain('2 activos · 1 antiguo'))
@@ -72,12 +71,10 @@ describe('Gestión por tareas (C2)', () => {
     expect(within(tasks).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/gestion/alumnos', '/gestion/instructores', '/gestion/cursos', '/gestion/salas'])
     expect(screen.getByRole('link', { name: /Modo avanzado/u }).getAttribute('href')).toBe('/datos')
 
-    expect(screen.getByText('Para validar · 1')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Validar Tan Tui de Aina' }))
-    await waitFor(() => expect(screen.queryByText('Para validar · 1')).toBeNull())
-    const post = calls.find((call) => call.method === 'POST')!
-    expect(post.url).toBe('/api/database/students/1/known-forms')
-    expect(post.body).toEqual({ formIds: ['9'], learnedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) })
+    expect(screen.getByText('Listos para examen · 1')).toBeTruthy()
+    const ready = screen.getByRole('link', { name: /Aina/u })
+    expect(ready.textContent).toContain('Para Cinturón amarillo · 3 formas listas')
+    expect(ready.getAttribute('href')).toBe('/gestion/alumnos/1')
   })
 
   it('Cursos: habituales y especiales por separado, editar en una hoja y crear uno nuevo', async () => {

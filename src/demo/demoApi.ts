@@ -178,7 +178,7 @@ export async function installDemoApi() {
       }
       return json(200, {})
     }
-    // Validar o añadir formas sabidas (admin): pasan a «Ya sabe» y salen de «Para validar».
+    // Añadir formas sabidas (admin): pasan a «Ya sabe».
     const knownForms = /^\/api\/database\/students\/([^/]+)\/known-forms$/u.exec(path)
     if (knownForms && method === 'POST') {
       const studentId = knownForms[1]!
@@ -194,8 +194,6 @@ export async function installDemoApi() {
       }
       const learningPath = `/api/database/students/${studentId}/learning-forms`
       if (Array.isArray(responses[learningPath]?.body)) responses[learningPath]!.body = (responses[learningPath]!.body as { id_forma: unknown }[]).filter((row) => !formIds.includes(String(row.id_forma)))
-      const pending = responses['/api/database/students/pending-validations']
-      if (pending && Array.isArray(pending.body)) pending.body = (pending.body as { id_alumno: unknown; id_forma: unknown }[]).filter((row) => !(String(row.id_alumno) === studentId && formIds.includes(String(row.id_forma))))
       return json(200, { added, alreadyKnown: formIds.filter((id) => !added.includes(id)) })
     }
     const progress = /^\/api\/me\/forms\/([^/]+)\/progress$/u.exec(path)

@@ -57,7 +57,7 @@ for (const role of roles) {
     '/api/auth/me', '/api/calendar/rooms', '/api/calendar/courses', '/api/calendar/instructors',
     '/api/calendar/recurring-rules', '/api/calendar/cancellation-notifications', '/api/calendar/event-notifications',
     '/api/me/profile', '/api/me/promotions', '/api/me/birthdays/today', '/api/database/health', '/api/database/tables',
-    '/api/database/students/pending-validations',
+    '/api/database/students/exam-ready', '/api/me/exam',
   ]) await get(path)
 
   // Todas las clases de -35 a +120 días (el backend admite 93 días por consulta, así que

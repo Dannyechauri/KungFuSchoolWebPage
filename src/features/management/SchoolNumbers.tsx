@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getCalendarEvents, getCalendarInstructors } from '../calendar/calendarApi'
-import { getPendingValidations, getStudents } from '../students/studentsApi'
+import { getExamReady, getStudents } from '../students/studentsApi'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 const localDateTime = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
@@ -17,23 +17,23 @@ function weekRange(now: Date) {
   return [localDateTime(start), localDateTime(end)] as const
 }
 
-type Numbers = { students: number; instructors: number; classes: number; pending: number }
+type Numbers = { students: number; instructors: number; classes: number; ready: number }
 
-/** Fila pequeña de números para el Inicio del admin; «por validar» lleva a Gestión. */
+/** Fila pequeña de números para el Inicio del admin; «listos para examen» lleva a Gestión. */
 export function SchoolNumbers({ now }: { now: Date }) {
   const [numbers, setNumbers] = useState<Numbers | null>(null)
 
   useEffect(() => {
     let active = true
     const [from, to] = weekRange(now)
-    Promise.all([getStudents(), getCalendarInstructors(), getCalendarEvents(from, to, null), getPendingValidations()])
-      .then(([students, instructors, events, pending]) => {
+    Promise.all([getStudents(), getCalendarInstructors(), getCalendarEvents(from, to, null), getExamReady()])
+      .then(([students, instructors, events, ready]) => {
         if (!active) return
         setNumbers({
           students: students.filter((student) => student.activo).length,
           instructors: instructors.filter((instructor) => instructor.activo !== false).length,
           classes: events.filter((event) => event.activo).length,
-          pending: pending.length,
+          ready: ready.length,
         })
       })
       // Los números son un extra: si fallan, el resto del Inicio sigue funcionando.
@@ -50,8 +50,8 @@ export function SchoolNumbers({ now }: { now: Date }) {
       <div className={`${cell} border-line bg-paper`}><b className={value}>{numbers.students}</b><span className={label}>alumnos</span></div>
       <div className={`${cell} border-line bg-paper`}><b className={value}>{numbers.instructors}</b><span className={label}>instructores</span></div>
       <div className={`${cell} border-line bg-paper`}><b className={value}>{numbers.classes}</b><span className={label}>clases esta semana</span></div>
-      <Link className={`${cell} ${numbers.pending ? 'border-transparent bg-gold/20' : 'border-line bg-paper'}`} to="/gestion">
-        <b className={value}>{numbers.pending}</b><span className={label}>por validar ›</span>
+      <Link className={`${cell} ${numbers.ready ? 'border-transparent bg-gold/20' : 'border-line bg-paper'}`} to="/gestion">
+        <b className={value}>{numbers.ready}</b><span className={label}>listos para examen ›</span>
       </Link>
     </div>
   )

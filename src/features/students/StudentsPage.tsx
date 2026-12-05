@@ -3,15 +3,16 @@ import { Link } from 'react-router'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { ExamReadyList } from '../management/ExamReadyList'
 import { BeltMark } from './BeltMark'
 import {
   getGrades,
-  getPendingValidations,
+  getExamReady,
   getStudents,
   getStyles,
   key,
   type GradeRow,
-  type PendingValidation,
+  type ExamReady,
   type StudentRow,
   type StyleRow,
 } from './studentsApi'
@@ -20,13 +21,13 @@ const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacriti
 
 /**
  * «Alumnos» (instructor) y «Gestión» (admin): una línea por alumno con el color de su cinturón,
- * buscador y filtro por estilo. En Gestión muestra cuántas formas tiene cada uno por validar.
+ * buscador y filtro por estilo. Marca a los listos para examen (y el instructor los ve arriba).
  */
 export function StudentsPage({ management = false }: { management?: boolean }) {
   const [students, setStudents] = useState<StudentRow[] | null>(null)
   const [grades, setGrades] = useState<GradeRow[]>([])
   const [styles, setStyles] = useState<StyleRow[]>([])
-  const [pending, setPending] = useState<PendingValidation[]>([])
+  const [ready, setReady] = useState<ExamReady[]>([])
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [styleId, setStyleId] = useState<string | null>(null)
@@ -36,13 +37,13 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
 
   useEffect(() => {
     let active = true
-    Promise.all([getStudents(), getGrades(), getStyles(), management ? getPendingValidations() : Promise.resolve([])])
-      .then(([loadedStudents, loadedGrades, loadedStyles, loadedPending]) => {
+    Promise.all([getStudents(), getGrades(), getStyles(), getExamReady().catch(() => [] as ExamReady[])])
+      .then(([loadedStudents, loadedGrades, loadedStyles, loadedReady]) => {
         if (!active) return
         setStudents(loadedStudents)
         setGrades(loadedGrades)
         setStyles(loadedStyles)
-        setPending(loadedPending)
+        setReady(loadedReady)
         setError(null)
       })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
@@ -55,11 +56,7 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
     const grade = gradeById.get(key(student.id_grado))
     return key(grade?.id_estilo ?? student.id_estilo_principal)
   }
-  const pendingByStudent = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of pending) counts.set(item.id_alumno, (counts.get(item.id_alumno) ?? 0) + 1)
-    return counts
-  }, [pending])
+  const readyById = useMemo(() => new Map(ready.map((item) => [item.id_alumno, item.grado_siguiente])), [ready])
 
   const active = useMemo(() => (students ?? [])
     .filter((student) => student.activo !== former)
@@ -77,6 +74,9 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
     <section className={`mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0 ${management ? 'pb-20 lg:pb-0' : ''}`}>
       {management ? <BackLink to="/gestion" label="Volver a Gestión" /> : null}
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Alumnos</h1>
+
+      {/* El admin los tiene arriba en Gestión; el instructor, aquí. */}
+      {!management ? <ExamReadyList items={ready} base={base} /> : null}
 
       {error ? (
         <PanelCard className="p-4">
@@ -128,7 +128,7 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
               {shown.map((student) => {
                 const grade = gradeById.get(key(student.id_grado))
                 const style = styleById.get(studentStyle(student))
-                const toValidate = pendingByStudent.get(key(student.id_alumno)) ?? 0
+                const examNext = readyById.get(key(student.id_alumno))
                 return (
                   <li key={key(student.id_alumno)}>
                     <Link className="flex min-h-14 items-center gap-3 py-2 text-ink no-underline" to={`${base}/${key(student.id_alumno)}`}>
@@ -136,8 +136,9 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}</strong>
                         <small className="block truncate text-xs text-muted">
-                          {grade ? grade.nombre : 'Sin grado'}{style ? ` · ${style.nombre}` : ''}{toValidate ? ` · ${toValidate} por validar` : ''}
+                          {grade ? grade.nombre : 'Sin grado'}{style ? ` · ${style.nombre}` : ''}
                         </small>
+                        {examNext ? <small className="mt-0.5 inline-block rounded-full bg-gold/25 px-2 py-px text-[0.7rem] font-bold text-ink">Listo para examen · {examNext}</small> : null}
                       </span>
                       <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
                     </Link>

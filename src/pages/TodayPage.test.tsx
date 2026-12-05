@@ -150,7 +150,7 @@ describe('TodayPage', () => {
       if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
       if (url.startsWith('/api/database/tables/alumnos/')) return json([{ id_alumno: 1, nombre: 'A', activo: true }, { id_alumno: 2, nombre: 'B', activo: true }, { id_alumno: 3, nombre: 'C', activo: false }])
       if (url === '/api/calendar/instructors') return json([{ id_instructor: 7, nombre: 'Marta Serra', activo: true }])
-      if (url === '/api/database/students/pending-validations') return json([{ id_alumno: '1', id_forma: '9' }])
+      if (url === '/api/database/students/exam-ready') return json([{ id_alumno: '1', alumno: 'A', grado: 'Blanco', id_grado_siguiente: '2', grado_siguiente: 'Amarillo', formas: 3 }])
       return json([])
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -160,7 +160,7 @@ describe('TodayPage', () => {
     expect(numbers.textContent).toContain('2alumnos')
     expect(numbers.textContent).toContain('1instructores')
     expect(numbers.textContent).toContain('3clases esta semana')
-    expect(screen.getByRole('link', { name: /por validar/u }).getAttribute('href')).toBe('/gestion')
+    expect(screen.getByRole('link', { name: /listos para examen/u }).getAttribute('href')).toBe('/gestion')
 
     // Todas las clases de hoy, también las que el instructor aún no ha aceptado, con cuántos vienen.
     const today = await screen.findByRole('list', { name: 'Clases de hoy' })
@@ -171,6 +171,18 @@ describe('TodayPage', () => {
     expect(screen.queryByRole('button', { name: 'Apuntarme' })).toBeNull()
     expect(screen.getByText('Taiji para todos')).toBeTruthy()
     // El admin no es alumno: no se piden sus avisos de ascenso ni de cancelación.
-    expect(fetchMock.mock.calls.some(([url]) => url === '/api/me/promotions' || url === '/api/calendar/cancellation-notifications')).toBe(false)
+    expect(fetchMock.mock.calls.some(([url]) => ['/api/me/promotions', '/api/calendar/cancellation-notifications', '/api/me/exam'].includes(url))).toBe(false)
+  })
+
+  it('avisa al alumno de que está listo para examen y le lleva a Mi ficha', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/me/exam') return json({ nextGrade: 'Cinturón verde' })
+      if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
+      return json([])
+    }))
+    renderToday(student)
+    const notice = await screen.findByRole('link', { name: /Listo para examen/u })
+    expect(notice.textContent).toContain('examen de Cinturón verde')
+    expect(notice.getAttribute('href')).toBe('/mi-ficha')
   })
 })
