@@ -133,7 +133,7 @@ export function AppLayout() {
         }}
       >
         <div className="flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8">
-          <img className="size-11 shrink-0 object-contain lg:size-14" src="/logo-instituto-wushu.png" alt="Instituto de Wushu de Barcelona" />
+          <img className="size-11 shrink-0 object-contain lg:size-14" src={`${import.meta.env.BASE_URL}logo-instituto-wushu.png`} alt="Instituto de Wushu de Barcelona" />
           <div className="min-w-0 flex-1">
             {/* En la pantalla principal (Hoy, o Inicio del admin), el nombre de la escuela en dos líneas,
                 como en la barra lateral del ordenador; en el resto, el nombre de la sección. */}
