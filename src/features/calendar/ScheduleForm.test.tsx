@@ -21,7 +21,7 @@ describe('ScheduleForm', () => {
       />,
     )
 
-    expect((screen.getByLabelText('Fecha de la sesión') as HTMLInputElement).value).toBe('2026-10-24')
+    expect((screen.getByLabelText('Día') as HTMLInputElement).value).toBe('2026-10-24')
     expect((screen.getByLabelText('Hora de inicio') as HTMLInputElement).value).toBe('19:00')
     expect((screen.getByLabelText('Hora de fin') as HTMLInputElement).value).toBe('20:30')
   })
@@ -44,14 +44,14 @@ describe('ScheduleForm', () => {
       />,
     )
 
-    expect(screen.getByLabelText('Fecha de la sesión')).toBeTruthy()
+    expect(screen.getByLabelText('Día')).toBeTruthy()
     expect(screen.queryByLabelText('Fecha de fin')).toBeNull()
-    await user.type(screen.getByLabelText('Descripción del evento'), 'Traer protecciones.')
+    await user.type(screen.getByLabelText('Descripción'), 'Traer protecciones.')
     await user.clear(screen.getByLabelText('Hora de inicio'))
     await user.type(screen.getByLabelText('Hora de inicio'), '10:00')
     await user.clear(screen.getByLabelText('Hora de fin'))
     await user.type(screen.getByLabelText('Hora de fin'), '13:00')
-    await user.click(screen.getByRole('button', { name: 'Añadir a la agenda' }))
+    await user.click(screen.getByRole('button', { name: 'Programar clase' }))
 
     expect(onSubmitEvent).toHaveBeenCalledWith(null, {
       courseId: 1,
@@ -89,7 +89,7 @@ describe('ScheduleForm', () => {
     await user.click(screen.getByLabelText('Sin límite de participantes'))
     await user.type(limit, '12')
     await user.click(screen.getByLabelText('Mostrar a los alumnos cuántos asisten'))
-    await user.click(screen.getByRole('button', { name: 'Crear horario habitual' }))
+    await user.click(screen.getByRole('button', { name: 'Programar horario' }))
 
     expect(onSubmitRule).toHaveBeenCalledWith(null, expect.objectContaining({
       weekdays: [2],

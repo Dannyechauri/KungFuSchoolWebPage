@@ -486,11 +486,15 @@ describe('CalendarPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/1/restore', expect.objectContaining({ method: 'POST' }))
   })
 
-  it('abre la creación al hacer clic en un hueco libre y conserva día y hora', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+  it('en el ordenador, un hueco abre el panel de programar con su día y hora, y al guardar se actualiza', async () => {
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/calendar/rooms') return jsonResponse([{ id_sala: 3, nombre: 'Sala Multiusos', activo: true }])
       if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
       if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url === '/api/calendar/courses') return jsonResponse([{ id_curso: 1, nombre: 'Clase diaria', tema: 'Base', descripcion: null, tipo_curso: 'HABITUAL' }])
+      if (url === '/api/calendar/instructors') return jsonResponse([{ id_instructor: 7, nombre: 'Marta Serra', activo: true }])
+      if (url === '/api/calendar/events' && init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return jsonResponse({ id_curso_agendado: 99 }) }
       if (url.startsWith('/api/calendar/events?')) return jsonResponse([])
       throw new Error(`Ruta inesperada: ${url}`)
     }))
@@ -499,9 +503,16 @@ describe('CalendarPage', () => {
 
     const availableSlots = await screen.findAllByRole('button', { name: /Crear actividad el .* a las 18:30/u }, { timeout: 3000 })
     await user.click(availableSlots[0]!)
-
-    const state = JSON.parse(screen.getByTestId('navigation-state').textContent ?? '{}') as { createEventAt: string }
-    expect(state.createEventAt).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/u)
+    const panel = await screen.findByRole('complementary', { name: 'Programar clase' })
+    expect(screen.queryByTestId('navigation-state')).toBeNull()
+    expect((within(panel).getByLabelText('Día') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
+    expect((within(panel).getByLabelText('Hora de inicio') as HTMLInputElement).value).toBe('18:30')
+    expect(within(panel).getByRole('switch')).toBeTruthy()
+    await user.click(within(panel).getByRole('button', { name: 'Programar clase' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({ courseId: 1, instructorId: 7, roomId: 3 })
+    expect((await screen.findByRole('status')).textContent).toBe('Clase programada.')
+    expect(screen.queryByRole('complementary', { name: 'Programar clase' })).toBeNull()
   })
 
   it('no ofrece huecos de creación a los alumnos', async () => {

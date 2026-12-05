@@ -46,6 +46,7 @@ import {
 import type { CalendarNavigationState, CalendarPageState, CalendarView } from './calendarNavigation'
 import { dayEvents, eventColor, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
 import { MobileAgenda, MobileMonth } from './MobileCalendar'
+import { SchedulePanel } from './SchedulePanel'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
 
@@ -141,15 +142,19 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
       >
         {narrow ? (
           // Varias a la misma hora: solo el nombre, sin partir palabras; la hora, al pasar el ratón.
-          <strong className={`block line-clamp-3 text-[0.68rem] leading-[0.85rem] [overflow-wrap:normal] hyphens-auto ${!event.activo ? 'line-through' : ''}`} lang="es">{event.curso_nombre}</strong>
+          // Si la columna no da para el nombre, solo la hora (el nombre sale al pasar el ratón).
+          <>
+            <strong className={`hidden text-[0.68rem] leading-[0.85rem] [overflow-wrap:normal] hyphens-auto @min-[4.5rem]:line-clamp-3 ${!event.activo ? 'line-through' : ''}`} lang="es">{event.curso_nombre}</strong>
+            <span className={`hidden overflow-hidden text-[0.6rem] font-black whitespace-nowrap @min-[2.6rem]:block @min-[4.5rem]:hidden ${!event.activo ? 'line-through' : ''}`}>{formatTime(event.fecha_hora)}</span>
+          </>
         ) : compactLabel ? (
           <span className={`block truncate font-black ${duration < 22 ? 'text-[0.6rem] leading-3' : 'text-[0.68rem] leading-4'} ${!event.activo ? 'line-through' : ''}`}>
             {eventTimeRange(event)} · {event.curso_nombre}
           </span>
         ) : (
           <>
-            <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{eventTimeRange(event)}</span>
-            <strong className={`mt-0.5 block ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
+            <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{compact ? formatTime(event.fecha_hora) : eventTimeRange(event)}</span>
+            <strong lang="es" className={`mt-0.5 block [overflow-wrap:normal] hyphens-auto ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
         {!compact ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
@@ -300,7 +305,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                       width: `calc(${100 / laneCount}% - 6px)`,
                     }
                     return (
-                      <div key={entityKey(event.id_curso_agendado)} className="absolute z-[2] has-[[aria-expanded=true]]:z-20" style={style}>
+                      <div key={entityKey(event.id_curso_agendado)} className="@container absolute z-[2]" style={style}>
                         <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} compact narrow={laneCount > 1} showTooltip={laneCount > 1 || end - start < 55} />
                       </div>
                     )
@@ -349,6 +354,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   // En Actividades, de serie solo lo tuyo: a lo que vas o lo que das.
   const [mineOnly, setMineOnly] = useState(true)
   const [upcomingDays, setUpcomingDays] = useState(30)
+  const [schedulePanel, setSchedulePanel] = useState<{ date: string; startTime?: string } | null>(null)
+  const [panelNotice, setPanelNotice] = useState<string | null>(null)
   // Filtros de Actividades (ticket B2): buscador, instructor y tipo; las fechas usan upcomingDays.
   const [search, setSearch] = useState('')
   const [instructorFilter, setInstructorFilter] = useState('')
@@ -565,7 +572,19 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     }
   }, [range, selectedRoomId, eventsRequestKey])
 
+  // En el ordenador, crear una clase abre el panel de al lado; editar y el móvil, la página de siempre.
   function openManagement(event?: CalendarEvent, createEventAt?: string) {
+    if (!mobile && !event) {
+      setSelectedDate(null)
+      closeEvent()
+      setPanelNotice(null)
+      setSchedulePanel({ date: createEventAt?.slice(0, 10) ?? today.date, startTime: createEventAt?.slice(11, 16) })
+      return
+    }
+    openManagementPage(event, createEventAt)
+  }
+
+  function openManagementPage(event?: CalendarEvent, createEventAt?: string) {
     setSelectedDate(null)
     closeEvent()
     const calendarState: CalendarPageState = {
@@ -840,6 +859,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
         </div>
       ) : null}
+      {panelNotice ? <p className="mt-3 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{panelNotice}</p> : null}
       {joinError ? <p className="mt-3 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{joinError}</p> : null}
 
       {eventsError ? (
@@ -849,6 +869,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         </PanelCard>
       ) : null}
 
+      <div className={schedulePanel && !mobile ? 'mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
+      <div className="min-w-0">
       {mobile ? (
         <div className="mt-4">
           {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando clases…</p> : view === 'month' ? (
@@ -944,6 +966,25 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           )}
         </PanelCard>
       )}
+      </div>
+      {schedulePanel && !mobile ? (
+        <div className="grid gap-2">
+          <SchedulePanel
+            date={schedulePanel.date}
+            startTime={schedulePanel.startTime}
+            rooms={rooms}
+            onClose={() => setSchedulePanel(null)}
+            onSaved={(message, startAt) => {
+              setSchedulePanel(null)
+              setPanelNotice(message)
+              if (startAt) setWeekDate(startOfWeek(dateFromKey(startAt.slice(0, 10))))
+              setEventsVersion((version) => version + 1)
+            }}
+          />
+          <button className="justify-self-start text-sm font-bold text-muted underline" type="button" onClick={() => openManagementPage()}>Ver y editar los horarios semanales</button>
+        </div>
+      ) : null}
+      </div>
 
       {selectedDate ? (
         <div className="fixed inset-0 z-20 grid place-items-center bg-ink/55 p-4" role="presentation" onClick={() => setSelectedDate(null)}>
