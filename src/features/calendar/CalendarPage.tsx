@@ -509,6 +509,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     ? events.find((event) => entityKey(event.id_curso_agendado) === entityKey(selectedEvent.id_curso_agendado)) ?? selectedEvent
     : null
   const shownEventKey = shownEvent ? entityKey(shownEvent.id_curso_agendado) : ''
+  const sideDetail = activities && !mobile && Boolean(shownEvent)
   const editScope = shownEvent && editing?.eventKey === shownEventKey ? editing.scope : null
   const shownNotice = shownEvent && eventNotice?.eventKey === shownEventKey ? eventNotice.text : null
   const instructorId = user?.instructorId ?? null
@@ -678,7 +679,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const noticesAreCurrent = notificationOwnerId === (user?.studentId ?? null)
 
   return (
-    <section className="w-full">
+    <section className={`w-full ${sideDetail ? 'lg:pr-[25rem]' : ''}`}>
       {mobile ? <h1 className="sr-only">{activities ? 'Actividades' : 'Calendario'}</h1> : null}
 
       {notificationError ? <p className="mt-4 text-sm font-bold text-red-dark" role="alert">No se pudieron actualizar los avisos: {notificationError}</p> : null}
@@ -779,7 +780,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             )}
             {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
           </div>
-          <div className={`flex items-center gap-2 ${activities ? 'hidden' : ''}`}>
+          {!activities ? (
+          <div className="flex items-center gap-2">
             <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
@@ -796,6 +798,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
               </div>
             ) : null}
           </div>
+          ) : null}
         </div>
       ) : (
       <div className="flex flex-wrap items-center gap-3">
@@ -814,13 +817,15 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
         )}
         {canManage ? <button className={`${buttonClass} w-full bg-red text-white hover:bg-red-dark sm:w-auto`} type="button" onClick={() => openManagement()}>+ Programar clase</button> : null}
-        <label className={`grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center ${activities ? 'hidden' : ''}`}>
+        {!activities ? (
+        <label className={`grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center`}>
           Filtrar por sala
           <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
             <option value="">Todas las salas</option>
             {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
           </SelectField>
         </label>
+        ) : null}
         {eventsLoading ? <span className="text-sm text-muted" role="status" aria-live="polite">Actualizando…</span> : null}
         {view !== 'upcoming' ? (
           <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
@@ -837,7 +842,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
       {activities ? (
         <div className="mt-3 grid gap-2 lg:mt-4" role="group" aria-label="Filtros de actividades">
           <input className="min-h-11 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar clase, curso o instructor" aria-label="Buscar actividad" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className={`grid grid-cols-2 gap-2 ${sideDetail ? 'xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
             <SelectField aria-label="Fechas" className="min-h-10 text-sm" value={String(upcomingDays)} onChange={(event) => setUpcomingDays(Number(event.target.value))}>
               <option value="7">Esta semana</option>
               <option value="30">Próximos 30 días</option>
@@ -945,7 +950,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
       ) : (
         <PanelCard className="mt-5 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div><h2 className="m-0 text-xl font-bold text-ink">{showMineToggle && mineOnly ? 'Mis próximas clases' : 'Próximas actividades'}</h2><p className="mt-1 text-sm text-muted">Clases y cursos de los próximos 90 días.</p></div>
+            <h2 className="m-0 text-xl font-bold text-ink">{showMineToggle && mineOnly ? 'Mis próximas clases' : 'Próximas clases y cursos'}</h2>
             <span className="rounded-full bg-red/10 px-3 py-1 text-sm font-bold text-red-dark">{listEvents.length}</span>
           </div>
           {!listEvents.length ? <p className="mt-5 text-sm text-muted">{showMineToggle && mineOnly ? 'No tienes clases con estos filtros. Mira «Todas».' : 'No hay clases con estos filtros.'}</p> : (
@@ -1026,15 +1031,16 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         // Móvil: el detalle ocupa, opaco, el hueco entre la cabecera y el menú (que siguen ahí) y se
         // cierra con «‹ Atrás» abajo a la derecha, donde llega el pulgar.
         // Ordenador: ventana centrada (se cierra con × o tocando fuera).
-        <div className={mobile ? 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
-          <div className={mobile ? 'w-full' : 'w-full max-w-2xl'} role="dialog" aria-modal={!mobile} aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
+        // Actividades en el ordenador: el detalle, en una columna a la derecha de la lista (ticket B2).
+        <div className={mobile ? 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas' : sideDetail ? 'fixed top-6 right-6 bottom-6 z-30 w-[24rem]' : 'fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4'} role="presentation" onClick={mobile ? undefined : closeEvent}>
+          <div className={mobile ? 'w-full' : sideDetail ? 'h-full' : 'w-full max-w-2xl'} role="dialog" aria-modal={!mobile && !sideDetail} aria-labelledby="selected-event-title" onClick={(event) => event.stopPropagation()}>
             {mobile ? (
               <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30" type="button" onClick={closeEvent}>
                 <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
                 Atrás
               </button>
             ) : null}
-            <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
+            <PanelCard className={mobile ? 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!' : sideDetail ? 'h-full overflow-y-auto p-5 shadow-xl' : 'max-h-[88vh] overflow-y-auto p-5 shadow-xl md:p-6'}>
               <span className={`block h-1.5 rounded-full ${eventColor(shownEvent).marker} ${shownEvent.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
