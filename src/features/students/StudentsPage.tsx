@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
+import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { ExamReadyList } from '../management/ExamReadyList'
 import { BeltMark } from './BeltMark'
@@ -24,6 +25,7 @@ const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacriti
  * buscador y filtro por estilo. Marca a los listos para examen (y el instructor los ve arriba).
  */
 export function StudentsPage({ management = false }: { management?: boolean }) {
+  const { user } = useAuth()
   const [students, setStudents] = useState<StudentRow[] | null>(null)
   const [grades, setGrades] = useState<GradeRow[]>([])
   const [styles, setStyles] = useState<StyleRow[]>([])
@@ -74,6 +76,22 @@ export function StudentsPage({ management = false }: { management?: boolean }) {
     <section className={`mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0 ${management ? 'pb-20 lg:pb-0' : ''}`}>
       {management ? <BackLink to="/gestion" label="Volver a Gestión" /> : null}
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Alumnos</h1>
+
+      {/* El instructor también es alumno: su ficha, la primera (ticket C3). */}
+      {!management && user?.studentId ? (() => {
+        const me = (students ?? []).find((student) => key(student.id_alumno) === key(user.studentId))
+        const myGrade = me ? gradeById.get(key(me.id_grado)) : undefined
+        return (
+          <Link className="flex min-h-14 items-center gap-3 rounded-soft bg-gold/15 px-4 py-2 text-ink no-underline" to="/mi-ficha">
+            <BeltMark color={myGrade?.color_cinturon} className="size-4 ring-1 ring-ink/15" />
+            <span className="min-w-0 flex-1">
+              <strong className="block truncate text-sm">Tu ficha{me ? ` · ${me.nombre}` : ''}</strong>
+              <small className="block truncate text-xs text-muted">{myGrade ? `${myGrade.nombre} · ` : ''}tus formas y avisos</small>
+            </span>
+            <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
+          </Link>
+        )
+      })() : null}
 
       {/* El admin los tiene arriba en Gestión; el instructor, aquí. */}
       {!management ? <ExamReadyList items={ready} base={base} /> : null}

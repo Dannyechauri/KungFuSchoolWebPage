@@ -141,10 +141,10 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     <form className="grid gap-5" onSubmit={submit}>
       <div>
         <h2 className="m-0 text-xl font-bold text-ink">
-          {target.kind === 'event-edit' ? 'Editar sesión' : target.kind === 'rule-edit' ? 'Editar horario habitual' : 'Programar actividad'}
+          {target.kind === 'event-edit' ? 'Editar clase' : target.kind === 'rule-edit' ? 'Editar horario habitual' : 'Programar actividad'}
         </h2>
-        {currentEvent?.id_horario_recurrente ? <p className="mt-1 text-sm text-muted">Este cambio afecta solo a esta sesión, no al resto de la regla semanal.</p> : null}
-        {currentEventSpansDates ? <p className="mt-1 rounded-soft bg-gold/15 p-3 text-sm text-red-dark" role="status">Este registro antiguo abarca varias fechas. Al guardarlo quedará como una sesión en la fecha de inicio; crea otra sesión para cada día restante.</p> : null}
+        {currentEvent?.id_horario_recurrente ? <p className="mt-1 text-sm text-muted">Este cambio afecta solo a esta clase, no a las demás semanas.</p> : null}
+        {currentEventSpansDates ? <p className="mt-1 rounded-soft bg-gold/15 p-3 text-sm text-red-dark" role="status">Esta clase antigua ocupa varios días. Al guardarla quedará solo en el primero; crea otra clase para cada uno de los demás días.</p> : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -239,7 +239,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
               Mostrar a los alumnos cuántos asisten
             </label>
           </div>
-          {isRule ? <p className="m-0 text-xs text-muted sm:col-span-2">Se aplica a todas las sesiones futuras de este horario.</p> : null}
+          {isRule ? <p className="m-0 text-xs text-muted sm:col-span-2">Se aplica a todas las clases que vienen de este horario.</p> : null}
         </fieldset>
       ) : null}
 
@@ -252,7 +252,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         <button className="min-h-11 rounded-full bg-red px-5 text-sm font-bold text-white hover:bg-red-dark disabled:opacity-50" type="submit" disabled={saving || !availableCourses.length || !availableInstructors.length || !availableRooms.length}>
           {saving ? 'Guardando…' : isEditing ? 'Guardar cambios' : isRule ? 'Crear horario habitual' : 'Añadir a la agenda'}
         </button>
-        {target.kind === 'event-edit' && target.event.activo && onCancelEvent ? <button className="min-h-11 rounded-full border border-red px-5 text-sm font-bold text-red-dark disabled:opacity-50" type="button" onClick={() => onCancelEvent(target.event)} disabled={saving}>Cancelar sesión</button> : null}
+        {target.kind === 'event-edit' && target.event.activo && onCancelEvent ? <button className="min-h-11 rounded-full border border-red px-5 text-sm font-bold text-red-dark disabled:opacity-50" type="button" onClick={() => onCancelEvent(target.event)} disabled={saving}>Cancelar clase</button> : null}
         <button className="min-h-11 rounded-full border border-line px-5 text-sm font-bold text-muted" type="button" onClick={onCancel} disabled={saving}>Cancelar</button>
       </div>
     </form>

@@ -8,6 +8,7 @@ import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
+import { EncyclopediaPage } from './pages/EncyclopediaPage'
 import { CoursesPage } from './features/management/CoursesPage'
 import { GradesFormsPage } from './features/management/GradesFormsPage'
 import { InstructorsPage } from './features/management/InstructorsPage'
@@ -23,7 +24,7 @@ function AuthenticatedApp() {
   const { user, isCheckingSession } = useAuth()
 
   if (isCheckingSession) {
-    return <main className="grid min-h-screen place-items-center text-muted">Comprobando sesión…</main>
+    return <main className="grid min-h-screen place-items-center text-muted">Cargando…</main>
   }
 
   if (!user) {
@@ -34,7 +35,9 @@ function AuthenticatedApp() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<TodayPage />} />
-        <Route path="calendario" element={<CalendarPage />} />
+        <Route path="calendario" element={<CalendarPage key="calendario" />} />
+        <Route path="actividades" element={<CalendarPage key="actividades" mode="activities" />} />
+        <Route path="enciclopedia" element={<EncyclopediaPage />} />
         {/* Oculto en la v1: sin la ruta, /mi-desempeno cae en la redirección al inicio. */}
         {features.performance ? <Route path="mi-desempeno" element={<PerformancePage />} /> : null}
         <Route

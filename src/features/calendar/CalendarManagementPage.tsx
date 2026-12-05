@@ -130,7 +130,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelEvent(event: CalendarEvent) {
-    if (!window.confirm(`¿Cancelar «${event.curso_nombre}» en ${event.sala_nombre ?? 'sala sin asignar'}? La actividad quedará visible como cancelada.`)) return
+    if (!window.confirm(`¿Cancelar «${event.curso_nombre}» en ${event.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`)) return
     setSaving(true)
     setSaveError(null)
     try {
@@ -166,7 +166,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelRule(rule: RecurringRule) {
-    if (!window.confirm(`¿Cancelar el horario semanal de «${rule.curso_nombre}» en ${rule.sala_nombre ?? 'sala sin asignar'}? También se cancelarán sus sesiones futuras.`)) return
+    if (!window.confirm(`¿Cancelar el horario semanal de «${rule.curso_nombre}» en ${rule.sala_nombre ?? 'sin sala'}? También se cancelarán sus sesiones futuras.`)) return
     setSaving(true)
     setSaveError(null)
     setNotice(null)
@@ -291,7 +291,7 @@ export function CalendarManagementPage() {
                     <div>
                       <strong className="block text-sm text-ink">{rule.curso_nombre}</strong>
                       <span className="mt-1 block text-xs text-muted">{weekdayLabel(rule.dia_semana)} · {rule.hora_inicio.slice(0, 5)}–{rule.hora_fin.slice(0, 5)}</span>
-                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sala sin asignar'} · {rule.instructor_nombre}</span>
+                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sin sala'} · {rule.instructor_nombre}</span>
                       <span className="mt-1 block text-xs text-muted">
                         {rule.limite_participantes === null ? 'Sin límite de plazas' : `${rule.limite_participantes} plazas`} · {rule.mostrar_asistentes ? 'asistentes visibles' : 'asistentes ocultos'}
                       </span>

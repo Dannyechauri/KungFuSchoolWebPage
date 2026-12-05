@@ -432,7 +432,7 @@ export function StudentFilePage({ management = false }: { management?: boolean }
         <Fold title="Datos">
           <dl className="m-0 grid gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Alumno desde</dt><dd className="m-0 mt-0.5 font-bold text-ink">{formatDay(student.fecha_ingreso)}</dd></div>
-            <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Estilo principal</dt><dd className="m-0 mt-0.5 font-bold text-ink">{styleById.get(key(student.id_estilo_principal)) ?? 'Sin asignar'}</dd></div>
+            <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Estilo principal</dt><dd className="m-0 mt-0.5 font-bold text-ink">{styleById.get(key(student.id_estilo_principal)) ?? 'Sin estilo'}</dd></div>
             {'correo_electronico' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Correo electrónico</dt><dd className="m-0 mt-0.5 break-all font-bold text-ink">{student.correo_electronico ?? 'Sin indicar'}</dd></div> : null}
             {'fecha_nacimiento' in student ? <div><dt className="text-xs font-black uppercase tracking-[0.08em] text-muted">Fecha de nacimiento</dt><dd className="m-0 mt-0.5 font-bold text-ink">{formatDay(student.fecha_nacimiento)}</dd></div> : null}
           </dl>

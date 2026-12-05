@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { KeyIcon } from '../../components/WushuIcons'
 import { apiRequest } from '../../api/client'
 
 export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: () => Promise<void> }) {
@@ -40,24 +41,28 @@ export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: 
   }
 
   return (
-    <details className="mt-3 border-t border-white/15 pt-3">
-      <summary className="cursor-pointer text-sm font-bold text-cream-muted hover:text-white">Cambiar contraseña</summary>
-      <form className="mt-3 grid gap-3" onSubmit={(event) => void submit(event)}>
-        <label className="grid gap-1.5 text-xs font-bold text-cream-muted">
+    <details className="group">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-ink">
+        <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-red" aria-hidden="true"><KeyIcon className="size-5" /></span>
+        <span className="flex-1">Cambiar contraseña</span>
+        <span className="text-xl leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+      </summary>
+      <form className="mt-1 mb-3 grid gap-3 pl-12" onSubmit={(event) => void submit(event)}>
+        <label className="grid gap-1.5 text-xs font-bold text-muted">
           Contraseña actual
-          <input className="min-h-10 rounded-soft border border-white/20 bg-white px-3 text-sm text-ink" name="currentPassword" type="password" autoComplete="current-password" required />
+          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="currentPassword" type="password" autoComplete="current-password" required />
         </label>
-        <label className="grid gap-1.5 text-xs font-bold text-cream-muted">
+        <label className="grid gap-1.5 text-xs font-bold text-muted">
           Nueva contraseña
-          <input className="min-h-10 rounded-soft border border-white/20 bg-white px-3 text-sm text-ink" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
         </label>
-        <label className="grid gap-1.5 text-xs font-bold text-cream-muted">
+        <label className="grid gap-1.5 text-xs font-bold text-muted">
           Confirmar nueva contraseña
-          <input className="min-h-10 rounded-soft border border-white/20 bg-white px-3 text-sm text-ink" name="confirmation" type="password" autoComplete="new-password" minLength={8} required />
+          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="confirmation" type="password" autoComplete="new-password" minLength={8} required />
         </label>
-        {error ? <p className="m-0 text-xs font-bold text-red-200" role="alert">{error}</p> : null}
-        {notice ? <p className="m-0 text-xs font-bold text-gold" role="status">{notice}</p> : null}
-        <button className="min-h-10 rounded-soft bg-gold px-3 text-sm font-bold text-ink hover:bg-gold/90 disabled:opacity-60" type="submit" disabled={saving}>
+        {error ? <p className="m-0 text-xs font-bold text-red-dark" role="alert">{error}</p> : null}
+        {notice ? <p className="m-0 text-xs font-bold text-green-800" role="status">{notice}</p> : null}
+        <button className="min-h-11 rounded-full bg-red px-4 text-sm font-bold text-white hover:bg-red-dark disabled:opacity-60" type="submit" disabled={saving}>
           {saving ? 'Guardando…' : 'Guardar contraseña'}
         </button>
       </form>

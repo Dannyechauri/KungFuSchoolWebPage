@@ -124,6 +124,13 @@ export function TodayPage() {
   const [promotions, setPromotions] = useState<PromotionNotice[]>([])
   const [birthdays, setBirthdays] = useState<Birthday[]>([])
   const [examGrade, setExamGrade] = useState<string | null>(null)
+  const [examSeen, setExamSeen] = useState<string | null>(() => {
+    try { return localStorage.getItem('wushu:examen-visto') } catch { return null }
+  })
+  function dismissExam(grade: string) {
+    setExamSeen(grade)
+    try { localStorage.setItem('wushu:examen-visto', grade) } catch { /* sin almacenamiento: solo se cierra ahora */ }
+  }
   const [birthdayDismissedKey, setBirthdayDismissedKey] = useState<string | null>(() => {
     try { return localStorage.getItem('wushu:cumple-cerrado') } catch { return null }
   })
@@ -350,11 +357,12 @@ export function TodayPage() {
       {actionError ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{actionError}</p> : null}
       {loading ? <p className="m-0 text-sm text-muted">Cargando tu día…</p> : null}
 
-      {examGrade ? (
-        <Link className="grid gap-0.5 rounded-panel border border-gold/50 bg-gold/15 p-4 text-ink no-underline" to="/mi-ficha">
-          <span className="text-xs font-black uppercase tracking-[0.12em] text-red">¡Listo para examen!</span>
-          <span className="text-sm">Tienes todas las formas obligatorias de tu grado listas para el examen de <strong>{examGrade}</strong>. <span className="font-bold text-red-dark">Ver mi ficha ›</span></span>
-        </Link>
+      {/* Aviso de examen: una frase y «Entendido». Se recuerda en este móvil por grado; sigue en Mi ficha. */}
+      {examGrade && examSeen !== examGrade ? (
+        <div className="flex items-center gap-3 rounded-panel border border-gold/50 bg-gold/15 p-4" role="status">
+          <p className="m-0 min-w-0 flex-1 text-sm font-bold text-ink">¡Listo para el examen de {examGrade}!</p>
+          <button className="min-h-10 shrink-0 rounded-full bg-red px-4 text-sm font-bold text-white" type="button" onClick={() => dismissExam(examGrade)}>Entendido</button>
+        </div>
       ) : null}
 
       {notices ? (

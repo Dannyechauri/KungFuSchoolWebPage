@@ -12,7 +12,7 @@ export function ProtectedRoute({ required, children }: ProtectedRouteProps) {
   const { user, isCheckingSession } = useAuth()
 
   if (isCheckingSession) {
-    return <main className="grid min-h-screen place-items-center text-muted">Comprobando sesión…</main>
+    return <main className="grid min-h-screen place-items-center text-muted">Cargando…</main>
   }
 
   if (!user) return <Navigate to="/" replace />

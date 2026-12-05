@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,40 +60,33 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
-  it('muestra la versión de la web en la navegación', () => {
-    renderLayout('USER')
-    // Una vez en la barra lateral (ordenador) y otra en el panel de cuenta (móvil).
-    expect(screen.getAllByText(`v${version}`).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/herramienta de administración/i)).toBeNull()
-  })
-
-  it('abre la cuenta desde el botón de las iniciales y la cierra con Escape o al navegar', async () => {
+  it('abre Ajustes con la rueda: contraseña, instalar, llamar y escribir a la escuela, cerrar sesión y versión', async () => {
     const user = userEvent.setup()
     renderLayout('ADMIN')
-    const accountButton = screen.getByRole('button', { name: 'Cuenta' })
-    expect(accountButton.textContent).toBe('CA')
-    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
-
-    await user.click(accountButton)
-    expect(accountButton.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Ajustes' }))
+    const settings = screen.getByRole('dialog', { name: 'Ajustes' })
+    expect(within(settings).getByText('Cambiar contraseña')).toBeTruthy()
+    expect(within(settings).getByText('Instalar la app en el móvil')).toBeTruthy()
+    expect(within(settings).getByRole('link', { name: /Llamar a la escuela/u }).getAttribute('href')).toBe('tel:+34934536788')
+    expect(within(settings).getByRole('link', { name: /Escribir a la escuela/u }).getAttribute('href')).toBe('mailto:institutodewushu@hotmail.com')
+    expect(within(settings).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+    expect(within(settings).getByText(new RegExp(`Versión ${version}`, 'u'))).toBeTruthy()
+    expect(screen.queryByText(/herramienta de administración/i)).toBeNull()
     await user.keyboard('{Escape}')
-    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(accountButton)
-
-    await user.click(accountButton)
-    await user.click(screen.getByRole('link', { name: /calendario/i }))
-    expect(accountButton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('pone «Hoy» como opción central para alumnos e instructores e «Inicio» para el admin', () => {
+  it('menú de cinco por perfil, con «Hoy» (o «Inicio») en el centro', () => {
+    const links = () => screen.getAllByRole('link').map((link) => link.textContent)
     renderLayout('USER')
-    const links = () => screen.getAllByRole('link').map((link) => link.textContent?.replace(/^\S+?(?=[A-ZÁÉÍÓÚ])/u, ''))
-    expect(links()).toEqual(['Hoy', 'Calendario', 'Mi ficha'])
+    expect(links()).toEqual(['Calendario', 'Actividades', 'Hoy', 'Enciclopedia', 'Mi ficha'])
+    cleanup()
+    renderLayout('INSTRUCTOR')
+    // El instructor tiene su ficha dentro de Alumnos («Tu ficha»).
+    expect(links()).toEqual(['Calendario', 'Actividades', 'Hoy', 'Alumnos', 'Enciclopedia'])
     cleanup()
     renderLayout('ADMIN')
-    expect(screen.getByRole('link', { name: /inicio/i })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /^.?hoy$/i })).toBeNull()
+    expect(links()).toEqual(['Calendario', 'Actividades', 'Inicio', 'Gestión', 'Enciclopedia'])
   })
 
   it('usa un único menú de navegación, que en el móvil va abajo', () => {
@@ -101,16 +94,11 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.getAllByRole('navigation', { name: 'Navegación principal' })).toHaveLength(1)
   })
 
-  it('ofrece Mi ficha a alumnos e instructores', () => {
+  it('ofrece Mi ficha al alumno en el menú y oculta el registro de entrenamiento', () => {
     renderLayout('USER')
-    expect(screen.getByRole('link', { name: /mi ficha/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /mi ficha/i }).getAttribute('href')).toBe('/mi-ficha')
     // En la v1 el registro de entrenamiento está oculto (features.performance).
     expect(screen.queryByRole('link', { name: /mi rendimiento/i })).toBeNull()
-    cleanup()
-
-    // El instructor la tiene en la barra lateral y, en el móvil, en el botón de las iniciales.
-    renderLayout('INSTRUCTOR')
-    expect(screen.getAllByRole('link', { name: /mi ficha/i }).length).toBeGreaterThan(0)
   })
 
   it('suma cancelaciones, solicitudes y respuestas de evento en el contador de Calendario', async () => {
@@ -221,7 +209,7 @@ describe('acceso de prealfa en la web', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'password-test')
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: /Agenda de clases y actividades/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /Clases de la semana y del mes/i })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '+ Programar clases' })).toBeNull()
     expect(screen.queryByRole('link', { name: /datos/i })).toBeNull()
     expect(mockedFetch.mock.calls.some(([url]) => String(url).endsWith('/api/auth/logout'))).toBe(false)
@@ -241,7 +229,7 @@ describe('acceso de prealfa en la web', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('heading', { name: /Agenda de clases y actividades/i })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /Clases de la semana y del mes/i })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Programar clases' })).toBeNull()
   })
 

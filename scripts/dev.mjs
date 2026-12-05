@@ -253,13 +253,13 @@ async function seedDatabase(configuration) {
         }
       }
       const grades = [
-        ['Cinta Blanca', 1, 'Blanco', [], []],
-        ['Cinta Amarilla', 2, 'Amarillo', ['Lian Bu Quan', 'Siu Nim Tao'], ['Mei Hua Lu']],
-        ['Cinta Naranja', 3, 'Naranja', ['Gong Li Quan', 'Mui Fa Kuen', 'Forma Yang de 13 movimientos', 'Siu Nim Tao'], ['Za Shi Chui', 'Sable (Dao) · Shaolin del Norte']],
-        ['Cinta Verde', 4, 'Verde', ['Xiao Hong Quan', 'Lau Gar Kuen', 'Chum Kiu', 'Wu Xing Quan', 'Beng Bu Quan', 'Xiao Baji'], ['Zhai Yao', 'Abanico · Taijiquan estilo Yang']],
-        ['Cinta Azul', 5, 'Azul', ['Da Hong Quan', 'Gung Ji Fuk Fu Kuen', 'Forma Yang de 16 movimientos', 'Biu Jee', 'Lian Huan Quan', 'Luan Jie Quan', 'Lao Ba Zhang', 'Da Baji'], ['Forma Yang de demostración', 'Sable mariposa · Hung Gar']],
-        ['Cinta Marrón', 6, 'Marrón', ['Cha Quan', 'Fu Hok Seung Ying Kuen', 'Forma tradicional Yang (108 movimientos)', 'Shi Er Xing', 'Ba Zhou', 'Ding Shi Ba Zhang', 'Bastón (Gun) · Shaolin del Norte', 'Bastón largo (Luk Dim Boon Gwan) · Wing Chun', 'Lanza · Xingyiquan', 'Lanza · Bajiquan'], ['Ba Shi Quan', 'You Shen Ba Gua Zhang']],
-        ['Cinta Negra I Dan', 7, 'Negro', ['Tit Sin Kuen', 'Forma Yang de 49 movimientos', 'Bastón largo · Hung Gar', 'Espada (Jian) · Taijiquan estilo Yang', 'Cuchillos mariposa (Baat Jaam Do) · Wing Chun', 'Espada · Xingyiquan', 'Látigo de nueve secciones · Tanglangquan', 'Cuchillos de cuerno de ciervo · Baguazhang', 'Gancho de tigre · Hung Gar', 'Sable · Baguazhang', 'Espada · Bajiquan', 'Alabarda (Pu Dao) · Shaolin del Norte'], ['Liu Shi Si Zhang', 'Tian Gan Quan']],
+        ['Cinturón Blanco', 1, 'Blanco', [], []],
+        ['Cinturón Amarillo', 2, 'Amarillo', ['Lian Bu Quan', 'Siu Nim Tao'], ['Mei Hua Lu']],
+        ['Cinturón Naranja', 3, 'Naranja', ['Gong Li Quan', 'Mui Fa Kuen', 'Forma Yang de 13 movimientos', 'Siu Nim Tao'], ['Za Shi Chui', 'Sable (Dao) · Shaolin del Norte']],
+        ['Cinturón Verde', 4, 'Verde', ['Xiao Hong Quan', 'Lau Gar Kuen', 'Chum Kiu', 'Wu Xing Quan', 'Beng Bu Quan', 'Xiao Baji'], ['Zhai Yao', 'Abanico · Taijiquan estilo Yang']],
+        ['Cinturón Azul', 5, 'Azul', ['Da Hong Quan', 'Gung Ji Fuk Fu Kuen', 'Forma Yang de 16 movimientos', 'Biu Jee', 'Lian Huan Quan', 'Luan Jie Quan', 'Lao Ba Zhang', 'Da Baji'], ['Forma Yang de demostración', 'Sable mariposa · Hung Gar']],
+        ['Cinturón Marrón', 6, 'Marrón', ['Cha Quan', 'Fu Hok Seung Ying Kuen', 'Forma tradicional Yang (108 movimientos)', 'Shi Er Xing', 'Ba Zhou', 'Ding Shi Ba Zhang', 'Bastón (Gun) · Shaolin del Norte', 'Bastón largo (Luk Dim Boon Gwan) · Wing Chun', 'Lanza · Xingyiquan', 'Lanza · Bajiquan'], ['Ba Shi Quan', 'You Shen Ba Gua Zhang']],
+        ['Cinturón Negro I Dan', 7, 'Negro', ['Tit Sin Kuen', 'Forma Yang de 49 movimientos', 'Bastón largo · Hung Gar', 'Espada (Jian) · Taijiquan estilo Yang', 'Cuchillos mariposa (Baat Jaam Do) · Wing Chun', 'Espada · Xingyiquan', 'Látigo de nueve secciones · Tanglangquan', 'Cuchillos de cuerno de ciervo · Baguazhang', 'Gancho de tigre · Hung Gar', 'Sable · Baguazhang', 'Espada · Bajiquan', 'Alabarda (Pu Dao) · Shaolin del Norte'], ['Liu Shi Si Zhang', 'Tian Gan Quan']],
       ];
       // Estilo provisional de todos los grados y alumnos de demostración.
       const defaultStyleId = styleIds.get('Shaolin del Norte');
@@ -308,7 +308,19 @@ async function seedDatabase(configuration) {
         const grade = grades[(index % (grades.length - 1)) + 1];
         const result = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, fecha_nacimiento, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre) VALUES ($1, $2, $3, $4, $5, $9, $6, $7, $8) RETURNING id_alumno', ['WSB-' + String(index + 1).padStart(3, '0'), joinedAtFor(index), index % 13 !== 0, birthdayFor(index), gradeIds.get(grade[0]), 'alumno.' + String(index + 1).padStart(2, '0') + '@wushu.test', null, name, defaultStyleId]);
         studentIds.push(result.rows[0].id_alumno);
-        for (const formName of grade[3].slice(0, Math.min(grade[3].length, 2 + (index % 4)))) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3)', [result.rows[0].id_alumno, formIds.get(formName), joinedAtFor(Math.max(0, index - 2))]);
+        const studentId = result.rows[0].id_alumno;
+        // Las obligatorias de los grados anteriores, sabidas (como al ir aprobando cada examen).
+        for (const lower of grades.filter((candidate) => candidate[1] < grade[1])) {
+          for (const formName of lower[3]) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), joinedAtFor(Math.max(0, index - 2))]);
+        }
+        // Las de su grado, en distintos momentos: sin empezar, a medias, listos para examen (todo al 100 %)
+        // o con alguna ya sabida.
+        const scenario = index % 5;
+        for (const [formIndex, formName] of grade[3].entries()) {
+          const percent = scenario === 1 ? [100, 50][formIndex] : scenario === 2 ? [75][formIndex] : scenario === 3 ? 100 : scenario === 4 && formIndex > 0 ? 25 : undefined;
+          if (scenario === 4 && formIndex === 0) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), joinedAtFor(Math.max(0, index - 1))]);
+          else if (percent !== undefined) await client.query('INSERT INTO alumno_forma_progreso (id_alumno, id_forma, porcentaje) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), percent]);
+        }
       }
 
       const courses = [
