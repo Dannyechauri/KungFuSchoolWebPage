@@ -173,6 +173,26 @@ export async function installDemoApi() {
       }
       return json(200, {})
     }
+    // Validar o añadir formas sabidas (admin): pasan a «Ya sabe» y salen de «Para validar».
+    const knownForms = /^\/api\/database\/students\/([^/]+)\/known-forms$/u.exec(path)
+    if (knownForms && method === 'POST') {
+      const studentId = knownForms[1]!
+      const formIds = (body.formIds as unknown[] ?? []).map(String)
+      const forms = (responses['/api/database/tables/formas/rows?limit=500']?.body ?? []) as { id_forma: unknown; nombre: string; id_estilo: unknown }[]
+      const styles = (responses['/api/database/tables/estilos/rows?limit=500']?.body ?? []) as { id_estilo: unknown; nombre: string }[]
+      const knownPath = `/api/database/students/${studentId}/known-forms`
+      const known = (responses[knownPath] ??= { status: 200, body: [] }).body as { id_forma: string }[]
+      const added = formIds.filter((id) => !known.some((row) => String(row.id_forma) === id))
+      for (const id of added) {
+        const form = forms.find((row) => String(row.id_forma) === id)
+        known.push({ id_forma: id, fecha_aprendida: String(body.learnedOn), nombre: form?.nombre ?? 'Forma', id_estilo: String(form?.id_estilo ?? ''), estilo: styles.find((row) => String(row.id_estilo) === String(form?.id_estilo))?.nombre ?? '' } as { id_forma: string })
+      }
+      const learningPath = `/api/database/students/${studentId}/learning-forms`
+      if (Array.isArray(responses[learningPath]?.body)) responses[learningPath]!.body = (responses[learningPath]!.body as { id_forma: unknown }[]).filter((row) => !formIds.includes(String(row.id_forma)))
+      const pending = responses['/api/database/students/pending-validations']
+      if (pending && Array.isArray(pending.body)) pending.body = (pending.body as { id_alumno: unknown; id_forma: unknown }[]).filter((row) => !(String(row.id_alumno) === studentId && formIds.includes(String(row.id_forma))))
+      return json(200, { added, alreadyKnown: formIds.filter((id) => !added.includes(id)) })
+    }
     const progress = /^\/api\/me\/forms\/([^/]+)\/progress$/u.exec(path)
     if (progress) return formProgress(progress[1]!, method, body)
 
