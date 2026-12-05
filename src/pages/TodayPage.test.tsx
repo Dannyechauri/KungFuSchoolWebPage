@@ -58,6 +58,25 @@ const student: AuthUser = { authenticated: true, role: 'USER', userId: 10, displ
 const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 20, displayName: 'Marta Serra', studentId: 20, instructorId: 7 }
 
 describe('TodayPage', () => {
+  it('muestra los cumpleaños arriba del todo y se pueden cerrar', async () => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/me/birthdays/today') return json([{ id: 3, name: 'Laia Puig' }])
+      if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
+      return json([])
+    }))
+    const user = userEvent.setup()
+    renderToday(student)
+    const card = (await screen.findByText('Laia Puig')).closest('article')!
+    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: 'Hola, Marc' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cerrar aviso de cumpleaños' }))
+    expect(screen.queryByText('Laia Puig')).toBeNull()
+    cleanup()
+    renderToday(student)
+    await screen.findByRole('heading', { name: 'Hola, Marc' })
+    await waitFor(() => expect(screen.queryByText('Laia Puig')).toBeNull())
+  })
+
   it('une las sesiones de un curso especial en días seguidos en una sola franja; los de un día van con las clases', async () => {
     const special = { tipo_curso: 'CURSO_ESPECIAL' as const, id_horario_recurrente: null }
     mockApi([

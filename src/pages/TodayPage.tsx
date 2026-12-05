@@ -117,6 +117,9 @@ export function TodayPage() {
   const [responses, setResponses] = useState<EventResponseNotice[]>([])
   const [promotions, setPromotions] = useState<PromotionNotice[]>([])
   const [birthdays, setBirthdays] = useState<Birthday[]>([])
+  const [birthdayDismissedKey, setBirthdayDismissedKey] = useState<string | null>(() => {
+    try { return localStorage.getItem('wushu:cumple-cerrado') } catch { return null }
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -279,10 +282,34 @@ export function TodayPage() {
     )
   }
 
+  // El aviso cerrado se recuerda por día y personas: si mañana cumple otra persona, vuelve a salir.
+  const birthdayKey = `${localDateTime(now).slice(0, 10)}:${birthdays.map((birthday) => birthday.id).join(',')}`
+  const birthdayDismissed = birthdayDismissedKey === birthdayKey
+  function dismissBirthday() {
+    setBirthdayDismissedKey(birthdayKey)
+    try { localStorage.setItem('wushu:cumple-cerrado', birthdayKey) } catch { /* sin almacenamiento: solo se cierra ahora */ }
+  }
+
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
     <section className="grid max-w-2xl gap-4">
+      {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
+      {birthdays.length && !birthdayDismissed ? (
+        <PanelCard className="flex items-center gap-3 border-gold/60! bg-gold/15! p-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-lg" aria-hidden="true">🎂</span>
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Cumpleaños</p>
+            <p className="m-0 mt-0.5 text-sm text-ink">
+              Hoy {birthdays.length === 1 ? 'cumple' : 'cumplen'} <strong>{birthdays.map((birthday) => birthday.name).join(', ')}</strong>. ¡{birthdays.length === 1 ? 'Felicítale' : 'Felicítales'} en clase!
+            </p>
+          </div>
+          <button className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5" type="button" onClick={dismissBirthday} aria-label="Cerrar aviso de cumpleaños">
+            <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </PanelCard>
+      ) : null}
+
       <div>
         <h1 className="m-0 text-3xl font-bold tracking-tight text-ink">Hola{firstName ? `, ${firstName}` : ''}</h1>
         <p className="m-0 mt-1 text-muted first-letter:uppercase">{dayFormatter.format(now)}</p>
@@ -420,14 +447,6 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
-      {birthdays.length ? (
-        <PanelCard className="flex items-center gap-3 p-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold text-lg" aria-hidden="true">🎂</span>
-          <p className="m-0 text-sm text-ink">
-            Hoy {birthdays.length === 1 ? 'cumple' : 'cumplen'} <strong>{birthdays.map((birthday) => birthday.name).join(', ')}</strong>. ¡Felicítale en clase!
-          </p>
-        </PanelCard>
-      ) : null}
     </section>
   )
 }
