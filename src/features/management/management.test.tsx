@@ -202,4 +202,17 @@ describe('Gestión por tareas (C2)', () => {
     await user.click(screen.getByRole('button', { name: 'Crear forma' }))
     await waitFor(() => expect(calls.find((call) => call.url === '/api/database/tables/formas/rows')).toMatchObject({ method: 'POST', body: { id_estilo: '2', nombre: 'Forma 42', descripcion: null } }))
   })
+
+  it('con varios listos para examen, el apartado sale plegado y se despliega con un toque', async () => {
+    mockApi((url) => url === '/api/database/students/exam-ready' ? json(['Aina Puig', 'Biel Navarro', 'Clara Prat'].map((alumno, index) => ({ id_alumno: String(index + 1), alumno, grado: 'Cinturón blanco', id_grado_siguiente: '2', grado_siguiente: 'Cinturón amarillo', formas: 3 }))) : undefined)
+    const user = userEvent.setup()
+    renderAt('/gestion')
+    const toggle = await screen.findByRole('button', { name: /Listos para examen · 3/u })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.textContent).toContain('Aina, Biel y 1 más')
+    expect(screen.queryByRole('link', { name: /Clara Prat/u })).toBeNull()
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('link', { name: /Clara Prat/u }).getAttribute('href')).toBe('/gestion/alumnos/3')
+  })
 })
