@@ -114,6 +114,9 @@ describe('TodayPage', () => {
     const [first, second] = await screen.findAllByRole('button', { name: 'Apuntarme' })
 
     await user.click(second!)
+    // Ya conoce la serie: pregunta solo por ese día antes de apuntar.
+    expect(await screen.findByText(/^¿Te apuntas a Clase 2, .+ a las \d\d:\d\d\?$/u)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url) === '/api/calendar/events/2/participation' && init?.method === 'POST')).toBe(true))
     const body = JSON.parse(String(fetchMock.mock.calls.find(([url]) => String(url) === '/api/calendar/events/2/participation')?.[1]?.body))
     expect(body).toEqual({ scope: 'occurrence', role: 'ALUMNO' })
@@ -192,6 +195,22 @@ describe('TodayPage', () => {
     expect(screen.queryByText(/Listo para el examen/u)).toBeNull()
   })
 
+  it('pregunta antes de decir «No puedo ir» y no hace nada si se cancela', async () => {
+    const fetchMock = mockApi([event(1, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
+    const user = userEvent.setup()
+    renderToday(student)
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+
+    await user.click(await screen.findByRole('button', { name: 'No puedo ir' }))
+    expect(screen.getByText(/^¿Seguro que no vas a Clase 1 el /u)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(deletes()).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'No puedo ir' }))
+    await user.click(screen.getByRole('button', { name: 'No voy' }))
+    await waitFor(() => expect(deletes().map(([url]) => String(url))).toEqual(['/api/calendar/events/1/participation?scope=occurrence']))
+  })
+
   it('al apuntarse a una clase de la lista, no salta a la tarjeta grande ni desaparece', async () => {
     let joined = false
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -205,6 +224,7 @@ describe('TodayPage', () => {
     expect(await screen.findByText(/Próxima clase · hoy/u)).toBeTruthy()
     const rows = await screen.findAllByRole('button', { name: 'Apuntarme' })
     await user.click(rows.at(-1)!)
+    await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
     await waitFor(() => expect(screen.getByText('✓ Vas')).toBeTruthy())
     // La grande sigue siendo la de hoy, y la de mañana sigue en la lista, ahora con «✓ Vas».
     expect(screen.getByText(/Próxima clase · hoy/u)).toBeTruthy()

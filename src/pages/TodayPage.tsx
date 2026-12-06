@@ -22,7 +22,8 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
-import { eventColor, isMultiDay } from '../features/calendar/calendarDisplay'
+import { eventColor, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
+import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
 import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
@@ -139,6 +140,8 @@ export function TodayPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [askSeriesFor, setAskSeriesFor] = useState<string | null>(null)
+  // Antes de apuntarse o de decir que no va, se pregunta (ticket R).
+  const [confirmAction, setConfirmAction] = useState<{ key: string; kind: 'join' | 'leave' } | null>(null)
   const [participants, setParticipants] = useState<EventParticipant[] | null>(null)
   const [version, setVersion] = useState(0)
 
@@ -218,6 +221,7 @@ export function TodayPage() {
     if (hero) setHeroKey(entityKey(hero.id_curso_agendado))
     setBusy(key)
     setActionError(null)
+    setConfirmAction(null)
     try {
       await action()
       setAskSeriesFor(null)
@@ -239,7 +243,7 @@ export function TodayPage() {
       setAskSeriesFor(entityKey(event.id_curso_agendado))
       return
     }
-    join(event, 'occurrence')
+    setConfirmAction({ key: entityKey(event.id_curso_agendado), kind: 'join' })
   }
 
   async function dismissCancellation(notice: CancellationNotification) {
@@ -294,12 +298,28 @@ export function TodayPage() {
         </div>
       )
     }
+    if (confirmAction?.key === key) {
+      const leaving = confirmAction.kind === 'leave'
+      return (
+        <ConfirmChoice
+          question={leaving ? leaveQuestion(event) : joinQuestion(event)}
+          confirmLabel={leaving ? 'No voy' : 'Sí, me apunto'}
+          tone={leaving ? 'leave' : 'join'}
+          compact={compact}
+          busy={busy !== null}
+          onConfirm={() => (leaving
+            ? void act(`leave-${key}`, () => leaveCalendarEvent(event.id_curso_agendado, 'occurrence'))
+            : join(event, 'occurrence'))}
+          onCancel={() => setConfirmAction(null)}
+        />
+      )
+    }
     if (event.mi_participacion) {
       return (
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">✓ Vas</span>
           {!compact ? (
-            <button className={`${button} rounded-full border border-line font-bold text-muted disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => void act(`leave-${key}`, () => leaveCalendarEvent(event.id_curso_agendado, 'occurrence'))}>
+            <button className={`${button} rounded-full border border-line font-bold text-muted disabled:opacity-50`} type="button" disabled={busy !== null} onClick={() => setConfirmAction({ key, kind: 'leave' })}>
               No puedo ir
             </button>
           ) : null}
@@ -507,7 +527,7 @@ export function TodayPage() {
                       {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
                     </small>
                   </button>
-                  {askSeriesFor === entityKey(event.id_curso_agendado) ? (
+                  {askSeriesFor === entityKey(event.id_curso_agendado) || confirmAction?.key === entityKey(event.id_curso_agendado) ? (
                     <div className="col-span-4 mt-2">{attendance(event, true)}</div>
                   ) : <span className="justify-self-end">{attendance(event, true)}</span>}
                 </li>

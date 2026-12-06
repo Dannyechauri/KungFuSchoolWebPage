@@ -88,3 +88,29 @@ export function dayEvents(events: CalendarEvent[], day: string) {
   return events.filter((event) => eventOverlapsDay(event, day))
 }
 
+
+// Preguntas de confirmación al apuntarse o decir «No puedo ir» (ticket R): evitan los toques sin
+// querer y el apuntarse y desapuntarse sin pensar.
+function weekdayOf(event: CalendarEvent) {
+  return formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'long' })
+}
+
+function everyWeekday(event: CalendarEvent) {
+  const weekday = weekdayOf(event)
+  return `todos los ${weekday}${weekday.endsWith('s') ? '' : 's'}`
+}
+
+function dayOf(event: CalendarEvent) {
+  return formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric' })
+}
+
+export function joinQuestion(event: CalendarEvent, scope: 'occurrence' | 'series' = 'occurrence') {
+  const when = scope === 'series' ? everyWeekday(event) : dayOf(event)
+  return `¿Te apuntas a ${event.curso_nombre}, ${when} a las ${formatTime(event.fecha_hora)}?`
+}
+
+export function leaveQuestion(event: CalendarEvent, scope: 'occurrence' | 'series' = 'occurrence') {
+  return scope === 'series'
+    ? `¿Dejas ${event.curso_nombre} de ${everyWeekday(event)} desde el ${dayOf(event)}?`
+    : `¿Seguro que no vas a ${event.curso_nombre} el ${dayOf(event)}?`
+}

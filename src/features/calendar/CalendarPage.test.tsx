@@ -141,6 +141,7 @@ describe('CalendarPage', () => {
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
 
     await user.click(screen.getByRole('button', { name: 'Apuntarme a Serie conocida' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/2/participation', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ scope: 'occurrence', role: 'ALUMNO' }),

@@ -52,6 +52,10 @@ describe('EventParticipation', () => {
     await user.click(screen.getByRole('radio', { name: /^Todos los/u }))
     await user.click(screen.getByRole('radio', { name: 'Como instructor' }))
     await user.click(screen.getByRole('button', { name: 'Apuntarme' }))
+    // Pregunta antes de apuntar, con el horario de la serie.
+    expect(screen.getByText(/^¿Te apuntas a .+, todos los .+ a las \d\d:\d\d\?$/u)).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/40/participation', expect.objectContaining({
@@ -74,6 +78,9 @@ describe('EventParticipation', () => {
     expect(screen.getByText(/✓ Vas a esta clase · todos los/u)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Dejar la serie' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'No puedo ir este día' }))
+    expect(screen.getByText(/^¿Seguro que no vas a /u)).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'No voy' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/calendar/events/40/participation?scope=occurrence', expect.objectContaining({ method: 'DELETE' })))
   })
 
