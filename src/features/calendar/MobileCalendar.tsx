@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import type { CalendarEvent } from './calendarApi'
 import { entityKey } from './calendarApi'
 import { addDaysToKey, dateFromKey, formatCalendarDate, madridNowParts } from './calendarDate'
-import { dayEvents, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay } from './calendarDisplay'
+import { dayEvents, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay, joinQuestion } from './calendarDisplay'
+import { ConfirmChoice } from './ConfirmChoice'
 
 // Piezas del calendario pensadas para el móvil (ticket B): tarjetas con tu estado o «Apuntarme»,
 // la lista por días sin días vacíos y el mes con puntos y las clases del día debajo.
@@ -45,19 +47,23 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
   const shownDay = day ?? event.fecha_hora.slice(0, 10)
   // Una clase que ya ha empezado no admite cambios de asistencia.
   const started = event.fecha_hora <= madridNowParts().dateTime
+  // «Apuntarme» pregunta antes de apuntar (ticket R). La primera vez en una serie no hace falta:
+  // se abre el detalle para elegir entre ese día o toda la serie, y allí se confirma.
+  const [asking, setAsking] = useState(false)
+  const firstInSeries = event.id_horario_recurrente !== null && !event.serie_conocida
   const status = !event.activo ? <span className="rounded-full bg-line px-2.5 py-1 text-xs font-bold text-muted">Cancelada</span>
     : teaches ? <span className="rounded-full bg-ink/8 px-2.5 py-1 text-xs font-bold text-ink">Das clase</span>
       : event.mi_participacion ? <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">✓ Vas</span>
         : event.completo ? <span className="rounded-full bg-line px-2.5 py-1 text-xs font-bold text-muted">Completa</span>
           : started ? null
           : onJoin ? (
-            <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyKey !== null && busyKey !== undefined} onClick={() => onJoin(event)} aria-label={`Apuntarme a ${event.curso_nombre}`}>
+            <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyKey !== null && busyKey !== undefined} onClick={() => (firstInSeries ? onJoin(event) : setAsking(true))} aria-label={`Apuntarme a ${event.curso_nombre}`}>
               {busyKey === key ? 'Apuntando…' : 'Apuntarme'}
             </button>
           ) : null
   return (
     // Los cursos especiales de un día van con el recuadro en verde suave para distinguirlos.
-    <article className={`relative flex items-center gap-3 overflow-hidden rounded-soft border py-2.5 pr-3 pl-4 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `${color.surface} ${color.border}` : 'border-line bg-paper'}`}>
+    <article className={`relative flex flex-wrap items-center gap-3 overflow-hidden rounded-soft border py-2.5 pr-3 pl-4 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `${color.surface} ${color.border}` : 'border-line bg-paper'}`}>
       <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker} ${event.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
       <button className="min-w-0 flex-1 text-left" type="button" onClick={() => onOpen(event)} aria-label={`Ver ${event.curso_nombre}, ${eventTimeRangeForDay(event, shownDay)}`}>
         <span className="flex items-center gap-2 text-xs font-black text-muted tabular-nums">
@@ -70,7 +76,19 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
           {event.activo && event.estado_instructor === 'PENDIENTE' ? ' · pendiente del instructor' : ''}
         </span>
       </button>
-      {status ? <span className="shrink-0">{status}</span> : null}
+      {status && !asking ? <span className="shrink-0">{status}</span> : null}
+      {asking && onJoin ? (
+        <div className="basis-full">
+          <ConfirmChoice
+            question={joinQuestion(event)}
+            confirmLabel="Sí, me apunto"
+            compact
+            busy={busyKey !== null && busyKey !== undefined}
+            onConfirm={() => { setAsking(false); onJoin(event) }}
+            onCancel={() => setAsking(false)}
+          />
+        </div>
+      ) : null}
     </article>
   )
 }

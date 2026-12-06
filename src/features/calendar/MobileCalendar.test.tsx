@@ -49,7 +49,13 @@ describe('MobileAgenda', () => {
     expect(screen.getByText('Completa')).toBeTruthy()
     expect(screen.getAllByText('Cancelada').length).toBeGreaterThan(0)
 
+    // Antes de apuntar, pregunta; «Cancelar» no apunta.
     await user.click(screen.getByRole('button', { name: 'Apuntarme a Libre' }))
+    expect(screen.getByText('¿Te apuntas a Libre, miércoles 11 a las 18:00?')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onJoin).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Apuntarme a Libre' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
     expect(onJoin).toHaveBeenCalledWith(expect.objectContaining({ curso_nombre: 'Libre' }))
     await user.click(screen.getByRole('button', { name: /^Ver Ya voy/u }))
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ curso_nombre: 'Ya voy' }))

@@ -10,6 +10,8 @@ import {
 } from './calendarApi'
 import { calendarErrorMessage } from './calendarErrors'
 import { formatCalendarDate } from './calendarDate'
+import { joinQuestion, leaveQuestion } from './calendarDisplay'
+import { ConfirmChoice } from './ConfirmChoice'
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50'
 const roleLabels: Record<ParticipationRole, string> = { ALUMNO: 'alumno', INSTRUCTOR: 'instructor' }
@@ -70,6 +72,8 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
   const [scope, setScope] = useState<ParticipationScope>('occurrence')
   const [role, setRole] = useState<ParticipationRole>('ALUMNO')
   const [busy, setBusy] = useState(false)
+  // Antes de apuntarse o de decir que no va, se pregunta (ticket R).
+  const [confirming, setConfirming] = useState<{ kind: 'join' } | { kind: 'leave'; scope: ParticipationScope } | null>(null)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [participants, setParticipants] = useState<EventParticipant[] | null>(null)
   const [participantsError, setParticipantsError] = useState<string | null>(null)
@@ -88,6 +92,7 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
   const editable = canParticipate && event.activo && !hasStarted
 
   async function join() {
+    setConfirming(null)
     setBusy(true)
     setMessage(null)
     try {
@@ -106,6 +111,7 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
   }
 
   async function leave(leaveScope: ParticipationScope) {
+    setConfirming(null)
     setBusy(true)
     setMessage(null)
     try {
@@ -149,13 +155,22 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
         </p>
       ) : null}
 
-      {editable && mine ? (
+      {editable && mine && confirming?.kind === 'leave' ? (
+        <ConfirmChoice
+          question={leaveQuestion(event, confirming.scope)}
+          confirmLabel={confirming.scope === 'series' ? 'Dejar la serie' : 'No voy'}
+          tone="leave"
+          busy={busy}
+          onConfirm={() => void leave(confirming.scope)}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : editable && mine ? (
         <div className="flex flex-wrap gap-2">
-          <button className={`${buttonClass} border border-line bg-white text-red-dark`} type="button" disabled={busy} onClick={() => void leave('occurrence')}>
+          <button className={`${buttonClass} border border-line bg-white text-red-dark`} type="button" disabled={busy} onClick={() => setConfirming({ kind: 'leave', scope: 'occurrence' })}>
             {recurring ? 'No puedo ir este día' : 'No puedo ir'}
           </button>
           {recurring && mine.serie ? (
-            <button className={`${buttonClass} text-muted underline`} type="button" disabled={busy} onClick={() => void leave('series')}>
+            <button className={`${buttonClass} text-muted underline`} type="button" disabled={busy} onClick={() => setConfirming({ kind: 'leave', scope: 'series' })}>
               Dejar la serie
             </button>
           ) : null}
@@ -170,9 +185,19 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
           {canChooseInstructorRole && !isTitular ? (
             <Choice label="Participar como" value={role} onChange={setRole} options={[{ value: 'ALUMNO', label: 'Como alumno' }, { value: 'INSTRUCTOR', label: 'Como instructor' }]} />
           ) : null}
-          <button className="min-h-12 w-full rounded-full bg-red text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={busy || seatBlocked || isTitular} onClick={() => void join()}>
-            Apuntarme
-          </button>
+          {confirming?.kind === 'join' ? (
+            <ConfirmChoice
+              question={joinQuestion(event, recurring ? scope : 'occurrence')}
+              confirmLabel="Sí, me apunto"
+              busy={busy}
+              onConfirm={() => void join()}
+              onCancel={() => setConfirming(null)}
+            />
+          ) : (
+            <button className="min-h-12 w-full rounded-full bg-red text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={busy || seatBlocked || isTitular} onClick={() => setConfirming({ kind: 'join' })}>
+              Apuntarme
+            </button>
+          )}
           {isTitular ? <p className="m-0 text-xs text-muted">Eres el instructor titular de esta actividad, así que ya participas en ella.</p> : null}
           {seatBlocked ? <p className="m-0 text-xs text-muted">No quedan plazas de alumno en este día.</p> : null}
         </div>
