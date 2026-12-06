@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useAuth } from './useAuth'
-import { accountFormUrl } from './accountLinks'
+import { forgotPasswordFormUrl, newAccountFormUrl } from './accountLinks'
 
 // Solo en la demo estática (npm run build:demo): selector de perfil y cualquier correo vale.
 // En la web normal esto desaparece del build.
@@ -54,10 +54,10 @@ export function LoginPage() {
             {isSubmitting ? 'Accediendo…' : 'Iniciar sesión'}
           </button>
         </form>
-        {accountFormUrl && !demo ? (
+        {!demo && (forgotPasswordFormUrl || newAccountFormUrl) ? (
           <nav className="mt-6 grid gap-2 text-center text-sm" aria-label="Ayuda con la cuenta">
-            <a className="font-bold text-red underline-offset-4 hover:underline" href={accountFormUrl} target="_blank" rel="noreferrer">¿Has olvidado la contraseña?</a>
-            <a className="text-muted underline-offset-4 hover:underline" href={accountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a>
+            {forgotPasswordFormUrl ? <a className="font-bold text-red underline-offset-4 hover:underline" href={forgotPasswordFormUrl} target="_blank" rel="noreferrer">¿Has olvidado la contraseña?</a> : null}
+            {newAccountFormUrl ? <a className="text-muted underline-offset-4 hover:underline" href={newAccountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a> : null}
           </nav>
         ) : null}
       </section>
