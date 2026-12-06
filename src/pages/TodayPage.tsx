@@ -196,9 +196,15 @@ export function TodayPage() {
   // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
   // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
-  const hero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
+  const chosenHero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
     ?? upcoming.find((event) => event.mi_participacion)
     ?? upcoming[0]
+  // La tarjeta grande no salta al apuntarse o desapuntarse: se queda la misma mientras se está en Hoy
+  // (si sigue en la lista); solo cambia al volver a entrar o si esa clase ya no está.
+  const [heroKey, setHeroKey] = useState<string | null>(null)
+  const kept = heroKey ? upcoming.find((event) => entityKey(event.id_curso_agendado) === heroKey) : undefined
+  const hero = kept ?? chosenHero
+
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
   const navigate = useNavigate()
@@ -208,6 +214,8 @@ export function TodayPage() {
   }
 
   async function act(key: string, action: () => Promise<unknown>) {
+    // Se fija la tarjeta grande antes de apuntarse o desapuntarse, para que no salte (ticket B2).
+    if (hero) setHeroKey(entityKey(hero.id_curso_agendado))
     setBusy(key)
     setActionError(null)
     try {
