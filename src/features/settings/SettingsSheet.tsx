@@ -4,9 +4,9 @@ import { Sheet } from '../../components/Sheet'
 import { version } from '../../../package.json'
 import { PasswordChangeForm } from '../auth/PasswordChangeForm'
 
-// Contacto de la escuela (el que aparece en su web).
+// Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
 export const schoolPhone = '+34 93 453 67 88'
-export const schoolEmail = 'institutodewushu@hotmail.com'
+export const schoolEmail = 'appwushubarcelona@gmail.com'
 
 function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: string; detail?: string; href?: string; children?: ReactNode }) {
   const content = (
