@@ -13,17 +13,39 @@ const admin = { authenticated: true, role: 'ADMIN', userId: 1, displayName: 'Adm
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
 
 function Probe() {
-  const { user, isCheckingSession, logout } = useAuth()
+  const { user, isCheckingSession, login, logout } = useAuth()
   if (isCheckingSession) return <p>Comprobando</p>
   return (
     <div>
       <p>{user ? `Dentro: ${user.displayName}` : 'Fuera'}</p>
       <button type="button" onClick={() => void logout()}>Salir</button>
+      <button type="button" onClick={() => void login('a@b.es', 'clave-de-prueba')}>Entrar</button>
     </div>
   )
 }
 
 describe('AuthProvider', () => {
+  it('al entrar, dice al servidor si es la app instalada (sesión de 3 meses) o el navegador (1 mes)', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/me') return json({ message: 'No autenticado' }, 401)
+      bodies.push(JSON.parse(String(init?.body)))
+      return json(admin)
+    }))
+    for (const installed of [false, true]) {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: installed && query === '(display-mode: standalone)' }))
+      render(<AuthProvider><Probe /></AuthProvider>)
+      const enter = await screen.findByRole('button', { name: 'Entrar' })
+      await act(async () => { enter.click() })
+      await waitFor(() => expect(bodies).toHaveLength(installed ? 2 : 1))
+      cleanup()
+    }
+    expect(bodies).toEqual([
+      { email: 'a@b.es', password: 'clave-de-prueba', installedApp: false },
+      { email: 'a@b.es', password: 'clave-de-prueba', installedApp: true },
+    ])
+  })
+
   it('cierra la sesión en la web aunque el backend no responda', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/auth/me') return json(admin)

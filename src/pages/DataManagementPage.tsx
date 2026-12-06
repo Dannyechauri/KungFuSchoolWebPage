@@ -1002,8 +1002,8 @@ export function DataManagementPage() {
                     }
                     const isPassword = column.name === 'password_hash'
                     const inputType = isPassword ? 'password' : column.dataType === 'date' ? 'date' : column.dataType.includes('timestamp') ? 'datetime-local' : isNumber(column) ? 'number' : 'text'
-                    const required = isPassword ? isCreating && table === 'administradores' : !column.nullable
-                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : table === 'alumnos' ? 'Contraseña inicial (vacío = nombre sin espacios)' : 'Contraseña inicial' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
+                    const required = isPassword ? isCreating && (table === 'administradores' || table === 'alumnos') : !column.nullable
+                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
                   })}
                   <div className="flex flex-wrap gap-3 md:col-span-2 xl:col-span-3">
                     <button className="min-h-10 rounded-full bg-red px-5 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={isSaving || (editingRow !== null && table === 'administradores')}>{isSaving ? 'Guardando…' : 'Guardar'}</button>

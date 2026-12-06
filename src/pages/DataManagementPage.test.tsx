@@ -273,7 +273,7 @@ describe('gestión amigable de datos', () => {
     await user.click(addButton)
     expect(screen.getByRole('heading', { name: 'Nuevo registro' })).toBeTruthy()
     expect(screen.getByLabelText('Correo electrónico')).toBeTruthy()
-    expect(screen.getByLabelText('Contraseña inicial')).toBeTruthy()
+    expect(screen.getByLabelText('Contraseña inicial (mín. 8 caracteres)')).toBeTruthy()
   })
 
   it('ofrece opciones legibles al elegir el tipo de curso y envía el valor esperado', async () => {

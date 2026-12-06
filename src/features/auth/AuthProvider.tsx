@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { apiRequest, onUnauthorized } from '../../api/client'
 import { AuthContext, type AuthUser } from './authContext'
 import { canUseWeb } from './permissions'
+import { isInstalledApp } from './accountLinks'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -38,7 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const currentUser = await apiRequest<AuthUser>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      // En la app instalada la sesión dura 3 meses; en el navegador, 1 mes (ticket D).
+      body: JSON.stringify({ email, password, installedApp: isInstalledApp() }),
     })
     if (!canUseWeb(currentUser.role)) {
       await apiRequest('/api/auth/logout', { method: 'DELETE' }).catch(() => undefined)
