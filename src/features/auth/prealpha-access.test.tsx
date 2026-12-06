@@ -68,7 +68,7 @@ describe('acceso de prealfa en la web', () => {
     expect(within(settings).getByText('Cambiar contraseña')).toBeTruthy()
     expect(within(settings).getByText('Instalar la app en el móvil')).toBeTruthy()
     expect(within(settings).getByRole('link', { name: /Llamar a la escuela/u }).getAttribute('href')).toBe('tel:+34934536788')
-    expect(within(settings).getByRole('link', { name: /Escribir a la escuela/u }).getAttribute('href')).toBe('mailto:institutodewushu@hotmail.com')
+    expect(within(settings).getByRole('link', { name: /Escribir a la escuela/u }).getAttribute('href')).toBe('mailto:appwushubarcelona@gmail.com')
     expect(within(settings).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
     expect(within(settings).getByText(new RegExp(`Versión ${version}`, 'u'))).toBeTruthy()
     expect(screen.queryByText(/herramienta de administración/i)).toBeNull()
