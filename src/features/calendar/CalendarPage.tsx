@@ -600,6 +600,18 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     }
   }, [range, selectedRoomId, eventsRequestKey])
 
+  // La clase abierta puede no estar en las fechas cargadas (p. ej. si se abrió desde Hoy): tras
+  // apuntarse o desapuntarse se vuelve a pedir esa clase para que el botón y las plazas cambien al momento.
+  async function refreshSelectedEvent() {
+    if (!selectedEvent) return
+    const id = entityKey(selectedEvent.id_curso_agendado)
+    try {
+      const fresh = await getCalendarEvents(`${selectedEvent.fecha_hora.slice(0, 10)}T00:00`, `${addDaysToKey(selectedEvent.fecha_hora_fin.slice(0, 10), 1)}T00:00`, null)
+      const found = fresh.find((event) => entityKey(event.id_curso_agendado) === id)
+      if (found) setSelectedEvent(found)
+    } catch { /* si falla, se queda como estaba; la lista se recarga igualmente */ }
+  }
+
   // En el ordenador, crear una clase abre el panel de al lado; editar y el móvil, la página de siempre.
   function openManagement(event?: CalendarEvent, createEventAt?: string) {
     if (!mobile && !event) {
@@ -1123,7 +1135,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   isTitular={isCurrentInstructor(shownEvent, user?.instructorId)}
                   canSeeParticipants={canManage}
                   hasStarted={shownEvent.fecha_hora <= today.dateTime}
-                  onChanged={() => setEventsVersion((version) => version + 1)}
+                  onChanged={() => { setEventsVersion((version) => version + 1); void refreshSelectedEvent() }}
                 />
               </div>
               )}

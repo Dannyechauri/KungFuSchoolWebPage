@@ -25,7 +25,8 @@ export default defineConfig(({ mode }) => ({
     port: 8000,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8080',
+      // xfwd: el backend recibe la IP de cada dispositivo (en la wifi, cada uno con su cupo de peticiones).
+      '/api': { target: 'http://127.0.0.1:8080', xfwd: true },
     },
   },
   preview: {

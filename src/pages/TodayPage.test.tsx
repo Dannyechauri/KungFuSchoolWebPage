@@ -191,4 +191,23 @@ describe('TodayPage', () => {
     await waitFor(() => expect(screen.getByText('Hola, Marc')).toBeTruthy())
     expect(screen.queryByText(/Listo para el examen/u)).toBeNull()
   })
+
+  it('al apuntarse a una clase de la lista, no salta a la tarjeta grande ni desaparece', async () => {
+    let joined = false
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { joined = true; return json({ joined: [2], skipped: [] }) }
+      if (url.startsWith('/api/calendar/events?')) return json([event(1, 0), event(2, 1, joined ? { mi_participacion: { rol: 'ALUMNO', serie: false } } : { id_horario_recurrente: null })])
+      if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
+      return json([])
+    }))
+    const user = userEvent.setup()
+    renderToday(student)
+    expect(await screen.findByText(/Próxima clase · hoy/u)).toBeTruthy()
+    const rows = await screen.findAllByRole('button', { name: 'Apuntarme' })
+    await user.click(rows.at(-1)!)
+    await waitFor(() => expect(screen.getByText('✓ Vas')).toBeTruthy())
+    // La grande sigue siendo la de hoy, y la de mañana sigue en la lista, ahora con «✓ Vas».
+    expect(screen.getByText(/Próxima clase · hoy/u)).toBeTruthy()
+    expect(screen.getByText('Clase 2')).toBeTruthy()
+  })
 })
