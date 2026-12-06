@@ -2,7 +2,7 @@
 // de Google y las gestiona la escuela; no hay registro ni recuperación automática en la web.
 
 /** Formulario para pedir una cuenta o una contraseña nueva. Vacío = no se enseñan los enlaces. */
-export const accountFormUrl = ''
+export const accountFormUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSdX-MLkoXgkMt367YMRlwf6w8dgozvlytO33TrcosZaB2sH6Q/viewform'
 
 /** La web abierta como app instalada (Android/ordenador o iPhone): la sesión dura más. */
 export function isInstalledApp() {
