@@ -195,6 +195,15 @@ describe('TodayPage', () => {
     expect(screen.queryByText(/Listo para el examen/u)).toBeNull()
   })
 
+  it('se muestra aunque los avisos de clases lleguen sin el formato esperado', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.startsWith('/api/calendar/events?')) return json([event(1, 1)])
+      return json([])
+    }))
+    renderToday(student)
+    expect(await screen.findByText('Clase 1')).toBeTruthy()
+  })
+
   it('pregunta antes de decir «No puedo ir» y no hace nada si se cancela', async () => {
     const fetchMock = mockApi([event(1, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
     const user = userEvent.setup()
