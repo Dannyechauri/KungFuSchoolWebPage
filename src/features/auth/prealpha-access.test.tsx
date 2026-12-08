@@ -60,6 +60,16 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
+  it('«Avisar de un fallo» abre el formulario con la pantalla y el dispositivo ya puestos', () => {
+    renderLayout('USER')
+    const link = screen.getByRole('link', { name: 'Avisar de un fallo' })
+    const url = new URL(link.getAttribute('href') ?? '')
+    expect(url.searchParams.get('usp')).toBe('pp_url')
+    expect(url.searchParams.get('entry.1991004318')).toMatch(/^\//u)
+    expect(url.searchParams.get('entry.932470149')).toMatch(/ · v\d/u)
+    expect(link.getAttribute('target')).toBe('_blank')
+  })
+
   it('en el ordenador, el menú se pliega y se despliega sin perder los enlaces, y lo recuerda', async () => {
     const user = userEvent.setup()
     window.localStorage.removeItem('wushu-menu-plegado')
@@ -91,7 +101,7 @@ describe('acceso de prealfa en la web', () => {
   })
 
   it('menú de cinco por perfil, con «Hoy» (o «Inicio») en el centro', () => {
-    const links = () => screen.getAllByRole('link').map((link) => link.textContent)
+    const links = () => within(screen.getByRole('navigation', { name: 'Navegación principal' })).getAllByRole('link').map((link) => link.textContent)
     renderLayout('USER')
     expect(links()).toEqual(['Calendario', 'Actividades', 'Hoy', 'Enciclopedia', 'Mi ficha'])
     cleanup()

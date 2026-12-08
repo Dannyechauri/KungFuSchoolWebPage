@@ -1,3 +1,5 @@
+import { BugIcon } from '../features/feedback/BugIcon'
+import { bugReportUrl } from '../features/feedback/bugReport'
 import { RoleBadge } from '../features/auth/RoleBadge'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
@@ -219,9 +221,20 @@ export function AppLayout() {
           })}
         </nav>
 
+        {/* Ordenador: avisar de un fallo, discreto, encima de la tarjeta de cuenta. */}
+        <a
+          className={`mt-auto mb-2 hidden items-center gap-2 rounded-panel px-3.5 py-2 text-sm font-bold text-cream-muted no-underline hover:bg-white/8 hover:text-white lg:flex ${collapsed ? 'justify-center px-0' : ''}`}
+          href={bugReportUrl(location.pathname)}
+          target="_blank"
+          rel="noreferrer"
+          title="Avisar de un fallo"
+        >
+          <BugIcon className="size-5 shrink-0" />
+          <span className={collapsed ? 'sr-only' : undefined}>Avisar de un fallo</span>
+        </a>
         {/* Ordenador: abajo del menú, quién eres (nombre y tipo de cuenta) y, al tocarlo, Ajustes. */}
         <button
-          className={`mt-auto hidden rounded-panel border border-white/10 py-3 text-left text-cream transition-colors hover:bg-white/8 lg:flex ${collapsed ? 'flex-col items-center gap-1.5 px-1' : 'items-center gap-3 px-3.5'}`}
+          className={`hidden rounded-panel border border-white/10 py-3 text-left text-cream transition-colors hover:bg-white/8 lg:flex ${collapsed ? 'flex-col items-center gap-1.5 px-1' : 'items-center gap-3 px-3.5'}`}
           type="button"
           aria-haspopup="dialog"
           onClick={() => setSettingsOpen(true)}
