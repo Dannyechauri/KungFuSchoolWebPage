@@ -563,6 +563,27 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
   })
 
+  it('una actividad de varios días se dibuja en las horas de cada día, con el título en cada parte', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const from = new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10)
+        const saturday = addDaysToKey(from, 5)
+        const sunday = addDaysToKey(from, 6)
+        return jsonResponse([{ ...weekEvent(saturday, 1, 'Retiro', 10, false), fecha_hora_fin: `${sunday}T14:00:00`, tipo_curso: 'CURSO_ESPECIAL' }])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    renderCalendar('USER')
+    const parts = await screen.findAllByRole('button', { name: /^Retiro/u }, { timeout: 3000 })
+    expect(parts).toHaveLength(2)
+    expect(parts[0]!.textContent).toContain('10:00 →')
+    expect(parts[1]!.textContent).toContain('→ 14:00')
+  })
+
   it('«Hoy» sale al alejarse de la semana actual y vuelve a ella', async () => {
     vi.stubGlobal('innerWidth', 1280)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

@@ -50,7 +50,7 @@ import { MobileAgenda, MobileMonth } from './MobileCalendar'
 import { SchedulePanel } from './SchedulePanel'
 import type { ScheduleDraft } from './ScheduleForm'
 
-type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number }
+type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number; timeLabel?: string }
 
 const weekdays = [
   { value: 1, label: 'Lun' },
@@ -64,9 +64,15 @@ const weekdays = [
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold'
 function layoutDayEvents(events: CalendarEvent[], day: string): PositionedEvent[] {
+  // Una actividad de varios días (p. ej. un retiro) se dibuja en cada día que ocupa: el primero desde
+  // su hora de inicio, el último hasta su hora de fin y los de en medio enteros, con el título en todos.
   const positioned = dayEvents(events, day)
-    .filter((event) => event.fecha_hora.slice(0, 10) === event.fecha_hora_fin.slice(0, 10))
-    .map((event) => ({ event, start: minutesOfDateTime(event.fecha_hora), end: minutesOfDateTime(event.fecha_hora_fin), lane: 0, laneCount: 1 }))
+    .map((event): PositionedEvent => {
+      const startsToday = event.fecha_hora.slice(0, 10) === day
+      const endsToday = event.fecha_hora_fin.slice(0, 10) === day
+      const timeLabel = startsToday && endsToday ? undefined : startsToday ? `${formatTime(event.fecha_hora)} →` : endsToday ? `→ ${formatTime(event.fecha_hora_fin)}` : 'Todo el día'
+      return { event, start: startsToday ? minutesOfDateTime(event.fecha_hora) : 0, end: endsToday ? minutesOfDateTime(event.fecha_hora_fin) : 24 * 60, lane: 0, laneCount: 1, timeLabel }
+    })
     .sort((first, second) => first.start - second.start || first.end - second.end)
 
   const clusters: PositionedEvent[][] = []
@@ -114,7 +120,7 @@ function EventCardButton({ onSelect, className = '', children, ...buttonProps }:
   )
 }
 
-function CalendarEventCard({ event, instructorId, onSelect, compact = false, narrow = false, band = false, showTooltip = false }: { event: CalendarEvent; instructorId?: number | null; onSelect: () => void; compact?: boolean; narrow?: boolean; band?: boolean; showTooltip?: boolean }) {
+function CalendarEventCard({ event, instructorId, onSelect, compact = false, narrow = false, timeLabel, showTooltip = false }: { event: CalendarEvent; instructorId?: number | null; onSelect: () => void; compact?: boolean; narrow?: boolean; timeLabel?: string; showTooltip?: boolean }) {
   const [tooltip, setTooltip] = useState<{ left: number; top: number } | null>(null)
   const color = eventColor(event)
   const assignedToCurrentInstructor = isCurrentInstructor(event, instructorId)
@@ -132,7 +138,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
   return (
     <>
       <EventCardButton
-        className={`w-full rounded-soft border text-left ${compact ? 'h-full min-h-0 overflow-hidden' : ''} ${compactLabel ? duration < 22 ? 'px-1 py-0' : 'p-1.5' : compact ? 'p-2' : 'p-3'} ${color.border} ${color.surface} ${color.text} ${assignedToCurrentInstructor ? 'ring-2 ring-ink ring-offset-1' : ''} ${event.activo ? 'hover:brightness-95' : 'opacity-70'}`}
+        className={`w-full rounded-soft border text-left ${compact ? 'h-full min-h-0 overflow-hidden' : ''} ${compact && duration >= 120 ? 'flex flex-col justify-start' : ''} ${compactLabel ? duration < 22 ? 'px-1 py-0' : 'p-1.5' : compact ? 'p-2' : 'p-3'} ${color.border} ${color.surface} ${color.text} ${assignedToCurrentInstructor ? 'ring-2 ring-ink ring-offset-1' : ''} ${event.activo ? 'hover:brightness-95' : 'opacity-70'}`}
         onSelect={openEvent}
         onMouseEnter={(mouseEvent) => { if (showTooltip) updateTooltip(mouseEvent.currentTarget) }}
         onMouseMove={(mouseEvent) => { if (showTooltip && tooltip) updateTooltip(mouseEvent.currentTarget) }}
@@ -142,14 +148,11 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
         aria-label={`${event.curso_nombre}, ${eventTimeRange(event)}, ${eventRoom(event)}`}
         aria-describedby={tooltip && showTooltip ? `event-tooltip-${entityKey(event.id_curso_agendado)}` : undefined}
       >
-        {band ? (
-          // Curso de varios días en la barra de arriba: una línea con cuándo empieza y acaba, y el nombre.
-          <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre} · <span className="font-bold">{eventTimeRange(event)}</span></span>
-        ) : narrow ? (
+        {narrow ? (
           // Varias a la misma hora: siempre la hora y, si cabe, el nombre en 2 líneas como mucho, sin
           // partir palabras en sílabas (el nombre completo sale al pasar el ratón).
           <>
-            <span className={`block overflow-hidden text-[0.6rem] leading-3 font-black whitespace-nowrap ${!event.activo ? 'line-through' : ''}`}>{formatTime(event.fecha_hora)}</span>
+            <span className={`block overflow-hidden text-[0.6rem] leading-3 font-black whitespace-nowrap ${!event.activo ? 'line-through' : ''}`}>{timeLabel ?? formatTime(event.fecha_hora)}</span>
             <strong className={`mt-0.5 hidden overflow-hidden text-[0.68rem] leading-[0.85rem] [overflow-wrap:normal] hyphens-none @min-[3.5rem]:line-clamp-2 ${!event.activo ? 'line-through' : ''}`} lang="es">{event.curso_nombre}</strong>
           </>
         ) : compactLabel ? (
@@ -158,7 +161,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
           </span>
         ) : (
           <>
-            <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{compact ? formatTime(event.fecha_hora) : eventTimeRange(event)}</span>
+            <span className={`block truncate text-xs font-black ${!event.activo ? 'line-through' : ''}`}>{compact ? timeLabel ?? formatTime(event.fecha_hora) : eventTimeRange(event)}</span>
             <strong lang="es" className={`mt-0.5 block [overflow-wrap:normal] hyphens-auto ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
@@ -221,7 +224,6 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
   const pixelsPerMinute = 0.85
   const timelineHeight = (endMinute - startMinute) * pixelsPerMinute
   const hours = Array.from({ length: Math.max(1, Math.ceil(endMinute / 60) - Math.floor(startMinute / 60) + 1) }, (_, index) => Math.floor(startMinute / 60) + index)
-  const spanningEvents = events.filter((event) => event.fecha_hora.slice(0, 10) !== event.fecha_hora_fin.slice(0, 10))
   // Ancho de cada día según lo que tiene: sin clases, estrecho; con clases a la misma hora, más ancho.
   const dayWeights = weekKeys.map((day) => {
     if (!dayEvents(events, day).length) return 0.55
@@ -274,22 +276,6 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
               </div>
             ))}
           </div>
-          {/* Cursos de varios días: una barra que cruza los días que dura (dentro de esta semana). */}
-          {spanningEvents.length ? (
-            <div className="grid border-b border-line bg-paper/70 py-1.5" style={columns}>
-              {spanningEvents.map((event) => {
-                const first = weekKeys.indexOf(event.fecha_hora.slice(0, 10))
-                const last = weekKeys.indexOf(event.fecha_hora_fin.slice(0, 10))
-                const from = first === -1 ? 0 : first
-                const to = last === -1 ? weekKeys.length - 1 : last
-                return (
-                  <div key={entityKey(event.id_curso_agendado)} className="px-1 py-0.5" style={{ gridColumn: `${from + 2} / ${to + 3}` }}>
-                    <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} compact band />
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
           <div className="grid" style={columns}>
             <div className="relative text-right text-xs font-semibold text-muted" style={{ height: timelineHeight }}>
               {hours.map((hour) => (
@@ -328,7 +314,9 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                           </button>
                         )
                       }) : null}
-                  {laidOut.map(({ event, start, end, lane, laneCount }) => {
+                  {laidOut.map(({ event, start: rawStart, end: rawEnd, lane, laneCount, timeLabel }) => {
+                    const start = Math.max(rawStart, startMinute)
+                    const end = Math.min(rawEnd, endMinute)
                     const style: CSSProperties = {
                       top: (start - startMinute) * pixelsPerMinute,
                       height: (end - start) * pixelsPerMinute,
@@ -337,7 +325,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                     }
                     return (
                       <div key={entityKey(event.id_curso_agendado)} className="@container absolute z-[2]" style={style}>
-                        <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} compact narrow={laneCount > 1} showTooltip={laneCount > 1 || end - start < 55} />
+                        <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} compact narrow={laneCount > 1} timeLabel={timeLabel} showTooltip={laneCount > 1 || end - start < 55} />
                       </div>
                     )
                   })}
