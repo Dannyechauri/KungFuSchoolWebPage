@@ -821,7 +821,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
           {!activities ? (
           <div className="flex items-center gap-2">
-            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
             </SelectField>
@@ -859,7 +859,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         {!activities ? (
         <label className={`grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center`}>
           Filtrar por sala
-          <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+          <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
             <option value="">Todas las salas</option>
             {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
           </SelectField>
@@ -887,16 +887,16 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
               <option value="30">Próximos 30 días</option>
               <option value="90">Próximos 3 meses</option>
             </SelectField>
-            <SelectField aria-label="Instructor" className="min-h-10 text-sm" value={instructorFilter} onChange={(event) => setInstructorFilter(event.target.value)}>
+            <SelectField aria-label="Instructor" className="min-h-10 text-sm" value={instructorFilter} onChange={(event) => setInstructorFilter(event.target.value)} onClear={() => setInstructorFilter('')}>
               <option value="">Todos los instructores</option>
               {instructorOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </SelectField>
-            <SelectField aria-label="Tipo" className="min-h-10 text-sm" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)}>
+            <SelectField aria-label="Tipo" className="min-h-10 text-sm" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} onClear={() => setKindFilter('')}>
               <option value="">Clases y cursos</option>
               <option value="HABITUAL">Solo clases</option>
               <option value="CURSO_ESPECIAL">Solo cursos especiales</option>
             </SelectField>
-            <SelectField aria-label="Sala" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+            <SelectField aria-label="Sala" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
             </SelectField>
