@@ -1,3 +1,4 @@
+import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BackLink } from '../../components/BackLink'
@@ -153,6 +154,8 @@ function NewInstructorSheet({ students, onClose, onSaved }: { students: StudentR
 }
 
 /** Gestión › Instructores (ticket C2): estilos que enseña cada uno, activar/desactivar y añadir desde un alumno. */
+const INSTRUCTOR_COLUMNS = 'minmax(12rem,1fr) minmax(0,2fr) 1.5rem'
+
 export function InstructorsPage() {
   const [data, setData] = useState<Data | null>(null)
   const [editing, setEditing] = useState<InstructorRow | 'new' | null>(null)
@@ -187,10 +190,10 @@ export function InstructorsPage() {
     const taught = [...(taughtBy.get(key(instructor.id_instructor)) ?? [])].map((styleId) => styleName.get(styleId) ?? '').filter(Boolean).sort()
     return (
       <li key={key(instructor.id_instructor)}>
-        <button className="flex min-h-14 w-full items-center gap-3 py-2 text-left" type="button" onClick={() => { setNotice(null); setEditing(instructor) }}>
-          <span className="min-w-0 flex-1">
+        <button className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${tableRowClass}`} style={tableColumns(INSTRUCTOR_COLUMNS)} type="button" onClick={() => { setNotice(null); setEditing(instructor) }}>
+          <span className="min-w-0 flex-1 lg:contents">
             <strong className={`block truncate text-sm ${instructor.activo === false ? 'text-muted' : 'text-ink'}`}>{instructor.nombre}</strong>
-            <span className="mt-1 flex flex-wrap gap-1">
+            <span className="mt-1 flex flex-wrap gap-1 lg:mt-0">
               {taught.length ? taught.map((name) => <span key={name} className="rounded-full bg-canvas px-2 py-px text-[0.7rem] font-bold text-muted">{name}</span>)
                 : <span className="text-xs text-muted">Aún no enseña ningún estilo</span>}
             </span>
@@ -202,7 +205,7 @@ export function InstructorsPage() {
   }
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:max-w-4xl lg:pb-0">
       <BackLink to="/gestion" label="Volver a Gestión" />
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Instructores</h1>
 
@@ -217,6 +220,7 @@ export function InstructorsPage() {
 
       {data ? (
         <PanelCard className="px-4 py-1">
+          {active.length ? <TableHead className="pt-3" columns={['Instructor', 'Estilos que enseña', '']} template={INSTRUCTOR_COLUMNS} /> : null}
           {active.length ? <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Lista de instructores">{active.map(row)}</ul>
             : <p className="m-0 py-3 text-sm text-muted">Todavía no hay instructores.</p>}
         </PanelCard>

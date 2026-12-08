@@ -377,9 +377,10 @@ export function TodayPage() {
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
-    // En el ordenador, con una clase abierta, Hoy mantiene su ancho y el detalle ocupa todo el resto.
-    <div className={shownDetail && wide ? 'flex items-start gap-6' : undefined}>
-    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0 flex-[0_1_42rem]' : ''}`}>
+    // En el ordenador, Hoy no se mueve ni cambia de ancho al abrir una clase: el detalle aparece en
+    // el hueco libre de la derecha (sin salirse de la pantalla).
+    <div className={shownDetail && wide ? 'grid grid-cols-[minmax(0,42rem)_minmax(22rem,1fr)] items-start gap-6' : undefined}>
+    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0' : ''}`}>
       <InstallPrompt />
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
@@ -568,7 +569,7 @@ export function TodayPage() {
 
     </section>
         {shownDetail ? (
-          <aside className={wide ? 'sticky top-6 min-w-[22rem] flex-1 self-start' : 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas'} role="dialog" aria-labelledby="today-event-title">
+          <aside className={wide ? 'sticky top-6 min-w-0 self-start' : 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas'} role="dialog" aria-labelledby="today-event-title">
             {wide ? null : (
               <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30" type="button" onClick={() => setDetail(null)}>
                 <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>

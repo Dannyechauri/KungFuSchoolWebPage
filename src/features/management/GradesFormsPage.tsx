@@ -1,3 +1,4 @@
+import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
@@ -126,6 +127,8 @@ function NewFormSheet({ style, onClose, onSaved }: { style: StyleRow; onClose: (
  * (obligatoria u opcional). Las obligatorias son las del examen para el grado siguiente.
  * Crear o reordenar grados se hace en el modo avanzado.
  */
+const GRADE_COLUMNS = '1rem minmax(12rem,1fr) minmax(0,2fr) 1.5rem'
+
 export function GradesFormsPage() {
   const [data, setData] = useState<Data | null>(null)
   const [styleId, setStyleId] = useState<string | null>(null)
@@ -172,7 +175,7 @@ export function GradesFormsPage() {
   }
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:max-w-4xl lg:pb-0">
       <BackLink to="/gestion" label="Volver a Gestión" />
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Grados y formas</h1>
       <p className="m-0 text-sm text-muted">Las formas obligatorias de un grado son las del examen para el siguiente cinturón.</p>
@@ -191,7 +194,8 @@ export function GradesFormsPage() {
 
       {data && currentStyle ? (
         <PanelCard className="px-4 py-1">
-          {!grades.length ? <p className="m-0 py-3 text-sm text-muted">{currentStyle.nombre} todavía no tiene grados. Se crean en el modo avanzado.</p> : (
+          {!grades.length ? <p className="m-0 py-3 text-sm text-muted">{currentStyle.nombre} todavía no tiene grados. Se crean en el modo avanzado.</p> : (<>
+            <TableHead className="pt-3" columns={['', 'Cinturón', 'Formas', '']} template={GRADE_COLUMNS} />
             <ul className="m-0 list-none divide-y divide-line p-0" aria-label={`Grados de ${currentStyle.nombre}`}>
               {grades.map((grade) => {
                 const gradeId = key(grade.id_grado)
@@ -200,16 +204,16 @@ export function GradesFormsPage() {
                 const open = openGrade === gradeId
                 return (
                   <li key={gradeId}>
-                    <button className="flex min-h-14 w-full items-center gap-3 py-2 text-left" type="button" aria-expanded={open} onClick={() => setOpenGrade(open ? null : gradeId)}>
+                    <button className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${tableRowClass}`} style={tableColumns(GRADE_COLUMNS)} type="button" aria-expanded={open} onClick={() => setOpenGrade(open ? null : gradeId)}>
                       <BeltMark color={grade.color_cinturon} className="size-4 ring-1 ring-ink/15" />
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1 lg:contents">
                         <strong className="block truncate text-sm text-ink">{grade.nombre}</strong>
                         <small className="block text-xs text-muted">{rows.length} {rows.length === 1 ? 'forma' : 'formas'}{optional ? ` · ${optional} ${optional === 1 ? 'opcional' : 'opcionales'}` : ''}</small>
                       </span>
                       <span className={`text-xl leading-none text-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true">›</span>
                     </button>
                     {open ? (
-                      <div className="grid gap-1 pb-3 pl-7">
+                      <div className="grid gap-1 pb-3 pl-7 lg:max-w-2xl">
                         {rows.length ? (
                           <ul className="m-0 list-none divide-y divide-line p-0" aria-label={`Formas de ${grade.nombre}`}>
                             {rows.map((row) => {
@@ -237,7 +241,7 @@ export function GradesFormsPage() {
                 )
               })}
             </ul>
-          )}
+          </>)}
         </PanelCard>
       ) : null}
 

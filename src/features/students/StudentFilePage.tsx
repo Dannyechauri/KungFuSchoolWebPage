@@ -1,3 +1,4 @@
+import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { apiRequest } from '../../api/client'
@@ -232,6 +233,9 @@ function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string
 }
 
 /** Ficha de un alumno para el instructor y el admin: el mismo diseño que Mi ficha. */
+/** Columnas de las formas en el ordenador: forma, estilo, estado, avance y cambiar avance. */
+const FORM_COLUMNS = 'minmax(12rem,1.5fr) minmax(8rem,1fr) 6.5rem minmax(7rem,10rem) minmax(8rem,auto)'
+
 export function StudentFilePage({ management = false, embedded = false }: { management?: boolean; embedded?: boolean }) {
   const { studentId = '' } = useParams()
   const { user } = useAuth()
@@ -366,15 +370,16 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
       <PanelCard className="px-4 pt-4">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 lg:justify-start">
           <h2 className="m-0 text-lg font-bold text-ink">Formas de su grado</h2>
           {required.length ? <span className="text-sm font-bold text-muted">{knownRequired} de {required.length} obligatorias</span> : null}
         </div>
         {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((knownRequired / required.length) * 100)}%` }} /></div> : null}
+        {gradeFormRows.length ? <TableHead className="mt-4" columns={['Forma', 'Estilo', 'Estado', 'Avance', '']} template={FORM_COLUMNS} /> : null}
         {gradeFormRows.length === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : gradeGroups.map(([styleName, rows]) => (
           <div key={styleName}>
-            {gradeGroups.length > 1 ? <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName}</h3> : null}
-            <ul className="m-0 list-none divide-y divide-line p-0">
+            {gradeGroups.length > 1 ? <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark lg:hidden">{styleName}</h3> : null}
+            <ul className="m-0 list-none divide-y divide-line border-b border-line p-0 last:border-b-0 lg:border-b">
               {rows.map((row) => {
                 const formId = key(row.id_forma)
                 const form = formById.get(formId)
@@ -382,19 +387,24 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                 const isKnown = knownIds.has(formId)
                 const full = !isKnown && progress?.porcentaje === 100
                 return (
-                  <li key={formId} className="grid gap-2 py-3">
-                    <div className="flex items-center justify-between gap-3">
+                  <li key={formId} className={`grid gap-2 py-3 ${tableRowClass}`} style={tableColumns(FORM_COLUMNS)}>
+                    <div className="flex items-center justify-between gap-3 lg:contents">
                       <div className="min-w-0">
                         <strong className="block text-ink">{form?.nombre ?? `Forma ${formId}`}</strong>
                         {row.es_opcional ? <span className="block text-xs text-muted">opcional</span> : null}
                       </div>
-                      {isKnown ? <span className="shrink-0 rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
-                        : full ? <span className="shrink-0 rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
-                          : progress ? <span className="shrink-0 rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
-                            : <span className="shrink-0 text-xs font-bold text-muted">Pendiente</span>}
+                      <span className="hidden text-sm text-muted lg:block">{styleName}</span>
+                      <span className="shrink-0 lg:justify-self-start">
+                        {isKnown ? <span className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
+                          : full ? <span className="rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
+                            : progress ? <span className="rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
+                              : <span className="text-xs font-bold text-muted">Pendiente</span>}
+                      </span>
                     </div>
-                    {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
-                    {!isKnown ? (
+                    <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
+                      {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
+                    </div>
+                    {isKnown ? <span className="hidden lg:block" /> : (
                       <details className="text-sm">
                         <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
                         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Avance en ${form?.nombre ?? 'la forma'}`}>
@@ -403,7 +413,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                           ))}
                         </div>
                       </details>
-                    ) : null}
+                    )}
                   </li>
                 )
               })}
@@ -418,8 +428,8 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
               <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
               <ul className="m-0 mt-1 list-none p-0 text-sm">
                 {forms.map((form) => (
-                  <li key={key(form.id_forma)} className="flex items-baseline justify-between gap-3 py-1">
-                    <span className="text-ink">{form.nombre}</span>
+                  <li key={key(form.id_forma)} className="flex items-baseline justify-between gap-3 py-1 lg:justify-start lg:gap-6">
+                    <span className="text-ink lg:w-72">{form.nombre}</span>
                     <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
                   </li>
                 ))}

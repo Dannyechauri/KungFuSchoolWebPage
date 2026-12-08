@@ -1,3 +1,4 @@
+import { MarkdownField } from '../../components/Markdown'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { SelectField } from '../../components/SelectField'
 import type { CalendarCourse, CalendarEvent, CalendarInstructor, CalendarRoom, RecurringPayload, RecurringRule, EventPayload } from './calendarApi'
@@ -262,7 +263,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
           {!isRule ? (
               <label className={labelClass}>
                 Descripción
-                <textarea className={`${inputClass} min-h-24 py-3`} name="description" defaultValue={currentEvent?.descripcion ?? ''} maxLength={2000} />
+                <MarkdownField label="Descripción" className={`${inputClass} min-h-24 py-3`} name="description" defaultValue={currentEvent?.descripcion ?? ''} maxLength={2000} />
               </label>
           ) : null}
         {canEditParticipation ? (

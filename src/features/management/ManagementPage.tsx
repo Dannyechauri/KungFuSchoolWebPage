@@ -12,11 +12,11 @@ type Task = { to: string; icon: ReactNode; label: string; detail: string }
 function TaskRow({ task, advanced = false }: { task: Task; advanced?: boolean }) {
   return (
     <li>
-      <Link className={`flex min-h-16 items-center gap-3 py-2.5 text-ink no-underline ${advanced ? 'opacity-80' : ''}`} to={task.to}>
+      <Link className={`flex min-h-16 items-center gap-3 py-2.5 text-ink no-underline ${advanced ? 'opacity-80' : ''} ${advanced ? '' : 'lg:h-full lg:rounded-panel lg:border lg:border-line lg:bg-paper lg:p-4 lg:shadow-panel lg:transition-colors lg:hover:border-gold'}`} to={task.to}>
         <span className="grid size-10 shrink-0 place-items-center rounded-soft bg-canvas text-red [&>svg]:size-6" aria-hidden="true">{task.icon}</span>
         <span className="min-w-0 flex-1">
           <strong className="block text-base">{task.label}</strong>
-          <small className="block truncate text-sm text-muted">{task.detail}</small>
+          <small className={`block truncate text-sm text-muted ${advanced ? '' : 'lg:whitespace-normal'}`}>{task.detail}</small>
         </span>
         <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
       </Link>
@@ -61,7 +61,8 @@ export function ManagementPage() {
   ]
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0">
+    // En el ordenador, las secciones en cuadrícula de tarjetas (más ancho); en el móvil, lista.
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 lg:mx-0 lg:max-w-5xl">
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Gestión</h1>
 
       <ExamReadyList items={ready} base="/gestion/alumnos" />
@@ -73,13 +74,13 @@ export function ManagementPage() {
         </PanelCard>
       ) : null}
 
-      <PanelCard className="px-4 py-1">
-        <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Tareas de gestión">
+      <PanelCard className="px-4 py-1 lg:border-0! lg:bg-transparent! lg:p-0! lg:shadow-none!">
+        <ul className="m-0 list-none divide-y divide-line p-0 lg:grid lg:grid-cols-3 lg:gap-3 lg:divide-y-0" aria-label="Tareas de gestión">
           {tasks.map((task) => <TaskRow key={task.to} task={task} />)}
         </ul>
       </PanelCard>
 
-      <PanelCard className="px-4 py-1">
+      <PanelCard className="px-4 py-1 lg:max-w-md">
         <ul className="m-0 list-none p-0">
           <TaskRow task={{ to: '/datos', icon: <TableIcon />, label: 'Modo avanzado', detail: 'para cambios poco habituales' }} advanced />
         </ul>

@@ -1,3 +1,4 @@
+import { Markdown } from '../../components/Markdown'
 import { useAuth } from '../auth/useAuth'
 import { canManageCalendar, hasOwnProfile } from '../auth/permissions'
 import type { CalendarEvent } from './calendarApi'
@@ -27,11 +28,11 @@ export function EventSummary({ event, now, onChanged }: { event: CalendarEvent; 
         {event.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'long' })}` : event.tipo_curso === 'HABITUAL' ? 'Clase suelta, no se repite' : 'Curso especial'}
         {canManage && event.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Cambiada</span> : null}
       </p>
-      {event.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{event.descripcion}</p></section> : null}
+      {event.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><Markdown className="mt-1" text={event.descripcion} /></section> : null}
       {event.curso_descripcion || event.curso_tema ? (
         <section>
           <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre el curso</h3>
-          <p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{event.curso_descripcion || event.curso_tema}</p>
+          <Markdown className="mt-1" text={event.curso_descripcion || event.curso_tema || ''} />
         </section>
       ) : null}
       <EventParticipation

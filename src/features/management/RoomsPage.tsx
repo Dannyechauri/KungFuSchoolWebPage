@@ -1,3 +1,4 @@
+import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiRequestError } from '../../api/client'
 import { BackLink } from '../../components/BackLink'
@@ -49,6 +50,8 @@ function RoomSheet({ room, onClose, onSaved }: { room: CalendarRoom | null; onCl
 }
 
 /** Gestión › Salas (ticket C2): activar o desactivar con un toque y cambiar el nombre. */
+const ROOM_COLUMNS = 'minmax(12rem,1fr) minmax(0,2fr) auto'
+
 export function RoomsPage() {
   const [rooms, setRooms] = useState<CalendarRoom[] | null>(null)
   const [editing, setEditing] = useState<CalendarRoom | 'new' | null>(null)
@@ -80,7 +83,7 @@ export function RoomsPage() {
   const sorted = [...(rooms ?? [])].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, 'es'))
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:max-w-4xl lg:pb-0">
       <BackLink to="/gestion" label="Volver a Gestión" />
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Salas</h1>
       <p className="m-0 text-sm text-muted">Una sala desactivada no sale al programar clases. Para desactivarla, antes hay que mover o cancelar sus clases futuras.</p>
@@ -90,13 +93,14 @@ export function RoomsPage() {
 
       {rooms !== null ? (
         <PanelCard className="px-4 py-1">
-          {sorted.length === 0 ? <p className="m-0 py-3 text-sm text-muted">Todavía no hay salas.</p> : (
+          {sorted.length === 0 ? <p className="m-0 py-3 text-sm text-muted">Todavía no hay salas.</p> : (<>
+            <TableHead className="pt-3" columns={['Sala', 'Estado', 'Activa']} template={ROOM_COLUMNS} />
             <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Lista de salas">
               {sorted.map((room) => {
                 const id = entityKey(room.id_sala)
                 return (
-                  <li key={id} className="flex min-h-14 items-center gap-3 py-2">
-                    <button className="min-w-0 flex-1 text-left" type="button" onClick={() => setEditing(room)} aria-label={`Cambiar nombre de ${room.nombre}`}>
+                  <li key={id} className={`flex min-h-14 items-center gap-3 py-2 ${tableRowClass}`} style={tableColumns(ROOM_COLUMNS)}>
+                    <button className="min-w-0 flex-1 text-left lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-center" type="button" onClick={() => setEditing(room)} aria-label={`Cambiar nombre de ${room.nombre}`}>
                       <strong className={`block truncate text-sm ${room.activo ? 'text-ink' : 'text-muted'}`}>{room.nombre}</strong>
                       <small className="block text-xs text-muted">{room.activo ? 'Activa' : 'Desactivada'}</small>
                     </button>
@@ -115,7 +119,7 @@ export function RoomsPage() {
                 )
               })}
             </ul>
-          )}
+          </>)}
         </PanelCard>
       ) : null}
 
