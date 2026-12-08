@@ -323,10 +323,12 @@ function StudentStyleGradeFields({ styleColumn, gradeColumn, styles, grades, ini
   </>
 }
 
-function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
+function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
   kind: RelationshipKind
   recordId: string
   gradeId?: string
+  /** Estilo del alumno o del grado: sus formas salen primero en los desplegables. */
+  styleId?: string
   canManageFormStatus: boolean
   canRemoveKnownForm: boolean
   canMarkLearning: boolean
@@ -399,6 +401,11 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
   const availableForms = forms.filter((form) => kind === 'student'
     ? !knownFormIds.has(String(form.id_forma))
     : !configuredFormIds.has(String(form.id_forma)))
+  // Desplegables de formas agrupados por estilo, con el del alumno o del grado primero.
+  const availableFormGroups = [...styles]
+    .sort((a, b) => Number(String(b.id_estilo) === styleId) - Number(String(a.id_estilo) === styleId) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
+    .map((style) => ({ style, forms: availableForms.filter((form) => String(form.id_estilo) === String(style.id_estilo)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')) }))
+    .filter((group) => group.forms.length)
   const availableStyles = styles.filter((style) => !assignedStyleIds.has(String(style.id_estilo)))
 
   async function changeRelation(tableName: string, method: 'POST' | 'PUT' | 'DELETE', payload: Row, id?: string) {
@@ -579,7 +586,7 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
             <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma sabida
               <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
                 <option value="">Selecciona una forma</option>
-                {availableForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
+                {availableFormGroups.map(({ style, forms: groupForms }) => <optgroup key={String(style.id_estilo)} label={String(style.nombre)}>{groupForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}</optgroup>)}
               </SelectField>
             </label>
             <label className="grid gap-2 text-sm font-bold text-muted">Fecha aprendida<input className={inputClass} type="date" value={learnedOn} onChange={(event) => setLearnedOn(event.currentTarget.value)} /></label>
@@ -604,7 +611,7 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
             <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma al grado
               <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
                 <option value="">Selecciona una forma</option>
-                {availableForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
+                {availableFormGroups.map(({ style, forms: groupForms }) => <optgroup key={String(style.id_estilo)} label={String(style.nombre)}>{groupForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}</optgroup>)}
               </SelectField>
             </label>
             <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-muted"><input type="checkbox" checked={newFormOptional} onChange={(event) => setNewFormOptional(event.currentTarget.checked)} />Opcional</label>
@@ -1017,6 +1024,7 @@ export function DataManagementPage() {
                     kind={table === 'alumnos' ? 'student' : table === 'grados' ? 'grade' : 'instructor'}
                     recordId={String(editingRow[primaryKeyColumns(columns)[0]?.name ?? ''] ?? '')}
                     gradeId={table === 'alumnos' ? String(editingRow.id_grado ?? '') : undefined}
+                    styleId={table === 'alumnos' ? String(editingRow.id_estilo_principal ?? '') : table === 'grados' ? String(editingRow.id_estilo ?? '') : undefined}
                                       canManageFormStatus={isAdmin}
                                       canRemoveKnownForm={isInstructor}
                                       canMarkLearning={isInstructor}
