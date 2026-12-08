@@ -26,7 +26,7 @@ import {
 } from './calendarApi'
 import { calendarErrorMessage } from './calendarErrors'
 import { EventEditor, type EventEditScope } from './EventEditor'
-import { EventParticipation } from './EventParticipation'
+import { EventSummary } from './EventSummary'
 import {
   addDays,
   addDaysToKey,
@@ -821,7 +821,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
           {!activities ? (
           <div className="flex items-center gap-2">
-            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+            <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
             </SelectField>
@@ -859,7 +859,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         {!activities ? (
         <label className={`grid w-full gap-2 text-sm font-bold text-muted sm:flex sm:w-auto sm:items-center`}>
           Filtrar por sala
-          <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+          <SelectField wrapperClassName="w-full sm:w-48" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
             <option value="">Todas las salas</option>
             {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
           </SelectField>
@@ -887,16 +887,16 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
               <option value="30">Próximos 30 días</option>
               <option value="90">Próximos 3 meses</option>
             </SelectField>
-            <SelectField aria-label="Instructor" className="min-h-10 text-sm" value={instructorFilter} onChange={(event) => setInstructorFilter(event.target.value)}>
+            <SelectField aria-label="Instructor" className="min-h-10 text-sm" value={instructorFilter} onChange={(event) => setInstructorFilter(event.target.value)} onClear={() => setInstructorFilter('')}>
               <option value="">Todos los instructores</option>
               {instructorOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </SelectField>
-            <SelectField aria-label="Tipo" className="min-h-10 text-sm" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)}>
+            <SelectField aria-label="Tipo" className="min-h-10 text-sm" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} onClear={() => setKindFilter('')}>
               <option value="">Clases y cursos</option>
               <option value="HABITUAL">Solo clases</option>
               <option value="CURSO_ESPECIAL">Solo cursos especiales</option>
             </SelectField>
-            <SelectField aria-label="Sala" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)}>
+            <SelectField aria-label="Sala" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
               <option value="">Todas las salas</option>
               {rooms.map((room) => <option key={entityKey(room.id_sala)} value={entityKey(room.id_sala)}>{room.nombre}{room.activo ? '' : ' · Inactiva'}</option>)}
             </SelectField>
@@ -1108,35 +1108,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
               ) : (
               <div className="mt-5 grid gap-3 text-sm">
                 {shownNotice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{shownNotice}</p> : null}
-                {!shownEvent.activo ? <p className="m-0 rounded-soft bg-line p-3 font-bold text-muted">Esta clase está cancelada.</p> : null}
-                {shownEvent.activo && shownEvent.estado_instructor === 'PENDIENTE' ? <p className="m-0 rounded-soft bg-gold/20 p-3 font-bold text-ink">Pendiente de que el instructor la acepte.</p> : null}
-                {/* Lo principal destacado (sala e instructor) y, debajo y más discreto, cuándo se repite. */}
-                <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-soft border border-line bg-line">
-                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{eventRoom(shownEvent)}</dd></div>
-                  <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{isCurrentInstructor(shownEvent, user?.instructorId) ? 'Tú' : shownEvent.instructor_nombre}</dd></div>
-                </dl>
-                <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                  <span aria-hidden="true">↻</span>
-                  {shownEvent.id_horario_recurrente ? `Se repite cada ${formatCalendarDate(shownEvent.fecha_hora.slice(0, 10), { weekday: 'long' })}` : shownEvent.tipo_curso === 'HABITUAL' ? 'Clase suelta, no se repite' : 'Curso especial'}
-                  {canManage && shownEvent.modificado_manualmente ? <span className="rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-ink">Cambiada</span> : null}
-                </p>
-                {shownEvent.descripcion ? <section><h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre esta clase</h3><p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.descripcion}</p></section> : null}
-                {shownEvent.curso_descripcion || shownEvent.curso_tema ? (
-                  <section>
-                    <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-muted">Sobre el curso</h3>
-                    <p className="m-0 mt-1 whitespace-pre-wrap leading-6 text-ink">{shownEvent.curso_descripcion || shownEvent.curso_tema}</p>
-                  </section>
-                ) : null}
-                <EventParticipation
-                  key={`participation-${shownEventKey}`}
-                  event={shownEvent}
-                  canParticipate={canParticipate}
-                  canChooseInstructorRole={user?.role === 'INSTRUCTOR'}
-                  isTitular={isCurrentInstructor(shownEvent, user?.instructorId)}
-                  canSeeParticipants={canManage}
-                  hasStarted={shownEvent.fecha_hora <= today.dateTime}
-                  onChanged={() => { setEventsVersion((version) => version + 1); void refreshSelectedEvent() }}
-                />
+                <EventSummary event={shownEvent} now={today.dateTime} onChanged={() => { setEventsVersion((version) => version + 1); void refreshSelectedEvent() }} />
               </div>
               )}
               {editScope || !((canManage && shownEvent.puede_modificar) || (user?.role === 'ADMIN' && !shownEvent.activo) || deleteError) ? null : (

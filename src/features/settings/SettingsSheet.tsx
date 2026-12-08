@@ -1,3 +1,8 @@
+import { schoolEmail } from '../auth/accountLinks'
+import { BugIcon } from '../feedback/BugIcon'
+import { bugReportUrl, screenshotMailto } from '../feedback/bugReport'
+import { RoleBadge } from '../auth/RoleBadge'
+import type { WebRole } from '../auth/authContext'
 import type { ReactNode } from 'react'
 import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/WushuIcons'
 import { Sheet } from '../../components/Sheet'
@@ -6,7 +11,7 @@ import { PasswordChangeForm } from '../auth/PasswordChangeForm'
 
 // Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
 export const schoolPhone = '+34 93 453 67 88'
-export const schoolEmail = 'appwushubarcelona@gmail.com'
+export { schoolEmail }
 
 function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: string; detail?: string; href?: string; children?: ReactNode }) {
   const content = (
@@ -24,11 +29,11 @@ function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: 
     : <div className="flex min-h-14 items-center gap-3">{content}</div>
 }
 
-/** Ajustes (ticket C3): se abre con la rueda de arriba a la derecha. */
-export function SettingsSheet({ name, onClose, onLogout }: { name: string; onClose: () => void; onLogout: () => Promise<void> }) {
+/** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
+export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
     <Sheet title="Ajustes" onClose={onClose}>
-      <p className="m-0 text-sm text-muted">{name}</p>
+      <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
         <PasswordChangeForm onPasswordChanged={onLogout} />
         <details className="group">
@@ -38,13 +43,21 @@ export function SettingsSheet({ name, onClose, onLogout }: { name: string; onClo
             <span className="text-xl leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
           </summary>
           <div className="mb-3 grid gap-2 pl-12 text-sm text-ink">
-            <p className="m-0"><strong>iPhone (Safari):</strong> toca Compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».</p>
+            <p className="m-0"><strong>iPhone (Safari o Chrome):</strong> toca Compartir (el cuadrado con la flecha; en Safari abajo, en Chrome arriba a la derecha) y luego «Añadir a pantalla de inicio».</p>
             <p className="m-0"><strong>Android (Chrome):</strong> toca el menú ⋮ y luego «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
             <p className="m-0 text-muted">Se abrirá a pantalla completa, como una app más.</p>
           </div>
         </details>
         <Row icon={<PhoneIcon />} title="Llamar a la escuela" detail={schoolPhone} href={`tel:${schoolPhone.replace(/\s/gu, '')}`} />
         <Row icon={<MailIcon />} title="Escribir a la escuela" detail={schoolEmail} href={`mailto:${schoolEmail}`} />
+        <div className="grid py-1">
+          <a className="flex min-h-14 items-center gap-3 no-underline" href={bugReportUrl()} target="_blank" rel="noreferrer">
+            <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-red" aria-hidden="true"><BugIcon /></span>
+            <span className="min-w-0 flex-1"><span className="block text-base font-bold text-ink">Avisar de un fallo</span><span className="block text-sm text-muted">Cuéntanos qué ha pasado; el móvil se pone solo</span></span>
+            <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
+          </a>
+          <a className="mb-2 pl-12 text-sm font-bold text-red-dark underline" href={screenshotMailto()}>¿Tienes una captura? Envíala por correo</a>
+        </div>
         <button className="flex min-h-14 items-center gap-3 text-left" type="button" onClick={() => void onLogout()}>
           <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-red" aria-hidden="true"><LogoutIcon className="size-5" /></span>
           <span className="text-base font-bold text-ink">Cerrar sesión</span>

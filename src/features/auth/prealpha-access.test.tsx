@@ -60,9 +60,32 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
+  it('«Avisar de un fallo» abre el formulario con el dispositivo ya puesto', () => {
+    renderLayout('USER')
+    const link = screen.getByRole('link', { name: 'Avisar de un fallo' })
+    const url = new URL(link.getAttribute('href') ?? '')
+    expect(url.searchParams.get('usp')).toBe('pp_url')
+    expect(url.searchParams.get('entry.932470149')).toMatch(/ · v\d/u)
+    expect(link.getAttribute('target')).toBe('_blank')
+  })
+
+  it('en el ordenador, el menú se pliega y se despliega sin perder los enlaces, y lo recuerda', async () => {
+    const user = userEvent.setup()
+    window.localStorage.removeItem('wushu-menu-plegado')
+    renderLayout('ADMIN')
+    await user.click(screen.getByRole('button', { name: 'Plegar menú' }))
+    expect(screen.getByRole('link', { name: /gestión/i }).getAttribute('href')).toBe('/gestion')
+    expect(window.localStorage.getItem('wushu-menu-plegado')).toBe('1')
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    expect(screen.getByRole('button', { name: 'Plegar menú' })).toBeTruthy()
+    expect(window.localStorage.getItem('wushu-menu-plegado')).toBe('0')
+  })
+
   it('abre Ajustes con la rueda: contraseña, instalar, llamar y escribir a la escuela, cerrar sesión y versión', async () => {
     const user = userEvent.setup()
     renderLayout('ADMIN')
+    // En el ordenador, la tarjeta de abajo del menú dice quién eres y con qué tipo de cuenta.
+    expect(screen.getByRole('button', { name: /Admin.*Ajustes$|Instructor.*Ajustes$|Alumno.*Ajustes$/u })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Ajustes' }))
     const settings = screen.getByRole('dialog', { name: 'Ajustes' })
     expect(within(settings).getByText('Cambiar contraseña')).toBeTruthy()
@@ -77,7 +100,7 @@ describe('acceso de prealfa en la web', () => {
   })
 
   it('menú de cinco por perfil, con «Hoy» (o «Inicio») en el centro', () => {
-    const links = () => screen.getAllByRole('link').map((link) => link.textContent)
+    const links = () => within(screen.getByRole('navigation', { name: 'Navegación principal' })).getAllByRole('link').map((link) => link.textContent)
     renderLayout('USER')
     expect(links()).toEqual(['Calendario', 'Actividades', 'Hoy', 'Enciclopedia', 'Mi ficha'])
     cleanup()

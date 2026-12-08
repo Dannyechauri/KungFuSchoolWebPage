@@ -107,6 +107,26 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
   })
 
+  it('tocar una clase abre su detalle sin salir de Hoy: a la derecha en el ordenador, encima con «Atrás» en el móvil', async () => {
+    mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
+    renderToday(student)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver Clase 2' }))
+    const panel = screen.getByRole('dialog', { name: 'Clase 2' })
+    expect(panel.textContent).toContain('Sala principal')
+    expect(screen.getByRole('heading', { name: 'Hola, Marc' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    cleanup()
+    vi.stubGlobal('innerWidth', 390)
+    mockApi([event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
+    renderToday(student)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver Clase 2' }))
+    expect(screen.getByRole('dialog', { name: 'Clase 2' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('pregunta por la serie solo la primera vez que te apuntas a una clase que se repite', async () => {
     const fetchMock = mockApi([event(1, 1), event(2, 2, { id_horario_recurrente: 4, serie_conocida: true })])
     const user = userEvent.setup()

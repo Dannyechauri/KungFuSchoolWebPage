@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { CalendarNavigationState } from '../features/calendar/calendarNavigation'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
@@ -22,10 +22,13 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
-import { eventColor, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
+import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
 import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
+import { EventSummary } from '../features/calendar/EventSummary'
+import { InstallPrompt } from '../features/install/InstallPrompt'
+import { canManageCalendar } from '../features/auth/permissions'
 import { addDaysToKey } from '../features/calendar/calendarDate'
-import { formatCalendarDate } from '../features/calendar/calendarDate'
+import { formatCalendarDate, madridNowParts } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
 
@@ -211,9 +214,31 @@ export function TodayPage() {
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
   const navigate = useNavigate()
-  // Tocar una clase abre su detalle en el calendario; «Atrás» vuelve aquí.
-  function openDetail(event: CalendarEvent) {
+  // Tocar una clase abre su detalle sin salir de Hoy (así el menú sigue marcando Hoy): en el ordenador,
+  // en un panel a la derecha; en el móvil, encima, entre la cabecera y el menú, con «‹ Atrás».
+  // Tocar el menú (aunque sea Hoy otra vez) lo cierra, como en el calendario.
+  const [wide, setWide] = useState(() => window.innerWidth >= 1024)
+  useEffect(() => {
+    const update = () => setWide(window.innerWidth >= 1024)
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  const location = useLocation()
+  const [opened, setOpened] = useState<{ event: CalendarEvent; at: string } | null>(null)
+  const detail = opened && opened.at === location.key ? opened.event : null
+  const setDetail = (event: CalendarEvent | null) => setOpened(event ? { event, at: location.key } : null)
+  const shownDetail = detail ? events.find((event) => entityKey(event.id_curso_agendado) === entityKey(detail.id_curso_agendado)) ?? detail : null
+  useEffect(() => {
+    if (!shownDetail) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setDetail(null) }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [shownDetail])
+  function openInCalendar(event: CalendarEvent) {
     navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
+  }
+  function openDetail(event: CalendarEvent) {
+    setDetail(event)
   }
 
   async function act(key: string, action: () => Promise<unknown>) {
@@ -352,7 +377,10 @@ export function TodayPage() {
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
-    <section className="grid max-w-2xl gap-4">
+    // En el ordenador, con una clase abierta, Hoy mantiene su ancho y el detalle ocupa todo el resto.
+    <div className={shownDetail && wide ? 'flex items-start gap-6' : undefined}>
+    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0 flex-[0_1_42rem]' : ''}`}>
+      <InstallPrompt />
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
         <PanelCard className="flex items-center gap-3 border-gold/60! bg-gold/15! p-4">
@@ -539,5 +567,30 @@ export function TodayPage() {
       ) : null}
 
     </section>
+        {shownDetail ? (
+          <aside className={wide ? 'sticky top-6 min-w-[22rem] flex-1 self-start' : 'fixed inset-x-0 top-[var(--app-header-h,4rem)] bottom-[var(--app-nav-h,4.5rem)] z-20 overflow-y-auto overscroll-contain bg-canvas'} role="dialog" aria-labelledby="today-event-title">
+            {wide ? null : (
+              <button className="fixed right-4 bottom-[calc(var(--app-nav-h,4.5rem)+1rem)] z-10 flex min-h-12 items-center gap-1.5 rounded-full bg-sidebar pr-5 pl-3.5 font-bold text-cream shadow-lg shadow-ink/30" type="button" onClick={() => setDetail(null)}>
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                Atrás
+              </button>
+            )}
+            <PanelCard className={wide ? 'max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 shadow-xl' : 'rounded-none! border-0! bg-transparent! p-4 pb-24 shadow-none!'}>
+              <span className={`block h-1.5 rounded-full ${eventColor(shownDetail).marker} ${shownDetail.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
+              <div className="mt-3 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 id="today-event-title" className="m-0 text-2xl font-bold text-ink">{shownDetail.curso_nombre}</h2>
+                  <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownDetail.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownDetail)}</p>
+                </div>
+                {wide ? <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={() => setDetail(null)} aria-label="Cerrar">×</button> : null}
+              </div>
+              <div className="mt-5 grid gap-3 text-sm">
+                <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
+                {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
+              </div>
+            </PanelCard>
+          </aside>
+        ) : null}
+    </div>
   )
 }
