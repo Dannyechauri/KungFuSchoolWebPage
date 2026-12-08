@@ -820,6 +820,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
 
       {mobile ? (
         <div className="grid gap-3">
+          {activities && !showMineToggle ? null : (
           <div className="flex items-center gap-2">
             {activities ? (showMineToggle ? (
               <div className="grid flex-1 grid-cols-2 rounded-full border border-line bg-paper p-1" role="group" aria-label="Qué actividades ver">
@@ -827,7 +828,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <button key={label} className={`min-h-9 rounded-full text-sm font-bold ${mineOnly === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setMineOnly(value)} aria-pressed={mineOnly === value}>{label}</button>
                 ))}
               </div>
-            ) : <span className="flex-1" />) : (
+            ) : null) : (
               <div className="grid flex-1 grid-cols-2 rounded-full border border-line bg-paper p-1" role="group" aria-label="Vista de calendario">
                 {([['week', 'Semana'], ['month', 'Mes']] as const).map(([value, label]) => (
                   <button key={value} className={`min-h-9 rounded-full text-sm font-bold ${view === value ? 'bg-red text-white' : 'text-muted'}`} type="button" onClick={() => setView(value)} aria-pressed={view === value}>{label}</button>
@@ -836,6 +837,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             )}
             {canManage ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
           </div>
+          )}
           {!activities ? (
           <div className="flex items-center gap-2">
             <SelectField aria-label="Sala" wrapperClassName="min-w-0 flex-1" className="min-h-10 text-sm" value={selectedRoomId ?? ''} onChange={(event) => setSelectedRoomId(event.target.value || null)} onClear={() => setSelectedRoomId(null)}>
@@ -899,7 +901,10 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
 
       {activities ? (
         <div className="mt-3 grid gap-2 lg:mt-4" role="group" aria-label="Filtros de actividades">
-          <input className="min-h-11 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar clase, curso o instructor" aria-label="Buscar actividad" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+          <div className="flex items-center gap-2">
+            <input className="min-h-11 min-w-0 flex-1 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar clase, curso o instructor" aria-label="Buscar actividad" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+            {mobile && canManage && !showMineToggle ? <button className="grid size-11 shrink-0 place-items-center rounded-full bg-red text-xl font-bold text-white" type="button" aria-label="Programar una clase" onClick={() => openManagement()}>+</button> : null}
+          </div>
           <div className={`grid grid-cols-2 gap-2 ${sideDetail ? 'xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
             <SelectField aria-label="Fechas" className="min-h-10 text-sm" value={String(upcomingDays)} onChange={(event) => setUpcomingDays(Number(event.target.value))}>
               <option value="7">Esta semana</option>
