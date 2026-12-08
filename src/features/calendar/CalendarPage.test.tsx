@@ -563,6 +563,28 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
   })
 
+  it('Actividades en el ordenador: la fecha a la izquierda y la hora junto al nombre', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    let shownDay = ''
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        shownDay = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([{ ...weekEvent(shownDay, 1, 'Voy a esta', 18, false), mi_participacion: { rol: 'ALUMNO', serie: false } }])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    renderCalendar('USER', undefined, 'activities')
+    const card = await screen.findByRole('button', { name: /^Voy a esta/u }, { timeout: 3000 })
+    const row = card.closest('li')!
+    const date = row.querySelector('time')!
+    expect(row.firstElementChild).toBe(date)
+    expect(date.textContent).toContain(String(Number(shownDay.slice(8, 10))))
+    expect(card.textContent).toContain('18:00–19:00')
+  })
+
   it('Actividades: buscador y filtros por instructor y tipo', async () => {
     vi.stubGlobal('innerWidth', 390)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

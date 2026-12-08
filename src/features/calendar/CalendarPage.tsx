@@ -142,11 +142,11 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
         aria-describedby={tooltip && showTooltip ? `event-tooltip-${entityKey(event.id_curso_agendado)}` : undefined}
       >
         {narrow ? (
-          // Varias a la misma hora: solo el nombre, sin partir palabras; la hora, al pasar el ratón.
-          // Si la columna no da para el nombre, solo la hora (el nombre sale al pasar el ratón).
+          // Varias a la misma hora: siempre la hora y, si cabe, el nombre en 2 líneas como mucho, sin
+          // partir palabras en sílabas (el nombre completo sale al pasar el ratón).
           <>
-            <strong className={`hidden text-[0.68rem] leading-[0.85rem] [overflow-wrap:normal] hyphens-auto @min-[4.5rem]:line-clamp-3 ${!event.activo ? 'line-through' : ''}`} lang="es">{event.curso_nombre}</strong>
-            <span className={`hidden overflow-hidden text-[0.6rem] font-black whitespace-nowrap @min-[2.6rem]:block @min-[4.5rem]:hidden ${!event.activo ? 'line-through' : ''}`}>{formatTime(event.fecha_hora)}</span>
+            <span className={`block overflow-hidden text-[0.6rem] leading-3 font-black whitespace-nowrap ${!event.activo ? 'line-through' : ''}`}>{formatTime(event.fecha_hora)}</span>
+            <strong className={`mt-0.5 hidden overflow-hidden text-[0.68rem] leading-[0.85rem] [overflow-wrap:normal] hyphens-none @min-[3.5rem]:line-clamp-2 ${!event.activo ? 'line-through' : ''}`} lang="es">{event.curso_nombre}</strong>
           </>
         ) : compactLabel ? (
           <span className={`block truncate font-black ${duration < 22 ? 'text-[0.6rem] leading-3' : 'text-[0.68rem] leading-4'} ${!event.activo ? 'line-through' : ''}`}>
@@ -218,6 +218,12 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
   const timelineHeight = (endMinute - startMinute) * pixelsPerMinute
   const hours = Array.from({ length: Math.max(1, Math.ceil(endMinute / 60) - Math.floor(startMinute / 60) + 1) }, (_, index) => Math.floor(startMinute / 60) + index)
   const spanningEvents = events.filter((event) => event.fecha_hora.slice(0, 10) !== event.fecha_hora_fin.slice(0, 10))
+  // Ancho de cada día según lo que tiene: sin clases, estrecho; con clases a la misma hora, más ancho.
+  const dayWeights = weekKeys.map((day) => {
+    if (!dayEvents(events, day).length) return 0.55
+    return Math.max(...layoutDayEvents(events, day).map((item) => item.laneCount), 1) > 1 ? 1.5 : 1
+  })
+  const columns = { gridTemplateColumns: `3.5rem ${dayWeights.map((weight) => `minmax(0,${weight}fr)`).join(' ')}` }
 
   if (mobile) {
     return (
@@ -253,7 +259,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
     <div className="grid gap-4">
       <div className="rounded-soft border border-line bg-white/70">
         <div>
-          <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-line bg-paper/70">
+          <div className="grid border-b border-line bg-paper/70" style={columns}>
             <div />
             {weekKeys.map((day, index) => (
               <div key={day} className="border-l border-line">
@@ -269,7 +275,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
+          <div className="grid" style={columns}>
             <div className="relative text-right text-xs font-semibold text-muted" style={{ height: timelineHeight }}>
               {hours.map((hour) => (
                 <span key={hour} className="absolute right-2 -translate-y-1/2" style={{ top: Math.max(6, (hour * 60 - startMinute) * pixelsPerMinute) }}>{String(hour).padStart(2, '0')}:00</span>
@@ -994,7 +1000,21 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
           </div>
           {!listEvents.length ? <p className="mt-5 text-sm text-muted">{showMineToggle && mineOnly ? 'No tienes clases con estos filtros. Mira «Todas».' : 'No hay clases con estos filtros.'}</p> : (
             <ul className="mt-4 grid divide-y divide-line">
-              {listEvents.map((event) => (
+              {listEvents.map((event) => !mobile ? (
+                // Ordenador: la fecha a la izquierda (como en Hoy), junto al nombre; la hora, debajo del nombre.
+                <li key={entityKey(event.id_curso_agendado)} className="grid grid-cols-[2.75rem_0.25rem_minmax(0,1fr)] items-center gap-x-3 py-3 first:pt-0">
+                  <time className="text-center text-xs font-black uppercase leading-tight text-muted" dateTime={event.fecha_hora}>
+                    {formatCalendarDate(event.fecha_hora.slice(0, 10), { weekday: 'short' }).replace('.', '')}
+                    <b className="block text-lg text-ink">{Number(event.fecha_hora.slice(8, 10))}</b>
+                    <span className="block text-[0.6rem]">{formatCalendarDate(event.fecha_hora.slice(0, 10), { month: 'short' }).replace('.', '')}</span>
+                  </time>
+                  <span className={`h-9 w-1 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''}`} aria-hidden="true" />
+                  <EventCardButton className="min-w-0 text-left" onSelect={() => setSelectedEvent(event)}>
+                    <strong className="block truncate text-base text-ink">{event.curso_nombre}</strong>
+                    <span className="mt-0.5 block truncate text-sm text-muted"><b className="font-bold text-red-dark">{eventTimeRange(event)}</b> · {event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
+                  </EventCardButton>
+                </li>
+              ) : (
                 <li key={entityKey(event.id_curso_agendado)} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
                   <EventCardButton className="text-left" onSelect={() => setSelectedEvent(event)}>
                     <span className="flex items-start gap-3">

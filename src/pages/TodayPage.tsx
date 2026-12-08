@@ -234,6 +234,8 @@ export function TodayPage() {
     document.addEventListener('keydown', close)
     return () => document.removeEventListener('keydown', close)
   }, [shownDetail])
+  // Inicio del admin en pantalla ancha y sin detalle abierto: «Hoy en la escuela» y «Próximos días» en dos columnas.
+  const adminColumns = isAdmin && !(shownDetail && wide)
   function openInCalendar(event: CalendarEvent) {
     navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
   }
@@ -379,7 +381,7 @@ export function TodayPage() {
   return (
     // En el ordenador, con una clase abierta, Hoy mantiene su ancho y el detalle ocupa todo el resto.
     <div className={shownDetail && wide ? 'flex items-start gap-6' : undefined}>
-    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0 flex-[0_1_42rem]' : ''}`}>
+    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0 flex-[0_1_42rem]' : ''} ${adminColumns ? 'xl:max-w-6xl xl:grid-flow-row-dense xl:grid-cols-2 xl:items-start xl:*:col-span-2' : ''}`}>
       <InstallPrompt />
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
@@ -488,7 +490,7 @@ export function TodayPage() {
       ) : null}
 
       {!loading && !error && isAdmin ? (
-        <PanelCard className="p-5">
+        <PanelCard className={`p-5 ${adminColumns ? 'xl:col-span-1!' : ''}`}>
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Hoy en la escuela</p>
           {schoolToday.length ? (
             <ul className="m-0 mt-2 grid list-none divide-y divide-line p-0" aria-label="Clases de hoy">
@@ -537,7 +539,7 @@ export function TodayPage() {
       ) : null}
 
       {!loading && rest.length ? (
-        <PanelCard className="p-5">
+        <PanelCard className={`p-5 ${adminColumns ? 'xl:col-span-1!' : ''}`}>
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Próximos días</p>
           <ul className="m-0 mt-2 grid list-none divide-y divide-line p-0">
             {rest.map((event) => {
