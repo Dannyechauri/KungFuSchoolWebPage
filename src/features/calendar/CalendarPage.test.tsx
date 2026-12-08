@@ -563,6 +563,25 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
   })
 
+  it('«Hoy» sale al alejarse de la semana actual y vuelve a ella', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) return jsonResponse([])
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('USER')
+    const next = await screen.findByRole('button', { name: 'Semana siguiente' }, { timeout: 3000 })
+    expect(screen.queryByRole('button', { name: 'Hoy' })).toBeNull()
+    await user.click(next)
+    await user.click(next)
+    await user.click(screen.getByRole('button', { name: 'Hoy' }))
+    expect(screen.queryByRole('button', { name: 'Hoy' })).toBeNull()
+  })
+
   it('Actividades en el ordenador: la fecha a la izquierda y la hora junto al nombre', async () => {
     vi.stubGlobal('innerWidth', 1280)
     let shownDay = ''

@@ -1,3 +1,4 @@
+import { MarkdownField, markdownToPlain } from '../../components/Markdown'
 import { useEffect, useState, type FormEvent } from 'react'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
@@ -59,7 +60,7 @@ function CourseSheet({ course, kind, onClose, onSaved }: { course: CalendarCours
             <option value="CURSO_ESPECIAL">Curso especial · días sueltos</option>
           </SelectField>
         </label>
-        <label className={labelClass}>Descripción<input className={inputClass} name="descripcion" defaultValue={course?.descripcion ?? ''} maxLength={255} /></label>
+        <label className={labelClass}>Descripción<MarkdownField label="Descripción" className={`${inputClass} min-h-24 py-3`} name="descripcion" defaultValue={course?.descripcion ?? ''} maxLength={255} rows={3} /></label>
         {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
       </form>
     </Sheet>
@@ -124,7 +125,7 @@ export function CoursesPage() {
                   <button className="flex min-h-14 w-full items-center gap-3 py-2 text-left text-ink" type="button" onClick={() => { setNotice(null); setEditing(course) }}>
                     <span className="min-w-0 flex-1">
                       <strong className="block truncate text-sm">{course.nombre}</strong>
-                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${course.descripcion}` : ''}</small>
+                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(course.descripcion)}` : ''}</small>
                     </span>
                     <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
                   </button>
