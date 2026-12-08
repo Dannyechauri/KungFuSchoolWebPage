@@ -373,7 +373,9 @@ export function TodayPage() {
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
-    <section className="grid max-w-2xl gap-4">
+    // En el ordenador, con una clase abierta, su detalle va al lado de Hoy (no pegado al borde).
+    <div className={shownDetail ? 'flex items-start gap-6' : undefined}>
+    <section className={`grid max-w-2xl gap-4 ${shownDetail ? 'min-w-0 flex-1' : ''}`}>
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
         <PanelCard className="flex items-center gap-3 border-gold/60! bg-gold/15! p-4">
@@ -559,24 +561,25 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
-      {shownDetail ? (
-        <aside className="fixed top-6 right-6 bottom-6 z-30 w-[24rem]" role="dialog" aria-labelledby="today-event-title">
-          <PanelCard className="h-full overflow-y-auto p-5 shadow-xl">
-            <span className={`block h-1.5 rounded-full ${eventColor(shownDetail).marker} ${shownDetail.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
-            <div className="mt-3 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 id="today-event-title" className="m-0 text-2xl font-bold text-ink">{shownDetail.curso_nombre}</h2>
-                <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownDetail.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownDetail)}</p>
-              </div>
-              <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={() => setDetail(null)} aria-label="Cerrar">×</button>
-            </div>
-            <div className="mt-5 grid gap-3 text-sm">
-              <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
-              {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
-            </div>
-          </PanelCard>
-        </aside>
-      ) : null}
     </section>
+        {shownDetail ? (
+          <aside className="sticky top-6 w-[24rem] shrink-0 self-start" role="dialog" aria-labelledby="today-event-title">
+            <PanelCard className="max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 shadow-xl">
+              <span className={`block h-1.5 rounded-full ${eventColor(shownDetail).marker} ${shownDetail.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
+              <div className="mt-3 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 id="today-event-title" className="m-0 text-2xl font-bold text-ink">{shownDetail.curso_nombre}</h2>
+                  <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownDetail.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownDetail)}</p>
+                </div>
+                <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={() => setDetail(null)} aria-label="Cerrar">×</button>
+              </div>
+              <div className="mt-5 grid gap-3 text-sm">
+                <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
+                {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
+              </div>
+            </PanelCard>
+          </aside>
+        ) : null}
+    </div>
   )
 }
