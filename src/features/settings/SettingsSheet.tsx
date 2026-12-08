@@ -40,7 +40,7 @@ export function SettingsSheet({ name, role, onClose, onLogout }: { name: string;
             <span className="text-xl leading-none text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
           </summary>
           <div className="mb-3 grid gap-2 pl-12 text-sm text-ink">
-            <p className="m-0"><strong>iPhone (Safari):</strong> toca Compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».</p>
+            <p className="m-0"><strong>iPhone (Safari o Chrome):</strong> toca Compartir (el cuadrado con la flecha; en Safari abajo, en Chrome arriba a la derecha) y luego «Añadir a pantalla de inicio».</p>
             <p className="m-0"><strong>Android (Chrome):</strong> toca el menú ⋮ y luego «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
             <p className="m-0 text-muted">Se abrirá a pantalla completa, como una app más.</p>
           </div>

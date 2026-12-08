@@ -25,6 +25,7 @@ import { calendarErrorMessage } from '../features/calendar/calendarErrors'
 import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
 import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
 import { EventSummary } from '../features/calendar/EventSummary'
+import { InstallPrompt } from '../features/install/InstallPrompt'
 import { canManageCalendar } from '../features/auth/permissions'
 import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate, madridNowParts } from '../features/calendar/calendarDate'
@@ -379,6 +380,7 @@ export function TodayPage() {
     // En el ordenador, con una clase abierta, Hoy mantiene su ancho y el detalle ocupa todo el resto.
     <div className={shownDetail && wide ? 'flex items-start gap-6' : undefined}>
     <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0 flex-[0_1_42rem]' : ''}`}>
+      <InstallPrompt />
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
         <PanelCard className="flex items-center gap-3 border-gold/60! bg-gold/15! p-4">
