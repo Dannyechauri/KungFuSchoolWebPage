@@ -107,7 +107,7 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
   })
 
-  it('en el ordenador, tocar una clase abre su detalle a la derecha sin salir de Hoy; en el móvil, no', async () => {
+  it('tocar una clase abre su detalle sin salir de Hoy: a la derecha en el ordenador, encima con «Atrás» en el móvil', async () => {
     mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
     renderToday(student)
     await userEvent.click(await screen.findByRole('button', { name: 'Ver Clase 2' }))
@@ -122,6 +122,8 @@ describe('TodayPage', () => {
     mockApi([event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
     renderToday(student)
     await userEvent.click(await screen.findByRole('button', { name: 'Ver Clase 2' }))
+    expect(screen.getByRole('dialog', { name: 'Clase 2' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
