@@ -856,6 +856,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
             </SelectField>
             {view !== 'upcoming' ? (
               <div className="flex shrink-0 items-center gap-1">
+                <button className={`min-h-10 rounded-full border border-line bg-paper px-3 text-sm font-bold text-red-dark ${showingToday ? 'invisible' : ''}`} type="button" onClick={goToToday} aria-hidden={showingToday} tabIndex={showingToday ? -1 : undefined}>Hoy</button>
                 <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>‹</button>
                 {/* Mes (o semana) y, debajo, el año: así enero de un año no se confunde con el de otro. */}
                 <strong className="grid min-w-24 text-center text-sm leading-tight text-ink">
@@ -863,7 +864,6 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <span className="text-xs font-bold text-muted">{(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date).slice(0, 4)} · {chineseZodiac(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date)}</span>
                 </strong>
                 <button className="size-10 rounded-full border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>›</button>
-                {showingToday ? null : <button className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm font-bold text-red-dark" type="button" onClick={goToToday}>Hoy</button>}
               </div>
             ) : null}
           </div>
@@ -897,11 +897,11 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
         ) : null}
         {eventsLoading ? <span className="text-sm text-muted" role="status" aria-live="polite">Actualizando…</span> : null}
         {view !== 'upcoming' ? (
-          <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:ml-auto sm:w-auto">
-            <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
-            <strong className="grid text-center text-sm text-ink sm:text-base"><span className="first-letter:uppercase">{view === 'month' ? monthTitle : weekTitle}</span><span className="text-xs font-bold text-muted">Año del {chineseZodiac(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date)}</span></strong>
-            <button className="size-11 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
-            {showingToday ? null : <button className="min-h-11 rounded-soft border border-line bg-paper px-3 text-sm font-bold text-red-dark" type="button" onClick={goToToday}>Hoy</button>}
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <button className={`h-11 shrink-0 rounded-soft border border-line bg-paper px-3 text-sm font-bold text-red-dark ${showingToday ? 'invisible' : ''}`} type="button" onClick={goToToday} aria-hidden={showingToday} tabIndex={showingToday ? -1 : undefined}>Hoy</button>
+            <button className="size-11 shrink-0 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, -1)) : setWeekDate((date) => addDays(date, -7))} aria-label={view === 'month' ? 'Mes anterior' : 'Semana anterior'}>←</button>
+            <strong className="grid min-w-0 flex-1 text-center text-sm text-ink sm:flex-none sm:text-base"><span className="first-letter:uppercase">{view === 'month' ? monthTitle : weekTitle}</span><span className="text-xs font-bold text-muted">Año del {chineseZodiac(view === 'month' ? dateKey(monthDate) : weekKeys[6] ?? today.date)}</span></strong>
+            <button className="size-11 shrink-0 rounded-soft border border-line bg-paper font-bold text-red-dark" type="button" onClick={() => view === 'month' ? setMonthDate((date) => addMonths(date, 1)) : setWeekDate((date) => addDays(date, 7))} aria-label={view === 'month' ? 'Mes siguiente' : 'Semana siguiente'}>→</button>
           </div>
         ) : null}
       </div>
