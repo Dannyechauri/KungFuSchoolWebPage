@@ -373,9 +373,9 @@ export function TodayPage() {
   const notices = cancellations.length + promotions.length + (isInstructor ? requests.length : 0) + responses.length
 
   return (
-    // En el ordenador, con una clase abierta, su detalle va al lado de Hoy (no pegado al borde).
+    // En el ordenador, con una clase abierta, Hoy mantiene su ancho y el detalle ocupa todo el resto.
     <div className={shownDetail ? 'flex items-start gap-6' : undefined}>
-    <section className={`grid max-w-2xl gap-4 ${shownDetail ? 'min-w-0 flex-1' : ''}`}>
+    <section className={`grid max-w-2xl gap-4 ${shownDetail ? 'min-w-0 flex-[0_1_42rem]' : ''}`}>
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
         <PanelCard className="flex items-center gap-3 border-gold/60! bg-gold/15! p-4">
@@ -563,7 +563,7 @@ export function TodayPage() {
 
     </section>
         {shownDetail ? (
-          <aside className="sticky top-6 w-[24rem] shrink-0 self-start" role="dialog" aria-labelledby="today-event-title">
+          <aside className="sticky top-6 min-w-[22rem] flex-1 self-start" role="dialog" aria-labelledby="today-event-title">
             <PanelCard className="max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 shadow-xl">
               <span className={`block h-1.5 rounded-full ${eventColor(shownDetail).marker} ${shownDetail.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
               <div className="mt-3 flex items-start justify-between gap-4">
