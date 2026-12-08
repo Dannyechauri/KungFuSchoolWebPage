@@ -224,7 +224,7 @@ export function AppLayout() {
         {/* Ordenador: avisar de un fallo, discreto, encima de la tarjeta de cuenta. */}
         <a
           className={`mt-auto mb-2 hidden items-center gap-2 rounded-panel px-3.5 py-2 text-sm font-bold text-cream-muted no-underline hover:bg-white/8 hover:text-white lg:flex ${collapsed ? 'justify-center px-0' : ''}`}
-          href={bugReportUrl(location.pathname)}
+          href={bugReportUrl()}
           target="_blank"
           rel="noreferrer"
           title="Avisar de un fallo"

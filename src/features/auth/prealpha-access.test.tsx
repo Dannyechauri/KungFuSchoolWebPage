@@ -60,12 +60,11 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
-  it('«Avisar de un fallo» abre el formulario con la pantalla y el dispositivo ya puestos', () => {
+  it('«Avisar de un fallo» abre el formulario con el dispositivo ya puesto', () => {
     renderLayout('USER')
     const link = screen.getByRole('link', { name: 'Avisar de un fallo' })
     const url = new URL(link.getAttribute('href') ?? '')
     expect(url.searchParams.get('usp')).toBe('pp_url')
-    expect(url.searchParams.get('entry.1991004318')).toBe('Hoy / Inicio')
     expect(url.searchParams.get('entry.932470149')).toMatch(/ · v\d/u)
     expect(link.getAttribute('target')).toBe('_blank')
   })
