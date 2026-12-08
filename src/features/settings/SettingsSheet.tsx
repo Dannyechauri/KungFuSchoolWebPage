@@ -1,3 +1,5 @@
+import { RoleBadge } from '../auth/RoleBadge'
+import type { WebRole } from '../auth/authContext'
 import type { ReactNode } from 'react'
 import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/WushuIcons'
 import { Sheet } from '../../components/Sheet'
@@ -24,11 +26,11 @@ function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: 
     : <div className="flex min-h-14 items-center gap-3">{content}</div>
 }
 
-/** Ajustes (ticket C3): se abre con la rueda de arriba a la derecha. */
-export function SettingsSheet({ name, onClose, onLogout }: { name: string; onClose: () => void; onLogout: () => Promise<void> }) {
+/** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
+export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
     <Sheet title="Ajustes" onClose={onClose}>
-      <p className="m-0 text-sm text-muted">{name}</p>
+      <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
         <PasswordChangeForm onPasswordChanged={onLogout} />
         <details className="group">

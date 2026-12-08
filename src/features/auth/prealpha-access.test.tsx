@@ -63,6 +63,8 @@ describe('acceso de prealfa en la web', () => {
   it('abre Ajustes con la rueda: contraseña, instalar, llamar y escribir a la escuela, cerrar sesión y versión', async () => {
     const user = userEvent.setup()
     renderLayout('ADMIN')
+    // En el ordenador, la tarjeta de abajo del menú dice quién eres y con qué tipo de cuenta.
+    expect(screen.getByRole('button', { name: /Admin.*Ajustes$|Instructor.*Ajustes$|Alumno.*Ajustes$/u })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Ajustes' }))
     const settings = screen.getByRole('dialog', { name: 'Ajustes' })
     expect(within(settings).getByText('Cambiar contraseña')).toBeTruthy()

@@ -1,3 +1,4 @@
+import { RoleBadge } from '../features/auth/RoleBadge'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { apiRequest } from '../api/client'
@@ -31,7 +32,7 @@ export function AppLayout() {
   const [pendingPromotionNotices, setPendingPromotionNotices] = useState(0)
   const canConfirm = user?.role === 'USER' || user?.role === 'INSTRUCTOR'
   const userId = user?.userId
-  // Ajustes se abre con la rueda de arriba a la derecha (móvil y ordenador).
+  // Ajustes: en el móvil, la rueda de arriba a la derecha; en el ordenador, la tarjeta de abajo del menú.
   const [settingsOpen, setSettingsOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
@@ -139,7 +140,7 @@ export function AppLayout() {
             <span className="hidden text-sm text-cream-muted lg:block">Barcelona</span>
           </div>
           <button
-            className="grid size-11 shrink-0 place-items-center rounded-full text-cream transition-transform hover:text-white active:scale-90"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-cream transition-transform hover:text-white active:scale-90 lg:hidden"
             type="button"
             aria-label="Ajustes"
             aria-haspopup="dialog"
@@ -197,7 +198,22 @@ export function AppLayout() {
           })}
         </nav>
 
-        {settingsOpen ? <SettingsSheet name={user?.displayName ?? ''} onClose={() => setSettingsOpen(false)} onLogout={logout} /> : null}
+        {/* Ordenador: abajo del menú, quién eres (nombre y tipo de cuenta) y, al tocarlo, Ajustes. */}
+        <button
+          className="mt-auto hidden items-center gap-3 rounded-panel border border-white/10 px-3.5 py-3 text-left text-cream transition-colors hover:bg-white/8 lg:flex"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <span className="min-w-0 flex-1">
+            <strong className="block truncate text-sm">{user?.displayName}</strong>
+            <RoleBadge role={user?.role} className="mt-1" />
+          </span>
+          <SettingsIcon className="size-6 shrink-0" />
+          <span className="sr-only">Ajustes</span>
+        </button>
+
+        {settingsOpen ? <SettingsSheet name={user?.displayName ?? ''} role={user?.role} onClose={() => setSettingsOpen(false)} onLogout={logout} /> : null}
       </aside>
 
       <main className="min-w-0 p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-9">
