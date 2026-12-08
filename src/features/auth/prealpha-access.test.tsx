@@ -60,6 +60,18 @@ describe('acceso de prealfa en la web', () => {
     expect(screen.queryByRole('link', { name: /mi ficha/i })).toBeNull()
   })
 
+  it('en el ordenador, el menú se pliega y se despliega sin perder los enlaces, y lo recuerda', async () => {
+    const user = userEvent.setup()
+    window.localStorage.removeItem('wushu-menu-plegado')
+    renderLayout('ADMIN')
+    await user.click(screen.getByRole('button', { name: 'Plegar menú' }))
+    expect(screen.getByRole('link', { name: /gestión/i }).getAttribute('href')).toBe('/gestion')
+    expect(window.localStorage.getItem('wushu-menu-plegado')).toBe('1')
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    expect(screen.getByRole('button', { name: 'Plegar menú' })).toBeTruthy()
+    expect(window.localStorage.getItem('wushu-menu-plegado')).toBe('0')
+  })
+
   it('abre Ajustes con la rueda: contraseña, instalar, llamar y escribir a la escuela, cerrar sesión y versión', async () => {
     const user = userEvent.setup()
     renderLayout('ADMIN')

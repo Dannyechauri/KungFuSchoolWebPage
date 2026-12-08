@@ -34,6 +34,17 @@ export function AppLayout() {
   const userId = user?.userId
   // Ajustes: en el móvil, la rueda de arriba a la derecha; en el ordenador, la tarjeta de abajo del menú.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Ordenador: el menú lateral se puede plegar a una barra de iconos para ganar ancho; se recuerda en
+  // este navegador (si no se puede guardar, sale abierto).
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return window.localStorage.getItem('wushu-menu-plegado') === '1' } catch { return false }
+  })
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      try { window.localStorage.setItem('wushu-menu-plegado', current ? '0' : '1') } catch { /* sin guardar */ }
+      return !current
+    })
+  }
   const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
 
@@ -120,14 +131,14 @@ export function AppLayout() {
   // Móvil: cabecera fija arriba, menú fijo abajo y solo el contenido se desplaza.
   // Ordenador (lg): la barra lateral de siempre. Es un único menú que cambia de forma con CSS.
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[18.25rem_minmax(0,1fr)]">
+    <div className={`min-h-dvh lg:grid ${collapsed ? 'lg:grid-cols-[5.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.25rem_minmax(0,1fr)]'}`}>
       <aside
         ref={headerRef}
-        className="sticky top-0 z-30 flex min-w-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:px-6 lg:py-7"
+        className={`sticky top-0 z-30 flex min-w-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:py-7 ${collapsed ? 'lg:px-3' : 'lg:px-6'}`}
       >
-        <div className="flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8">
-          <img className="size-11 shrink-0 object-contain lg:size-14" src={`${import.meta.env.BASE_URL}logo-instituto-wushu.png`} alt="Instituto de Wushu de Barcelona" />
-          <div className="min-w-0 flex-1">
+        <div className={`flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8 ${collapsed ? 'lg:flex-col' : ''}`}>
+          <img className={`size-11 shrink-0 object-contain ${collapsed ? 'lg:size-11' : 'lg:size-14'}`} src={`${import.meta.env.BASE_URL}logo-instituto-wushu.png`} alt="Instituto de Wushu de Barcelona" />
+          <div className={`min-w-0 flex-1 ${collapsed ? 'lg:hidden' : ''}`}>
             {/* En la pantalla principal (Hoy, o Inicio del admin), el nombre de la escuela en dos líneas,
                 como en la barra lateral del ordenador; en el resto, el nombre de la sección. */}
             {!currentItem || currentItem === centerItem ? (
@@ -148,6 +159,15 @@ export function AppLayout() {
           >
             <SettingsIcon className="size-7" />
           </button>
+          <button
+            className="hidden size-9 shrink-0 place-items-center rounded-full text-xl font-bold text-cream-muted hover:bg-white/8 hover:text-white lg:grid"
+            type="button"
+            aria-label={collapsed ? 'Abrir menú' : 'Plegar menú'}
+            aria-expanded={!collapsed}
+            onClick={toggleCollapsed}
+          >
+            {collapsed ? '›' : '‹'}
+          </button>
         </div>
 
         <nav
@@ -162,8 +182,9 @@ export function AppLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
+                title={collapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `group ${item === centerItem ? 'lg:order-first' : ''} relative flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 max-lg:gap-1.5 px-0.5 py-1 text-[0.64rem] font-bold whitespace-nowrap transition-colors lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-panel lg:px-3.5 lg:py-0 lg:text-base ${
+                  `group ${item === centerItem ? 'lg:order-first' : ''} relative flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 max-lg:gap-1.5 px-0.5 py-1 text-[0.64rem] font-bold whitespace-nowrap transition-colors lg:min-h-14 lg:flex-row ${collapsed ? 'lg:justify-center lg:px-0' : 'lg:justify-start lg:gap-3 lg:px-3.5'} lg:rounded-panel lg:py-0 lg:text-base ${
                     item === centerItem ? 'max-lg:-mt-6' : ''} ${
                     count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
@@ -182,11 +203,11 @@ export function AppLayout() {
                       item === centerItem ? 'max-lg:mb-1.5 max-lg:size-14 max-lg:rounded-full max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)]' : ''}`} aria-hidden="true">
                       <item.Icon className={item === centerItem ? 'size-[70%] max-lg:size-[80%]' : 'size-[64%]'} />
                     </span>
-                    {item.label}
+                    <span className={collapsed ? 'lg:sr-only' : undefined}>{item.label}</span>
                     {count ? (
                       <>
                         <span className="absolute top-1 left-1/2 ml-2.5 size-2.5 rounded-full bg-red ring-2 ring-sidebar lg:hidden" aria-hidden="true" />
-                        <span className="ml-auto hidden size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white lg:grid" aria-label={noticeLabel(item, count)}>
+                        <span className={`ml-auto hidden size-7 shrink-0 place-items-center rounded-full bg-red-dark text-xs font-bold text-white lg:grid ${collapsed ? 'lg:absolute lg:-top-1 lg:right-0 lg:size-6' : ''}`} aria-label={noticeLabel(item, count)}>
                           {count > 99 ? '99+' : count}
                         </span>
                       </>
@@ -200,14 +221,14 @@ export function AppLayout() {
 
         {/* Ordenador: abajo del menú, quién eres (nombre y tipo de cuenta) y, al tocarlo, Ajustes. */}
         <button
-          className="mt-auto hidden items-center gap-3 rounded-panel border border-white/10 px-3.5 py-3 text-left text-cream transition-colors hover:bg-white/8 lg:flex"
+          className={`mt-auto hidden rounded-panel border border-white/10 py-3 text-left text-cream transition-colors hover:bg-white/8 lg:flex ${collapsed ? 'flex-col items-center gap-1.5 px-1' : 'items-center gap-3 px-3.5'}`}
           type="button"
           aria-haspopup="dialog"
           onClick={() => setSettingsOpen(true)}
         >
-          <span className="min-w-0 flex-1">
-            <strong className="block truncate text-sm">{user?.displayName}</strong>
-            <RoleBadge role={user?.role} className="mt-1" />
+          <span className={collapsed ? 'contents' : 'min-w-0 flex-1'}>
+            <strong className={collapsed ? 'sr-only' : 'block truncate text-sm'}>{user?.displayName}</strong>
+            <RoleBadge role={user?.role} className={collapsed ? 'order-last px-1.5! text-[0.6rem]!' : 'mt-1'} />
           </span>
           <SettingsIcon className="size-6 shrink-0" />
           <span className="sr-only">Ajustes</span>
