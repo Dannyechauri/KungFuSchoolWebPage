@@ -323,6 +323,34 @@ function StudentStyleGradeFields({ styleColumn, gradeColumn, styles, grades, ini
   </>
 }
 
+/** Dos selectores: primero el estilo y luego sus formas (en móvil, uno debajo del otro). */
+function FormPicker({ label, groups, styleValue, onStyleChange, value, onChange }: {
+  label: string
+  groups: { style: Row; forms: Row[] }[]
+  styleValue: string
+  onStyleChange: (styleId: string) => void
+  value: string
+  onChange: (formId: string) => void
+}) {
+  const current = groups.find(({ style }) => String(style.id_estilo) === styleValue) ?? groups[0]
+  return (
+    <>
+      <label className="grid gap-2 text-sm font-bold text-muted">Estilo
+        <SelectField value={current ? String(current.style.id_estilo) : ''} disabled={!groups.length} onChange={(event) => onStyleChange(event.currentTarget.value)}>
+          {!groups.length ? <option value="">No quedan formas</option> : null}
+          {groups.map(({ style, forms }) => <option key={String(style.id_estilo)} value={String(style.id_estilo)}>{String(style.nombre)} ({forms.length})</option>)}
+        </SelectField>
+      </label>
+      <label className="grid gap-2 text-sm font-bold text-muted">{label}
+        <SelectField value={value} disabled={!current} onChange={(event) => onChange(event.currentTarget.value)}>
+          <option value="">Selecciona una forma</option>
+          {current?.forms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
+        </SelectField>
+      </label>
+    </>
+  )
+}
+
 function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
   kind: RelationshipKind
   recordId: string
@@ -345,6 +373,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   const [learnedDates, setLearnedDates] = useState<Record<string, string>>({})
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({})
   const [newFormOptional, setNewFormOptional] = useState(false)
+  const [pickerStyleId, setPickerStyleId] = useState(styleId ?? '')
 
   const relatedTables = relatedTablesByKind[kind]
 
@@ -582,13 +611,8 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
               })}
             </ul>
           )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-            <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma sabida
-              <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
-                <option value="">Selecciona una forma</option>
-                {availableFormGroups.map(({ style, forms: groupForms }) => <optgroup key={String(style.id_estilo)} label={String(style.nombre)}>{groupForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}</optgroup>)}
-              </SelectField>
-            </label>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
+            <FormPicker label="Añadir forma sabida" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
             <label className="grid gap-2 text-sm font-bold text-muted">Fecha aprendida<input className={inputClass} type="date" value={learnedOn} onChange={(event) => setLearnedOn(event.currentTarget.value)} /></label>
             <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId || !learnedOn} onClick={() => void changeRelation('alumno_forma', 'POST', { id_alumno: recordId, id_forma: selectedFormId, fecha_aprendida: learnedOn })}>Añadir</button>
           </div>
@@ -607,13 +631,8 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
               })}
             </ul>
           )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-            <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma al grado
-              <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
-                <option value="">Selecciona una forma</option>
-                {availableFormGroups.map(({ style, forms: groupForms }) => <optgroup key={String(style.id_estilo)} label={String(style.nombre)}>{groupForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}</optgroup>)}
-              </SelectField>
-            </label>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
+            <FormPicker label="Añadir forma al grado" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
             <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-muted"><input type="checkbox" checked={newFormOptional} onChange={(event) => setNewFormOptional(event.currentTarget.checked)} />Opcional</label>
             <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, es_opcional: newFormOptional })}>Añadir</button>
           </div>
