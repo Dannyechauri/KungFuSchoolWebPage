@@ -25,13 +25,38 @@ export function deviceSummary(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints
   return [system, browser, isInstalledApp() ? 'app instalada' : 'navegador', `${window.innerWidth}×${window.innerHeight}`, `v${version}`].join(' · ')
 }
 
+const SCREENS: [RegExp, string][] = [
+  [/^\/$/u, 'Hoy / Inicio'],
+  [/^\/calendario\/gestionar/u, 'Programar clases'],
+  [/^\/calendario/u, 'Calendario'],
+  [/^\/actividades/u, 'Actividades'],
+  [/^\/enciclopedia/u, 'Enciclopedia'],
+  [/^\/mi-desempeno/u, 'Mi rendimiento'],
+  [/^\/mi-ficha/u, 'Mi ficha'],
+  [/^\/datos/u, 'Modo avanzado (Datos)'],
+  [/^\/alumnos\/\d+/u, 'Alumnos (ficha)'],
+  [/^\/alumnos/u, 'Alumnos'],
+  [/^\/gestion\/alumnos\/\d+/u, 'Gestión › Alumnos (ficha)'],
+  [/^\/gestion\/alumnos/u, 'Gestión › Alumnos'],
+  [/^\/gestion\/instructores/u, 'Gestión › Instructores'],
+  [/^\/gestion\/cursos/u, 'Gestión › Cursos'],
+  [/^\/gestion\/grados/u, 'Gestión › Grados y formas'],
+  [/^\/gestion\/salas/u, 'Gestión › Salas'],
+  [/^\/gestion/u, 'Gestión'],
+]
+
+/** Nombre de la pantalla como se ve en la app (p. ej. «/» → «Hoy / Inicio»); si no se conoce, la dirección. */
+export function screenName(pathname: string) {
+  return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? pathname
+}
+
 /** Enlace al formulario con la pantalla actual y el dispositivo ya puestos. */
-export function bugReportUrl(screen: string) {
-  const params = new URLSearchParams({ usp: 'pp_url', [ENTRY_SCREEN]: screen, [ENTRY_DEVICE]: deviceSummary() })
+export function bugReportUrl(pathname: string) {
+  const params = new URLSearchParams({ usp: 'pp_url', [ENTRY_SCREEN]: screenName(pathname), [ENTRY_DEVICE]: deviceSummary() })
   return `${bugReportFormUrl}?${params.toString()}`
 }
 
 /** Correo a la escuela para mandar una captura de pantalla. */
-export function screenshotMailto(screen: string) {
-  return `mailto:${schoolEmail}?subject=${encodeURIComponent(`Captura de un fallo (${screen})`)}`
+export function screenshotMailto(pathname: string) {
+  return `mailto:${schoolEmail}?subject=${encodeURIComponent(`Captura de un fallo (${screenName(pathname)})`)}`
 }

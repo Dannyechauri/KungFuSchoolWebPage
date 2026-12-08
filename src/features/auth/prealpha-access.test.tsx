@@ -65,7 +65,7 @@ describe('acceso de prealfa en la web', () => {
     const link = screen.getByRole('link', { name: 'Avisar de un fallo' })
     const url = new URL(link.getAttribute('href') ?? '')
     expect(url.searchParams.get('usp')).toBe('pp_url')
-    expect(url.searchParams.get('entry.1991004318')).toMatch(/^\//u)
+    expect(url.searchParams.get('entry.1991004318')).toBe('Hoy / Inicio')
     expect(url.searchParams.get('entry.932470149')).toMatch(/ · v\d/u)
     expect(link.getAttribute('target')).toBe('_blank')
   })
