@@ -1,3 +1,4 @@
+import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { MarkdownField, markdownToPlain } from '../../components/Markdown'
 import { useEffect, useState, type FormEvent } from 'react'
 import { BackLink } from '../../components/BackLink'
@@ -68,6 +69,8 @@ function CourseSheet({ course, kind, onClose, onSaved }: { course: CalendarCours
 }
 
 /** Gestión › Cursos (ticket C2): antes estaba dentro de «Programar clases». */
+const COURSE_COLUMNS = 'minmax(12rem,1fr) minmax(0,2.5fr) 1.5rem'
+
 export function CoursesPage() {
   const [courses, setCourses] = useState<CalendarCourse[] | null>(null)
   const [kind, setKind] = useState<Kind>('HABITUAL')
@@ -89,7 +92,7 @@ export function CoursesPage() {
   const count = (value: Kind) => all.filter((course) => course.tipo_curso === value).length
 
   return (
-    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:pb-0">
+    <section className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 pb-20 lg:mx-0 lg:max-w-4xl lg:pb-0">
       <BackLink to="/gestion" label="Volver a Gestión" />
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Cursos</h1>
 
@@ -118,12 +121,13 @@ export function CoursesPage() {
 
       {courses !== null ? (
         <PanelCard className={`px-4 py-1 ${kind === 'CURSO_ESPECIAL' ? 'border-[#0e9f6e]/60! bg-[#0e9f6e]/10!' : ''}`}>
+          {shown.length ? <TableHead className="pt-3" columns={['Curso', 'Tema y descripción', '']} template={COURSE_COLUMNS} /> : null}
           {shown.length === 0 ? <p className="m-0 py-3 text-sm text-muted">Todavía no hay cursos de este tipo.</p> : (
             <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Lista de cursos">
               {shown.map((course) => (
                 <li key={entityKey(course.id_curso)}>
-                  <button className="flex min-h-14 w-full items-center gap-3 py-2 text-left text-ink" type="button" onClick={() => { setNotice(null); setEditing(course) }}>
-                    <span className="min-w-0 flex-1">
+                  <button className={`flex min-h-14 w-full items-center gap-3 py-2 text-left text-ink ${tableRowClass}`} style={tableColumns(COURSE_COLUMNS)} type="button" onClick={() => { setNotice(null); setEditing(course) }}>
+                    <span className="min-w-0 flex-1 lg:contents">
                       <strong className="block truncate text-sm">{course.nombre}</strong>
                       <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(course.descripcion)}` : ''}</small>
                     </span>

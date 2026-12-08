@@ -31,7 +31,7 @@ export function StudentsWorkspace({ management = false }: { management?: boolean
         <StudentsPage management={management} selectedId={studentId} split />
       </div>
       <div ref={fileColumn} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1">
-        {studentId ? <StudentFilePage key={studentId} management={management} embedded /> : (
+        {studentId ? <div className="max-w-5xl"><StudentFilePage key={studentId} management={management} embedded /></div> : (
           <p className="m-0 mt-16 rounded-panel border border-dashed border-line p-8 text-center text-sm text-muted">Elige un alumno de la lista para ver su ficha.</p>
         )}
       </div>
