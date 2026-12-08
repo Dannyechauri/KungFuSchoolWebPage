@@ -22,10 +22,12 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
-import { eventColor, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
+import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
 import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
+import { EventSummary } from '../features/calendar/EventSummary'
+import { canManageCalendar } from '../features/auth/permissions'
 import { addDaysToKey } from '../features/calendar/calendarDate'
-import { formatCalendarDate } from '../features/calendar/calendarDate'
+import { formatCalendarDate, madridNowParts } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
 
@@ -211,9 +213,28 @@ export function TodayPage() {
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
   const navigate = useNavigate()
-  // Tocar una clase abre su detalle en el calendario; «Atrás» vuelve aquí.
-  function openDetail(event: CalendarEvent) {
+  // Tocar una clase: en el ordenador, su detalle se abre en un panel a la derecha de Hoy (sin salir de
+  // aquí); en el móvil, en el calendario a pantalla completa y «Atrás» vuelve aquí.
+  const [wide, setWide] = useState(() => window.innerWidth >= 1024)
+  useEffect(() => {
+    const update = () => setWide(window.innerWidth >= 1024)
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  const [detail, setDetail] = useState<CalendarEvent | null>(null)
+  const shownDetail = wide && detail ? events.find((event) => entityKey(event.id_curso_agendado) === entityKey(detail.id_curso_agendado)) ?? detail : null
+  useEffect(() => {
+    if (!shownDetail) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setDetail(null) }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [shownDetail])
+  function openInCalendar(event: CalendarEvent) {
     navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
+  }
+  function openDetail(event: CalendarEvent) {
+    if (wide) setDetail(event)
+    else openInCalendar(event)
   }
 
   async function act(key: string, action: () => Promise<unknown>) {
@@ -538,6 +559,24 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
+      {shownDetail ? (
+        <aside className="fixed top-6 right-6 bottom-6 z-30 w-[24rem]" role="dialog" aria-labelledby="today-event-title">
+          <PanelCard className="h-full overflow-y-auto p-5 shadow-xl">
+            <span className={`block h-1.5 rounded-full ${eventColor(shownDetail).marker} ${shownDetail.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
+            <div className="mt-3 flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 id="today-event-title" className="m-0 text-2xl font-bold text-ink">{shownDetail.curso_nombre}</h2>
+                <p className="m-0 mt-1 font-bold text-red-dark first-letter:uppercase">{formatCalendarDate(shownDetail.fecha_hora.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'short' })} · {eventTimeRange(shownDetail)}</p>
+              </div>
+              <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-red-dark" type="button" onClick={() => setDetail(null)} aria-label="Cerrar">×</button>
+            </div>
+            <div className="mt-5 grid gap-3 text-sm">
+              <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
+              {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
+            </div>
+          </PanelCard>
+        </aside>
+      ) : null}
     </section>
   )
 }
