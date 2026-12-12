@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { features } from '../../config/features'
 import type { CalendarEvent } from './calendarApi'
 import { entityKey } from './calendarApi'
 import { addDaysToKey, dateFromKey, formatCalendarDate, madridNowParts } from './calendarDate'
@@ -53,6 +54,7 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
   const firstInSeries = event.id_horario_recurrente !== null && !event.serie_conocida
   const status = !event.activo ? <span className="rounded-full bg-line px-2.5 py-1 text-xs font-bold text-muted">Cancelada</span>
     : teaches ? <span className="rounded-full bg-ink/8 px-2.5 py-1 text-xs font-bold text-ink">Das clase</span>
+      : !features.participation ? null
       : event.mi_participacion ? <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">✓ Vas</span>
         : event.completo ? <span className="rounded-full bg-line px-2.5 py-1 text-xs font-bold text-muted">Completa</span>
           : started ? null

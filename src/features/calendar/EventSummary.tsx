@@ -1,4 +1,5 @@
 import { Markdown } from '../../components/Markdown'
+import { features } from '../../config/features'
 import { useAuth } from '../auth/useAuth'
 import { canManageCalendar, hasOwnProfile } from '../auth/permissions'
 import type { CalendarEvent } from './calendarApi'
@@ -35,7 +36,7 @@ export function EventSummary({ event, now, onChanged }: { event: CalendarEvent; 
           <Markdown className="mt-1" text={event.curso_descripcion || event.curso_tema || ''} />
         </section>
       ) : null}
-      <EventParticipation
+      {features.participation ? <EventParticipation
         key={`participation-${String(event.id_curso_agendado)}`}
         event={event}
         canParticipate={hasOwnProfile(user?.role)}
@@ -44,7 +45,7 @@ export function EventSummary({ event, now, onChanged }: { event: CalendarEvent; 
         canSeeParticipants={canManage}
         hasStarted={event.fecha_hora <= now}
         onChanged={onChanged}
-      />
+      /> : null}
     </>
   )
 }

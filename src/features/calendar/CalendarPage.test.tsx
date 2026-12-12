@@ -2,6 +2,7 @@ import { cleanup, within, fireEvent, render, screen, waitFor } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { features } from '../../config/features'
 import { AuthContext, type AuthUser } from '../auth/authContext'
 import { CalendarPage } from './CalendarPage'
 import { addDaysToKey } from './calendarDate'
@@ -561,6 +562,41 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo'])
     await user.click(screen.getByRole('button', { name: 'Todas' }))
     expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
+  })
+
+  it('con apuntarse oculto (v1): el alumno ve todas las clases sin «Apuntarme» ni plazas; el instructor, «Mis clases» = las que da', async () => {
+    features.participation = false
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([
+          { ...weekEvent(day, 1, 'Voy a esta', 18, false), mi_participacion: { rol: 'ALUMNO', serie: false }, asistentes: { alumnos: 3, instructores: 0 } },
+          { ...weekEvent(day, 2, 'La doy yo', 19, false), id_instructor: 7 },
+          { ...weekEvent(day, 3, 'De otros', 20, false), asistentes: { alumnos: 1, instructores: 0 } },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('USER', undefined, 'activities')
+    const names = async () => (await screen.findAllByRole('button', { name: /^Ver /u }, { timeout: 3000 })).map((card) => card.getAttribute('aria-label')?.split(',')[0]).filter(Boolean)
+    expect(await names()).toEqual(['Ver Voy a esta', 'Ver La doy yo', 'Ver De otros'])
+    expect(screen.queryByRole('button', { name: 'Mis clases' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Apuntarme/u })).toBeNull()
+    expect(screen.queryByText('✓ Vas')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Ver De otros/u }))
+    const detail = screen.getByRole('dialog', { name: 'De otros' })
+    expect(detail.textContent).not.toContain('Plazas')
+    expect(within(detail).queryByRole('button', { name: 'Apuntarme' })).toBeNull()
+
+    cleanup()
+    renderCalendar('INSTRUCTOR', 7, 'activities')
+    expect((await screen.findByRole('button', { name: 'Mis clases' }, { timeout: 3000 })).getAttribute('aria-pressed')).toBe('true')
+    expect(await names()).toEqual(['Ver La doy yo'])
   })
 
   it('una actividad de varios días se dibuja en las horas de cada día, con el título en cada parte', async () => {
