@@ -383,7 +383,8 @@ export function TodayPage() {
     // En el ordenador, Hoy no se mueve ni cambia de ancho al abrir una clase: el detalle aparece en
     // el hueco libre de la derecha (sin salirse de la pantalla).
     <div className={shownDetail && wide ? 'grid grid-cols-[minmax(0,42rem)_minmax(22rem,1fr)] items-start gap-6' : undefined}>
-    <section className={`grid max-w-2xl gap-4 ${shownDetail && wide ? 'min-w-0' : ''}`}>
+    {/* minmax(0,1fr): un título largo (p. ej. un curso especial) no puede ensanchar la columna más que la pantalla. */}
+    <section className={`grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 ${shownDetail && wide ? 'min-w-0' : ''}`}>
       <InstallPrompt />
       {/* Cumpleaños, arriba del todo; se cierra con la ✕ y no vuelve a salir ese día en este dispositivo. */}
       {birthdays.length && !birthdayDismissed ? (
@@ -520,7 +521,7 @@ export function TodayPage() {
       ) : null}
 
       {!loading && longCourses.length ? (
-        <section className="grid gap-2" aria-label="Cursos especiales">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label="Cursos especiales">
           {longCourses.map(({ sessions, from: fromDay, to: toDay }) => {
             const event = sessions[0]!
             const color = eventColor(event)
