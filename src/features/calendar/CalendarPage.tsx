@@ -1,4 +1,5 @@
 import { Markdown } from '../../components/Markdown'
+import { features } from '../../config/features'
 import { useEffect, useMemo, useState, type ComponentPropsWithoutRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
@@ -166,7 +167,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
           </>
         )}
         {!compact ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
-        {!compact && event.activo && (event.mi_participacion || event.asistentes || event.completo) ? (
+        {features.participation && !compact && event.activo && (event.mi_participacion || event.asistentes || event.completo) ? (
           <span className="mt-1 block truncate text-[0.68rem] font-bold">
             {[
               event.mi_participacion ? '✓ Apuntado' : null,
@@ -370,7 +371,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const onPendingCancellationNoticesChange = noticeCallbacks?.onPendingCancellationNoticesChange
   const onPendingEventNoticesChange = noticeCallbacks?.onPendingEventNoticesChange
   const canManage = canManageCalendar(user?.role)
-  const canParticipate = hasOwnProfile(user?.role)
+  // Apuntarse está oculto en la v1 (features.participation): sin «Apuntarme» ni «Mis clases» de alumno.
+  const canParticipate = features.participation && hasOwnProfile(user?.role)
   const canEditParticipation = canManageSchoolData(user?.role)
   const navigate = useNavigate()
   const location = useLocation()
@@ -560,8 +562,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const showMineToggle = activities && (canParticipate || instructorId !== null)
   const upcomingEvents = useMemo(() => events
     .filter((event) => event.activo && event.fecha_hora_fin >= today.dateTime)
-    .filter((event) => !showMineToggle || !mineOnly || Boolean(event.mi_participacion) || (instructorId !== null && Number(event.id_instructor) === Number(instructorId)))
-    .sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora)), [events, today.dateTime, showMineToggle, mineOnly, instructorId])
+    .filter((event) => !showMineToggle || !mineOnly || (canParticipate && Boolean(event.mi_participacion)) || (instructorId !== null && Number(event.id_instructor) === Number(instructorId)))
+    .sort((first, second) => first.fecha_hora.localeCompare(second.fecha_hora)), [events, today.dateTime, showMineToggle, mineOnly, instructorId, canParticipate])
   // Instructores con alguna clase en las fechas elegidas, para el filtro.
   const instructorOptions = useMemo(() => {
     const byId = new Map<string, string>()

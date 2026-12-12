@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { CalendarNavigationState } from '../features/calendar/calendarNavigation'
 import { apiRequest } from '../api/client'
+import { features } from '../config/features'
 import { PanelCard } from '../components/PanelCard'
 import { useAuth } from '../features/auth/useAuth'
 import {
@@ -203,7 +204,7 @@ export function TodayPage() {
   // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
   const chosenHero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
-    ?? upcoming.find((event) => event.mi_participacion)
+    ?? upcoming.find((event) => features.participation && event.mi_participacion)
     ?? upcoming[0]
   // La tarjeta grande no salta al apuntarse o desapuntarse: se queda la misma mientras se está en Hoy
   // (si sigue en la lista); solo cambia al volver a entrar o si esa clase ya no está.
@@ -304,6 +305,8 @@ export function TodayPage() {
   }
 
   function attendance(event: CalendarEvent, compact: boolean) {
+    // Apuntarse está oculto en la v1 (features.participation): ni botones ni contadores.
+    if (!features.participation) return null
     const key = entityKey(event.id_curso_agendado)
     const button = compact ? 'min-h-9 px-3 text-xs' : 'min-h-10 px-4 text-sm'
     if (teaches(event)) return null
@@ -370,7 +373,7 @@ export function TodayPage() {
   function heroLabel(event: CalendarEvent, day: string) {
     const special = event.tipo_curso === 'CURSO_ESPECIAL'
     if (teaches(event)) return `${special ? 'Das el curso especial' : 'Das clase'} ${day}`
-    if (event.mi_participacion) return `${special ? 'Tu curso especial' : 'Tu próxima clase'} · ${day}`
+    if (features.participation && event.mi_participacion) return `${special ? 'Tu curso especial' : 'Tu próxima clase'} · ${day}`
     return `${special ? 'Curso especial' : 'Próxima clase'} · ${day}`
   }
 
@@ -468,17 +471,17 @@ export function TodayPage() {
           <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
             <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
             <span className="flex items-center justify-between gap-2 text-lg font-bold text-ink">{hero.curso_nombre}<span className="text-2xl leading-none text-muted" aria-hidden="true">›</span></span>
-            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, attendeeText(hero)].filter(Boolean).join(' · ')}</span>
+            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, features.participation ? attendeeText(hero) : null].filter(Boolean).join(' · ')}</span>
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {attendance(hero, false)}
-            {teaches(hero) ? (
+            {features.participation && teaches(hero) ? (
               <button className="min-h-10 rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" aria-expanded={participants !== null} disabled={busy === 'participants'} onClick={() => void toggleParticipants(hero)}>
                 {participants ? 'Ocultar lista' : 'Ver quién viene'}
               </button>
             ) : null}
           </div>
-          {teaches(hero) && participants ? (
+          {features.participation && teaches(hero) && participants ? (
             participants.length ? (
               <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-sm text-ink">
                 {participants.map((person) => <li key={entityKey(person.id_alumno)}>{person.nombre}{person.rol === 'INSTRUCTOR' ? ' · instructor' : ''}</li>)}
@@ -528,7 +531,7 @@ export function TodayPage() {
                 <span className={`size-2.5 shrink-0 rounded-full ${color.marker}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <strong className="block truncate text-sm">{event.curso_nombre}</strong>
-                  <small className="block text-xs">Curso especial · {from} – {to}{sessions.some((session) => session.mi_participacion) ? ' · ✓ Vas' : ''}</small>
+                  <small className="block text-xs">Curso especial · {from} – {to}{features.participation && sessions.some((session) => session.mi_participacion) ? ' · ✓ Vas' : ''}</small>
                 </span>
                 <span className="text-xl leading-none" aria-hidden="true">›</span>
               </button>

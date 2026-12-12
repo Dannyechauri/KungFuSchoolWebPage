@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { features } from '../config/features'
 import { AuthContext, type AuthUser } from '../features/auth/authContext'
 import type { CalendarEvent } from '../features/calendar/calendarApi'
 import { TodayPage } from './TodayPage'
@@ -105,6 +106,36 @@ describe('TodayPage', () => {
     expect(await screen.findByText(/Tu próxima clase · mañana/u)).toBeTruthy()
     expect(screen.getByText('Clase 2')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
+  })
+
+  it('con apuntarse oculto (v1) solo se ven las clases: sin «Apuntarme», «No puedo ir», plazas ni contadores', async () => {
+    features.participation = false
+    mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
+    renderToday(student)
+    expect(await screen.findByText(/Próxima clase · hoy/u)).toBeTruthy()
+    expect(screen.getByText('Clase 1')).toBeTruthy()
+    expect(screen.getByText('Clase 2')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Apuntarme' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'No puedo ir' })).toBeNull()
+    expect(screen.queryByText(/apuntados/u)).toBeNull()
+    expect(screen.queryByText(/Vas/u)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver Clase 1' }))
+    const panel = screen.getByRole('dialog', { name: 'Clase 1' })
+    expect(panel.textContent).toContain('Sala principal')
+    expect(panel.textContent).not.toContain('Plazas')
+    expect(screen.queryByRole('button', { name: 'Apuntarme' })).toBeNull()
+
+    cleanup()
+    mockApi([event(3, 0, { id_instructor: 7 })])
+    renderToday(instructor)
+    expect(await screen.findByText(/Das clase/u)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ver quién viene' })).toBeNull()
+
+    cleanup()
+    mockApi([event(4, 0)])
+    renderToday(admin)
+    expect(await screen.findByText('Clase 4')).toBeTruthy()
+    expect(screen.queryByLabelText(/apuntados/u)).toBeNull()
   })
 
   it('tocar una clase abre su detalle sin salir de Hoy: a la derecha en el ordenador, encima con «Atrás» en el móvil', async () => {

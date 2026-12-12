@@ -1,5 +1,10 @@
 import { configure } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { features } from '../config/features'
+
+// Las pruebas de apuntarse siguen comprobando esa parte (oculta en la v1); las que prueban que
+// está oculta lo apagan ellas mismas.
+beforeEach(() => { features.participation = true })
 
 // Las pruebas simulan el backend con rutas relativas (/api/...). Un VITE_API_URL en el
 // .env.local de quien las ejecuta no debe cambiarlas.
