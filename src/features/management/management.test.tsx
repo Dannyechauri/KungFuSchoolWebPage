@@ -51,10 +51,11 @@ function mockApi(overrides: (url: string, init?: RequestInit) => Response | unde
         { id_forma: 100, nombre: 'Tan Tui', id_estilo: 1, descripcion: null },
         { id_forma: 101, nombre: 'Lian Bu Quan', id_estilo: 1, descripcion: null },
         { id_forma: 102, nombre: 'Gong Li Quan', id_estilo: 1, descripcion: null },
+        { id_forma: 103, nombre: 'Forma optativa', id_estilo: 1, descripcion: null },
         { id_forma: 200, nombre: 'Forma 24', id_estilo: 2, descripcion: null },
       ])
     }
-    if (url.startsWith('/api/database/tables/grado_forma/')) return json([{ id_grado: 10, id_forma: 100, es_opcional: false }, { id_grado: 10, id_forma: 101, es_opcional: true }])
+    if (url.startsWith('/api/database/tables/grado_forma/')) return json([{ id_grado: 10, id_forma: 100, es_opcional: false, es_optativa: false }, { id_grado: 10, id_forma: 101, es_opcional: true, es_optativa: false }, { id_grado: 10, id_forma: 103, es_opcional: true, es_optativa: true }])
     if (url === '/api/calendar/rooms') return json([{ id_sala: 1, nombre: 'Sala principal', activo: true }, { id_sala: 2, nombre: 'Patio', activo: false }])
     if (url === '/api/database/students/exam-ready') return json([{ id_alumno: '1', alumno: 'Aina', grado: 'Cinturón blanco', id_grado_siguiente: '2', grado_siguiente: 'Cinturón amarillo', formas: 3 }])
     return json([])
@@ -169,20 +170,26 @@ describe('Gestión por tareas (C2)', () => {
     expect(calls.find((call) => call.url === '/api/database/tables/alumnos/rows/2')?.body).toEqual({ es_instructor: true })
   })
 
-  it('Grados y formas: grados en orden, obligatoria/opcional, quitar, añadir del mismo estilo y crear forma', async () => {
+  it('Grados y formas: tipos, quitar, añadir del mismo estilo y crear forma', async () => {
     const calls = mockApi()
     const user = userEvent.setup()
     renderAt('/gestion/grados')
     const grades = await screen.findByRole('list', { name: 'Grados de Shaolin Norte' })
     expect(within(grades).getAllByRole('button', { expanded: false }).map((button) => button.textContent)).toEqual([
-      expect.stringContaining('Cinturón blanco2 formas · 1 opcional'), expect.stringContaining('Cinturón amarillo0 formas'),
+      expect.stringContaining('Cinturón blanco3 formas · 1 optativa · 1 opcional'), expect.stringContaining('Cinturón amarillo0 formas'),
     ])
 
     await user.click(within(grades).getByRole('button', { name: /Cinturón blanco/u }))
     const forms = screen.getByRole('list', { name: 'Formas de Cinturón blanco' })
-    expect(within(forms).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tan Tuiobligatoria', 'Lian Bu Quanopcional'])
-    await user.click(within(forms).getByRole('button', { name: 'Tan Tui: obligatoria. Cambiar' }))
-    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grado_forma/rows/10%2C100', body: { es_opcional: true } }))
+    expect((within(forms).getByRole('combobox', { name: 'Tipo de Tan Tui' }) as HTMLSelectElement).value).toBe('obligatoria')
+    expect((within(forms).getByRole('combobox', { name: 'Tipo de Lian Bu Quan' }) as HTMLSelectElement).value).toBe('opcional')
+    expect((within(forms).getByRole('combobox', { name: 'Tipo de Forma optativa' }) as HTMLSelectElement).value).toBe('optativa')
+    await user.selectOptions(within(forms).getByRole('combobox', { name: 'Tipo de Tan Tui' }), 'optativa')
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grado_forma/rows/10%2C100', body: { es_opcional: true, es_optativa: true } }))
+    await waitFor(() => expect((within(forms).getByRole('combobox', { name: 'Tipo de Lian Bu Quan' }) as HTMLSelectElement).disabled).toBe(false))
+    await user.selectOptions(within(forms).getByRole('combobox', { name: 'Tipo de Lian Bu Quan' }), 'obligatoria')
+    await waitFor(() => expect(calls).toContainEqual(expect.objectContaining({ method: 'PUT', body: { es_opcional: false, es_optativa: false } })))
+    await waitFor(() => expect((within(forms).getByRole('button', { name: 'Quitar Lian Bu Quan de Cinturón blanco' }) as HTMLButtonElement).disabled).toBe(false))
     await user.click(within(forms).getByRole('button', { name: 'Quitar Lian Bu Quan de Cinturón blanco' }))
     await waitFor(() => expect(calls.find((call) => call.method === 'DELETE')?.url).toBe('/api/database/tables/grado_forma/rows/10%2C101'))
 

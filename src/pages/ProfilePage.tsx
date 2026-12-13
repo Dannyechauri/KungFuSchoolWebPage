@@ -30,6 +30,7 @@ type GradeForm = {
   description: string | null
   style: string
   optional: boolean
+  elective: boolean
   known: boolean
   learning: { percent: number; updatedOn: string } | null
 }
@@ -131,7 +132,7 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
         <div className="min-w-0">
           <strong className="block text-ink">{form.name}</strong>
           {/* El estilo solo si no es el de tu grado. */}
-          {form.style !== gradeStyle || form.optional ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional ? 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
+          {form.style !== gradeStyle || form.optional ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional ? form.elective ? 'optativa' : 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
         </div>
         {form.known || form.learning ? (
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${statusClass}`}>{status}</span>

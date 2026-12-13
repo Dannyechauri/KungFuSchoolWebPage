@@ -648,7 +648,7 @@ describe('gestión amigable de datos', () => {
     }))
   })
 
-  it('permite configurar formas obligatorias y opcionales dentro de un grado', async () => {
+  it('permite configurar formas obligatorias, optativas y opcionales dentro de un grado', async () => {
     const writes = installApi(
       ['grados', 'formas', 'estilos', 'grado_forma'],
       {
@@ -667,17 +667,17 @@ describe('gestión amigable de datos', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Editar Cinta Verde' }))
     expect(await screen.findByRole('heading', { name: 'Formas de este grado' })).toBeTruthy()
-    const optionalCheckbox = screen.getAllByRole('checkbox', { name: 'Opcional' })[0]!
-    await user.click(optionalCheckbox)
-    expect(writes).toContainEqual(expect.objectContaining({ table: 'grado_forma', method: 'PUT', payload: { es_opcional: true } }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo de Forma Base' }), 'optativa')
+    expect(writes).toContainEqual(expect.objectContaining({ table: 'grado_forma', method: 'PUT', payload: { es_opcional: true, es_optativa: true } }))
 
     expect(await screen.findByLabelText('Añadir forma al grado')).toBeTruthy()
     await user.selectOptions(screen.getByLabelText('Añadir forma al grado'), '2')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo de la nueva forma' }), 'opcional')
     await user.click(screen.getByRole('button', { name: 'Añadir' }))
     expect(writes).toContainEqual(expect.objectContaining({
       table: 'grado_forma',
       method: 'POST',
-      payload: expect.objectContaining({ id_grado: '4', id_forma: '2', es_opcional: false }),
+      payload: expect.objectContaining({ id_grado: '4', id_forma: '2', es_opcional: true, es_optativa: false }),
     }))
   })
 

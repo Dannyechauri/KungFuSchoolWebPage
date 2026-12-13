@@ -1,4 +1,5 @@
 import { apiRequest } from '../../api/client'
+import { gradeFormTypePatch, type GradeFormType } from './gradeFormType'
 
 // Datos de alumnos para «Alumnos» (instructor) y «Gestión» (admin). Vienen de las tablas que el
 // backend ya expone a cada rol: al instructor no le llegan el correo ni la fecha de nacimiento.
@@ -16,7 +17,7 @@ export type StudentRow = {
 export type GradeRow = { id_grado: string | number; nombre: string; color_cinturon: string | null; id_estilo: string | number | null; orden_grado: number | null }
 export type StyleRow = { id_estilo: string | number; nombre: string }
 export type FormRow = { id_forma: string | number; nombre: string; id_estilo: string | number; descripcion: string | null }
-export type GradeFormRow = { id_grado: string | number; id_forma: string | number; es_opcional: boolean }
+export type GradeFormRow = { id_grado: string | number; id_forma: string | number; es_opcional: boolean; es_optativa: boolean }
 /** Alumno con todas las formas obligatorias de su grado al 100 % o sabidas, y el grado al que optaría. */
 export type ExamReady = { id_alumno: string; alumno: string; grado: string; id_grado_siguiente: string; grado_siguiente: string; formas: number }
 
@@ -82,14 +83,14 @@ export function removeInstructorStyle(instructorId: string, styleId: string) {
 
 const gradeFormPath = (gradeId: string, formId: string) => `/api/database/tables/grado_forma/rows/${encodeURIComponent(`${gradeId},${formId}`)}`
 
-/** Formas de un grado (solo admin): añadir como obligatorias, cambiar a opcional y quitar. */
+/** Formas de un grado (solo admin): añadir como obligatorias, cambiar de tipo y quitar. */
 export async function addGradeForms(gradeId: string, formIds: string[]) {
   for (const formId of formIds) {
     await changing(['grado_forma'], () => apiRequest('/api/database/tables/grado_forma/rows', { method: 'POST', body: JSON.stringify({ id_grado: gradeId, id_forma: formId, es_opcional: false }) }))
   }
 }
-export const setGradeFormOptional = (gradeId: string, formId: string, optional: boolean) =>
-  changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify({ es_opcional: optional }) }))
+export const setGradeFormType = (gradeId: string, formId: string, type: GradeFormType) =>
+  changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify(gradeFormTypePatch(type)) }))
 export const removeGradeForm = (gradeId: string, formId: string) => changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' }))
 export const createForm = (styleId: string, nombre: string, descripcion: string | null) =>
   changing(['formas'], () => apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) }))
