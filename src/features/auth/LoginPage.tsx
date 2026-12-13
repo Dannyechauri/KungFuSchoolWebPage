@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useAuth } from './useAuth'
 import { forgotPasswordFormUrl, newAccountFormUrl } from './accountLinks'
+import { PasswordInput } from '../../components/PasswordInput'
 
 // Solo en la demo estática (npm run build:demo): selector de perfil y cualquier correo vale.
 // En la web normal esto desaparece del build.
@@ -48,7 +49,7 @@ export function LoginPage() {
           </label>
           <label className="grid gap-2 text-sm font-bold text-muted">
             Contraseña
-            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" type="password" autoComplete="current-password" required defaultValue={demo ? 'demo' : undefined} />
+            <PasswordInput className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" visibilityLabel="contraseña" autoComplete="current-password" required defaultValue={demo ? 'demo' : undefined} />
           </label>
           {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
           <button className="min-h-12 rounded-full bg-red px-5 font-bold text-white hover:bg-red-dark disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isSubmitting}>
