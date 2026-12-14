@@ -1,0 +1,73 @@
+import { apiRequest } from '../../api/client'
+
+// Optativas (ticket #28): cada cinturón pide un número de optativas y cada alumno tiene las suyas.
+// En el cinturón actual y los siguientes las pone el admin; en los ya superados el alumno las pide
+// y el admin acepta o rechaza (rechazar solo libera el hueco). Las reglas las aplica el backend.
+
+export type ElectiveStatus = 'PENDIENTE' | 'APROBADA'
+
+export type Elective = {
+  formId: number
+  name: string
+  style: string
+  status: ElectiveStatus
+  known: boolean
+  requestedOn: string
+  reviewedOn: string | null
+}
+
+/** Un cinturón del alumno (los superados y el actual) con cuántas optativas pide y las suyas. */
+export type ElectiveSlot = {
+  gradeId: number
+  name: string
+  beltColor: string
+  order: number
+  current: boolean
+  required: number
+  electives: Elective[]
+}
+
+export type ElectiveCandidate = { formId: number; name: string; style: string; known: boolean }
+
+export type PendingElectiveRequest = {
+  studentId: number
+  student: string
+  gradeId: number
+  grade: string
+  formId: number
+  form: string
+  style: string
+  requestedOn: string
+}
+
+const studentPath = (studentId: string) => `/api/database/students/${encodeURIComponent(studentId)}/electives`
+
+// El propio alumno.
+export const getMyElectives = () => apiRequest<ElectiveSlot[]>('/api/me/electives')
+export const getMyElectiveCandidates = (gradeId: number) => apiRequest<ElectiveCandidate[]>(`/api/me/electives/candidates?gradeId=${gradeId}`)
+export const requestElective = (gradeId: number, formId: number) =>
+  apiRequest('/api/me/electives', { method: 'POST', body: JSON.stringify({ gradeId, formId }) })
+
+// Admin (el instructor solo puede leer las de un alumno).
+export const getStudentElectives = (studentId: string) => apiRequest<ElectiveSlot[]>(studentPath(studentId))
+export const getStudentElectiveCandidates = (studentId: string, gradeId: number) =>
+  apiRequest<ElectiveCandidate[]>(`${studentPath(studentId)}/candidates?gradeId=${gradeId}`)
+export const assignElective = (studentId: string, gradeId: number, formId: number) =>
+  apiRequest(studentPath(studentId), { method: 'POST', body: JSON.stringify({ gradeId, formId }) })
+export const approveElective = (studentId: string, formId: number) =>
+  apiRequest(`${studentPath(studentId)}/${formId}/approve`, { method: 'POST' })
+/** Rechaza una petición o quita una optativa: el hueco queda libre y lo ya sabido se conserva. */
+export const removeElective = (studentId: string, formId: number) =>
+  apiRequest(`${studentPath(studentId)}/${formId}`, { method: 'DELETE' })
+export const getPendingElectiveRequests = () => apiRequest<PendingElectiveRequest[]>('/api/database/electives/pending')
+
+/** Cinturones superados que piden alguna optativa (los que forman el currículum de cinturones anteriores). */
+export const pastSlotsWithElectives = (slots: ElectiveSlot[]) => slots.filter((slot) => !slot.current && slot.required > 0)
+export const currentSlot = (slots: ElectiveSlot[]) => slots.find((slot) => slot.current)
+export const approvedCount = (slot: ElectiveSlot) => slot.electives.filter((elective) => elective.status === 'APROBADA').length
+export const pendingCount = (slots: ElectiveSlot[]) => slots.reduce((total, slot) => total + slot.electives.filter((elective) => elective.status === 'PENDIENTE').length, 0)
+/** Huecos libres de un cinturón: los que pide menos los ya ocupados (aprobadas o pendientes). */
+export const freeSlots = (slot: ElectiveSlot) => Math.max(0, slot.required - slot.electives.length)
+
+const dayFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Madrid' })
+export const formatRequestDay = (value: string) => dayFormatter.format(new Date(`${value}T12:00:00`))

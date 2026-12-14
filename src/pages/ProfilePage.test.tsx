@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { features } from '../config/features'
@@ -110,6 +110,60 @@ describe('ProfilePage', () => {
     // Círculo con iniciales en lugar del cinturón; el tipo no se nombra al usuario.
     expect(screen.getByText('MS')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/wushu/iu)
+  })
+
+  it('con optativas: tres bloques en el grado y, en cinturones anteriores, pide la que hizo y queda pendiente', async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/exam')) return new Response(JSON.stringify({ nextGrade: null }), { status: 200 })
+      if (url.endsWith('/api/me/electives') && init?.method === 'POST') return new Response(JSON.stringify({ status: 'PENDIENTE' }), { status: 201 })
+      if (url.endsWith('/api/me/electives')) {
+        return new Response(JSON.stringify([
+          { gradeId: 2, name: 'Cinta Blanca', beltColor: 'Blanco', order: 1, current: false, required: 1, electives: [] },
+          { gradeId: 3, name: 'Cinta Amarilla', beltColor: 'Amarillo', order: 2, current: false, required: 1, electives: [
+            { formId: 30, name: 'Lanza', style: 'Shaolin', status: 'PENDIENTE', known: false, requestedOn: '2026-12-10', reviewedOn: null },
+          ] },
+          { gradeId: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, current: true, required: 2, electives: [] },
+        ]), { status: 200 })
+      }
+      if (url.includes('/api/me/electives/candidates?gradeId=2')) {
+        return new Response(JSON.stringify([{ formId: 9, name: 'Forma anterior', style: 'Ving Tsun', known: true }, { formId: 40, name: 'Palo', style: 'Shaolin', known: false }]), { status: 200 })
+      }
+      const base = profile(null)
+      return new Response(JSON.stringify({ ...base, gradeForms: [
+        ...base.gradeForms,
+        { id: 13, name: 'Abanico doble', description: null, style: 'Taiji', optional: true, elective: true, known: false, learning: null },
+      ] }), { status: 200 })
+    }))
+    const user = userEvent.setup()
+    render(<ProfilePage />)
+
+    expect(await screen.findByRole('heading', { name: 'Obligatorias · 1 de 2' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Optativas · 1 de 2' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Opcionales' })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Optativas' })).getByText('Abanico doble')).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Opcionales' })).getByText('Abanico')).toBeTruthy()
+
+    // Cinturón con petición pendiente: bloqueado, sin botón para elegir otra.
+    expect(screen.getByText('Pendiente de revisar')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Elegir la optativa que hiciste' })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Elegir la optativa que hiciste' }))
+    const picker = screen.getByRole('dialog', { name: 'Optativa de Cinta Blanca' })
+    await user.click(within(picker).getByRole('radio', { name: /Forma anterior/u }))
+    await user.click(within(picker).getByRole('button', { name: 'Pedir' }))
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url.endsWith('/api/me/electives')
+      && String(call.init.body) === JSON.stringify({ gradeId: 2, formId: 9 }))).toBe(true))
+    expect(await screen.findByText('Petición enviada. La escuela revisará tu optativa de Cinta Blanca.')).toBeTruthy()
+  })
+
+  it('sin optativas en ningún cinturón, Mi ficha se ve como siempre', async () => {
+    mockApi()
+    render(<ProfilePage />)
+    expect(await screen.findByRole('heading', { name: 'Formas de tu grado' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /^Optativas/u })).toBeNull()
+    expect(screen.queryByText('Mis cinturones anteriores')).toBeNull()
   })
 
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {

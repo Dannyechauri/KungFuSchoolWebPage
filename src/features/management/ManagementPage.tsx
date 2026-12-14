@@ -5,6 +5,8 @@ import { BeltIcon, CoursesIcon, GateIcon, StudentsIcon, TableIcon, TeacherIcon }
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { getExamReady, getForms, getInstructors, getStudents, getStyles, type ExamReady, type FormRow, type InstructorRow, type StudentRow, type StyleRow } from '../students/studentsApi'
+import { getPendingElectiveRequests, type PendingElectiveRequest } from '../students/electivesApi'
+import { ElectiveRequestsList } from './ElectiveRequestsList'
 import { ExamReadyList } from './ExamReadyList'
 
 type Task = { to: string; icon: ReactNode; label: string; detail: string }
@@ -30,6 +32,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export function ManagementPage() {
   const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[]; styles: StyleRow[]; forms: FormRow[] } | null>(null)
   const [ready, setReady] = useState<ExamReady[]>([])
+  const [requests, setRequests] = useState<PendingElectiveRequest[]>([])
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
@@ -43,6 +46,8 @@ export function ManagementPage() {
         setError(null)
       })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
+    // Las peticiones de optativas son un extra: si fallan, Gestión se ve igual.
+    getPendingElectiveRequests().then((loaded) => { if (active) setRequests(Array.isArray(loaded) ? loaded : []) }).catch(() => undefined)
     return () => { active = false }
   }, [reload])
 
@@ -66,6 +71,7 @@ export function ManagementPage() {
       <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Gestión</h1>
 
       <ExamReadyList items={ready} base="/gestion/alumnos" />
+      <ElectiveRequestsList items={requests} base="/gestion/alumnos" onChanged={() => setReload((value) => value + 1)} />
 
       {error ? (
         <PanelCard className="p-4">
