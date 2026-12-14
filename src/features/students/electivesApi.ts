@@ -71,3 +71,7 @@ export const freeSlots = (slot: ElectiveSlot) => Math.max(0, slot.required - slo
 
 const dayFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Madrid' })
 export const formatRequestDay = (value: string) => dayFormatter.format(new Date(`${value}T12:00:00`))
+
+/** Avisa al menú de que han cambiado los avisos (p. ej. al aceptar o rechazar una petición) para que no espere a la próxima comprobación. */
+export const noticesChangedEvent = 'wushu:notices-changed'
+export const notifyNoticesChanged = () => window.dispatchEvent(new Event(noticesChangedEvent))

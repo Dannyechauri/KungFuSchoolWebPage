@@ -35,6 +35,7 @@ import {
   freeSlots,
   getStudentElectiveCandidates,
   getStudentElectives,
+  notifyNoticesChanged,
   pendingCount,
   removeElective,
   type ElectiveSlot,
@@ -355,6 +356,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     try {
       await action()
       setNotice(message)
+      notifyNoticesChanged()
       setVersion((value) => value + 1)
     } catch (actionError) {
       setError(calendarErrorMessage(actionError))

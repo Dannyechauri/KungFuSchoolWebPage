@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { approveElective, formatRequestDay, removeElective, type PendingElectiveRequest } from '../students/electivesApi'
+import { approveElective, formatRequestDay, notifyNoticesChanged, removeElective, type PendingElectiveRequest } from '../students/electivesApi'
 
 /**
  * «Peticiones de optativas»: optativas que los alumnos han pedido para cinturones ya superados. El
@@ -21,6 +21,7 @@ export function ElectiveRequestsList({ items, base, onChanged }: { items: Pendin
       if (accept) await approveElective(String(item.studentId), item.formId)
       else await removeElective(String(item.studentId), item.formId)
       setNotice(accept ? `${item.form} aceptada para ${item.student}.` : `Petición de ${item.student} rechazada: el hueco queda libre.`)
+      notifyNoticesChanged()
       onChanged()
     } catch (decideError) {
       setError(calendarErrorMessage(decideError))
@@ -31,7 +32,7 @@ export function ElectiveRequestsList({ items, base, onChanged }: { items: Pendin
 
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-1 rounded-soft border border-line bg-paper px-4 py-3" aria-labelledby="elective-requests-title">
-      <h2 id="elective-requests-title" className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Peticiones de optativas · {items.length}</h2>
+      <h2 id="elective-requests-title" className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Peticiones de optativas{items.length ? ` · ${items.length}` : ''}</h2>
       {notice ? <p className="m-0 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
       {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
       <ul className="m-0 list-none divide-y divide-line p-0">

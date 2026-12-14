@@ -9,6 +9,7 @@ import { SettingsSheet } from '../features/settings/SettingsSheet'
 import { AbacusIcon, ActivitiesIcon, BaguaIcon, BeltIcon, CalendarIcon, EncyclopediaIcon, SettingsIcon, StudentsIcon } from '../components/WushuIcons'
 import { features } from '../config/features'
 import { useScrollMemory } from './useScrollMemory'
+import { noticesChangedEvent } from '../features/students/electivesApi'
 
 // Menú de cinco por perfil con símbolos de inspiración wushu (ticket C3); el bagua en el centro.
 type NavigationItem = { to: string; label: string; Icon: ComponentType<{ className?: string }> }
@@ -98,10 +99,12 @@ export function AppLayout() {
     const interval = window.setInterval(() => void refreshPendingConfirmations(), 30_000)
     const onFocus = () => { void refreshPendingConfirmations() }
     window.addEventListener('focus', onFocus)
+    window.addEventListener(noticesChangedEvent, onFocus)
     return () => {
       controller.abort()
       window.clearInterval(interval)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener(noticesChangedEvent, onFocus)
     }
   }, [canConfirm, isAdminUser, userId, location.key])
 
