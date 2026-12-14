@@ -45,20 +45,23 @@ function mockApi() {
 }
 
 describe('ProfilePage', () => {
-  it('muestra la ficha compacta: grado arriba, formas del grado con avance y el resto plegado', async () => {
+  it('muestra la ficha: grado arriba, lo que estás aprendiendo con su avance, el currículum marcial y los datos plegados', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()
     render(<ProfilePage />)
 
     expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
     expect(screen.getByText('Cinta Naranja · Shaolin')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Formas de tu grado' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Lo que estás aprendiendo' })).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
     expect(screen.getByText('Taiji · opcional')).toBeTruthy()
-    // Wu Bu Quan sale en el grado (Sabida) y en «Formas que ya sabes»; Forma anterior solo en las sabidas.
+    // Wu Bu Quan sale en lo que aprendes (Sabida) y en el currículum marcial, que se ve sin desplegar,
+    // agrupado por estilo y con el de su grado primero.
     expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(2)
     expect(screen.getAllByText('Sabida')).toHaveLength(1)
-    expect(screen.getByText('Forma anterior').closest('details')?.open).toBe(false)
+    expect(screen.getByRole('heading', { name: 'Mi currículum marcial' })).toBeTruthy()
+    expect(screen.getAllByRole('region', { name: /^Currículum de/u }).map((region) => region.getAttribute('aria-label'))).toEqual(['Currículum de Shaolin', 'Currículum de Ving Tsun'])
+    expect(screen.getByText('Forma anterior').closest('details')).toBeNull()
     expect(screen.getByText('Estilo principal').closest('details')?.open).toBe(false)
     expect(screen.queryByText('Ana Sol')).toBeNull()
 
@@ -146,24 +149,48 @@ describe('ProfilePage', () => {
     expect(within(screen.getByRole('list', { name: 'Optativas' })).getByText('Abanico doble')).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Opcionales' })).getByText('Abanico')).toBeTruthy()
 
-    // Cinturón con petición pendiente: bloqueado, sin botón para elegir otra.
-    expect(screen.getByText('Pendiente de revisar')).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Elegir la optativa que hiciste' })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Elegir la optativa que hiciste' }))
+    // Recuadro de pendientes: la petición que espera y un botón por cinturón con huecos (el que tiene la
+    // petición está lleno, así que no sale).
+    const pending = screen.getByRole('region', { name: 'Tienes optativas por indicar' })
+    expect(within(pending).getByText('Pendiente de revisar')).toBeTruthy()
+    expect(within(pending).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cinta Blanca'])
+    await user.click(within(pending).getByRole('button', { name: 'Cinta Blanca' }))
     const picker = screen.getByRole('dialog', { name: 'Optativa de Cinta Blanca' })
     await user.click(within(picker).getByRole('radio', { name: /Forma anterior/u }))
+    // Pide confirmación con lo que va a pasar antes de enviar.
     await user.click(within(picker).getByRole('button', { name: 'Pedir' }))
+    expect(calls.some((call) => call.init?.method === 'POST')).toBe(false)
+    expect(within(picker).getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Indicar Forma anterior como la optativa que hiciste en Cinta Blanca?')
+    await user.click(within(picker).getByRole('button', { name: 'Sí, pedir' }))
     await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url.endsWith('/api/me/electives')
       && String(call.init.body) === JSON.stringify({ gradeId: 2, formId: 9 }))).toBe(true))
     expect(await screen.findByText('Petición enviada. La escuela revisará tu optativa de Cinta Blanca.')).toBeTruthy()
   })
 
-  it('sin optativas en ningún cinturón, Mi ficha se ve como siempre', async () => {
+  it('con el currículum de cinturones anteriores completo, el recuadro de pendientes no sale', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/electives')) {
+        return new Response(JSON.stringify([
+          { gradeId: 2, name: 'Cinta Blanca', beltColor: 'Blanco', order: 1, current: false, required: 1, electives: [
+            { formId: 9, name: 'Forma anterior', style: 'Ving Tsun', status: 'APROBADA', known: true, requestedOn: '2026-12-01', reviewedOn: '2026-12-02' },
+          ] },
+          { gradeId: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, current: true, required: 0, electives: [] },
+        ]), { status: 200 })
+      }
+      return new Response(JSON.stringify(profile(null)), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect(await screen.findByRole('heading', { name: 'Mi currículum marcial' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Tienes optativas por indicar' })).toBeNull()
+  })
+
+  it('sin optativas en ningún cinturón ni nada pendiente, no salen ni los bloques ni el recuadro de pendientes', async () => {
     mockApi()
     render(<ProfilePage />)
-    expect(await screen.findByRole('heading', { name: 'Formas de tu grado' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Lo que estás aprendiendo' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: /^Optativas/u })).toBeNull()
-    expect(screen.queryByText('Mis cinturones anteriores')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Tienes optativas por indicar' })).toBeNull()
   })
 
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {

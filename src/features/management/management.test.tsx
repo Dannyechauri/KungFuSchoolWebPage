@@ -144,6 +144,20 @@ describe('Gestión por tareas (C2)', () => {
     await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: '/api/calendar/courses/2', body: { visibilidad: 'NADIE' } }))
   })
 
+  it('con 3 o más peticiones de optativas, el recuadro sale plegado en una línea y se despliega con un toque', async () => {
+    mockApi((url, init) => (url === '/api/database/electives/pending' && !init?.method ? json(['Aina Puig', 'Biel Mas', 'Clara Prat'].map((student, index) => (
+      { studentId: index + 1, student, gradeId: 10, grade: 'Cinturón blanco', formId: 200 + index, form: `Forma ${index}`, style: 'Taiji', requestedOn: '2026-12-14' }
+    ))) : undefined))
+    const user = userEvent.setup()
+    renderAt('/gestion')
+    const section = await screen.findByRole('region', { name: /Peticiones de optativas · 3/u })
+    const toggle = within(section).getByRole('button', { expanded: false })
+    expect(toggle.textContent).toContain('Aina, Biel y 1 más')
+    expect(within(section).queryByRole('button', { name: /^Aceptar/u })).toBeNull()
+    await user.click(toggle)
+    expect(within(section).getAllByRole('button', { name: /^Aceptar/u })).toHaveLength(3)
+  })
+
   it('Salas: se activan o desactivan con un toque y avisa si aún tiene clases', async () => {
     const calls = mockApi((url, init) => (url === '/api/calendar/rooms/1' && init?.method === 'PATCH' ? json({ message: 'Tiene actividades futuras' }, 409) : undefined))
     const user = userEvent.setup()
@@ -202,7 +216,11 @@ describe('Gestión por tareas (C2)', () => {
     expect(within(forms).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tan Tuiobligatoria', 'Lian Bu Quanopcional'])
     await user.click(within(forms).getByRole('button', { name: 'Tan Tui: obligatoria. Cambiar' }))
     await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grado_forma/rows/10%2C100', body: { es_opcional: true } }))
+    // Quitar pide confirmación antes de llamar al servidor.
     await user.click(within(forms).getByRole('button', { name: 'Quitar Lian Bu Quan de Cinturón blanco' }))
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+    expect(screen.getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Quitar Lian Bu Quan de Cinturón blanco?')
+    await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
     await waitFor(() => expect(calls.find((call) => call.method === 'DELETE')?.url).toBe('/api/database/tables/grado_forma/rows/10%2C101'))
 
     // Solo formas de su estilo; las que ya tiene, marcadas y sin poder elegirse.
@@ -235,8 +253,13 @@ describe('Gestión por tareas (C2)', () => {
     await user.click(within(grades).getByRole('button', { name: /Cinturón blanco/u }))
     const counter = screen.getByRole('group', { name: 'Optativas que pide Cinturón blanco' })
     expect((within(counter).getByRole('button', { name: 'Una optativa menos en Cinturón blanco' }) as HTMLButtonElement).disabled).toBe(true)
+    // El − / + solo cambia el número en pantalla; se guarda una vez con «Aplicar».
     await user.click(within(counter).getByRole('button', { name: 'Una optativa más en Cinturón blanco' }))
-    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grados/rows/10', body: { formas_optativas: 1 } }))
+    await user.click(within(counter).getByRole('button', { name: 'Una optativa más en Cinturón blanco' }))
+    await user.click(within(counter).getByRole('button', { name: 'Una optativa menos en Cinturón blanco' }))
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+    await user.click(within(counter).getByRole('button', { name: 'Aplicar (0 → 1)' }))
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toEqual([expect.objectContaining({ url: '/api/database/tables/grados/rows/10', body: { formas_optativas: 1 } })]))
   })
 
   it('Gestión enseña las peticiones de optativas y el admin las acepta o rechaza', async () => {
@@ -248,9 +271,14 @@ describe('Gestión por tareas (C2)', () => {
     renderAt('/gestion')
     const section = await screen.findByRole('region', { name: 'Peticiones de optativas · 2' })
     expect(within(section).getByRole('link', { name: /Aina/u }).getAttribute('href')).toBe('/gestion/alumnos/1')
+    // Aceptar y rechazar piden confirmación con lo que va a pasar.
     await user.click(within(section).getByRole('button', { name: 'Aceptar Forma 24 para Aina' }))
+    expect(within(section).getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Aceptar Forma 24 como optativa de Aina en Cinturón blanco?')
+    expect(calls.some((call) => call.url.endsWith('/approve'))).toBe(false)
+    await user.click(within(section).getByRole('button', { name: 'Sí, aceptar' }))
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/database/students/1/electives/200/approve')).toBe(true))
-    await user.click(within(section).getByRole('button', { name: 'Rechazar Gong Li Quan de Biel' }))
+    await user.click(within(screen.getByRole('region', { name: /Peticiones de optativas/u })).getByRole('button', { name: 'Rechazar Gong Li Quan de Biel' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, rechazar' }))
     await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/database/students/2/electives/102')).toBe(true))
   })
 

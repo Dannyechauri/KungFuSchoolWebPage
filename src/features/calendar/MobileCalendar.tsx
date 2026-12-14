@@ -4,7 +4,7 @@ import type { CalendarEvent } from './calendarApi'
 import { entityKey } from './calendarApi'
 import { addDaysToKey, dateFromKey, formatCalendarDate, madridNowParts } from './calendarDate'
 import { dayEvents, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay, joinQuestion } from './calendarDisplay'
-import { ConfirmChoice } from './ConfirmChoice'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 
 // Piezas del calendario pensadas para el móvil (ticket B): tarjetas con tu estado o «Apuntarme»,
 // la lista por días sin días vacíos y el mes con puntos y las clases del día debajo.

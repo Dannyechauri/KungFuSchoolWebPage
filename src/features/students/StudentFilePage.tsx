@@ -25,10 +25,10 @@ import {
   type StyleRow,
 } from './studentsApi'
 import { groupByStyle } from './groupByStyle'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 import { ElectivePicker } from './ElectivePicker'
 import {
   approveElective,
-  approvedCount,
   assignElective,
   currentSlot,
   formatRequestDay,
@@ -36,12 +36,21 @@ import {
   getStudentElectiveCandidates,
   getStudentElectives,
   notifyNoticesChanged,
-  pendingCount,
   removeElective,
   type ElectiveSlot,
 } from './electivesApi'
 
-type KnownForm = { id_forma: string; fecha_aprendida: string; nombre: string; id_estilo: string; estilo: string }
+type KnownForm = {
+  id_forma: string
+  fecha_aprendida: string
+  nombre: string
+  id_estilo: string
+  estilo: string
+  /** Cinturón al que pertenece la forma (currículum marcial); null si no está en ningún currículo. */
+  cinturon_nombre?: string | null
+  cinturon_color?: string | null
+  cinturon_tipo?: 'obligatoria' | 'optativa' | 'opcional' | null
+}
 type LearningForm = { id_forma: string; porcentaje: number; fecha_actualizacion: string }
 type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
 
@@ -268,6 +277,8 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const [editing, setEditing] = useState(false)
   const [slots, setSlots] = useState<ElectiveSlot[]>([])
   const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
+  // Decisiones que un toque por error estropearía (aceptar, rechazar, quitar): se confirman en el sitio.
+  const [confirming, setConfirming] = useState<{ key: string; question: string; label: string; tone: 'join' | 'leave'; run: () => Promise<unknown>; message: string } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -311,8 +322,11 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const current = currentSlot(slots)
   const currentRequired = current?.required ?? 0
   const currentElectives = (current?.electives ?? []).filter((elective) => elective.status === 'APROBADA')
-  const pastSlots = slots.filter((slot) => !slot.current && (slot.required > 0 || slot.electives.length > 0))
-  const pendingRequests = pendingCount(slots)
+  // Optativas de cinturones superados todavía por completar (huecos libres o peticiones esperando). Es
+  // provisional, para quien entró con un cinturón alto: cuando no falta nada, el recuadro no sale.
+  const pastSlots = slots.filter((slot) => !slot.current && slot.required > 0)
+  const pendingSlots = pastSlots.filter((slot) => freeSlots(slot) > 0)
+  const waitingRequests = pastSlots.flatMap((slot) => slot.electives.filter((elective) => elective.status === 'PENDIENTE').map((elective) => ({ slot, elective })))
   const examReady = Boolean(nextGrade) && required.length + currentRequired > 0
     && required.every((row) => done(key(row.id_forma)))
     && currentElectives.length >= currentRequired
@@ -355,6 +369,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     setError(null)
     try {
       await action()
+      setConfirming(null)
       setNotice(message)
       notifyNoticesChanged()
       setVersion((value) => value + 1)
@@ -413,6 +428,49 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
       ) : null}
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
+      {pendingSlots.length || waitingRequests.length ? (
+        <section className="grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-electives-title">
+          <h2 id="pending-electives-title" className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Optativas de cinturones anteriores por completar</h2>
+          {waitingRequests.length ? (
+            <ul className="m-0 list-none divide-y divide-ink/10 p-0 text-sm" aria-label="Peticiones del alumno">
+              {waitingRequests.map(({ slot, elective }) => {
+                const confirmKey = `peticion-${elective.formId}`
+                return (
+                  <li key={elective.formId} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1">
+                      <strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style} · {slot.name}</span>
+                      <small className="block text-xs text-muted">Pedida el {formatRequestDay(elective.requestedOn)}</small>
+                    </span>
+                    {isAdmin && management ? (confirming?.key === confirmKey ? (
+                      <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
+                    ) : (
+                      <span className="flex gap-1.5">
+                        <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Aceptar ${elective.name} como optativa de ${student.nombre} en ${slot.name}? Quedará como sabida en su currículum.`, label: 'Sí, aceptar', tone: 'join', run: () => approveElective(studentId, elective.formId), message: `${elective.name} aceptada como optativa de ${slot.name}.` })}>Aceptar</button>
+                        <button className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-muted disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Rechazar la petición de ${student.nombre}? El hueco de ${slot.name} queda libre para que pida otra.`, label: 'Sí, rechazar', tone: 'leave', run: () => removeElective(studentId, elective.formId), message: `Petición de ${elective.name} rechazada: el hueco queda libre.` })}>Rechazar</button>
+                      </span>
+                    )) : <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+          {pendingSlots.length ? (
+            <div className="grid gap-1.5">
+              <p className="m-0 text-sm text-muted">Sin indicar: {pendingSlots.map((slot) => `${slot.name} (${freeSlots(slot)})`).join(', ')}.</p>
+              {isAdmin && management ? (
+                <div className="flex flex-wrap gap-2">
+                  {pendingSlots.map((slot) => (
+                    <button key={slot.gradeId} className="flex min-h-10 items-center gap-2 rounded-full border border-gold bg-white px-3.5 text-sm font-bold text-ink" type="button" onClick={() => { setNotice(null); setElectivePicker(slot) }}>
+                      <BeltMark color={slot.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />+ {slot.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <PanelCard className="px-4 pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3 lg:justify-start">
           <h2 className="m-0 text-lg font-bold text-ink">Formas de su grado</h2>
@@ -455,7 +513,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                               : progress ? <span className="rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
                                 : <span className="text-xs font-bold text-muted">Pendiente</span>}
                           {elective && isAdmin && management ? (
-                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} de sus optativas`} onClick={() => void electiveAction(`optativa-${formId}`, () => removeElective(studentId, Number(formId)), `${name} ya no es optativa de ${student.nombre}.`)}>
+                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} de sus optativas`} onClick={() => setConfirming({ key: `optativa-${formId}`, question: `¿Quitar ${name} de las optativas de ${student.nombre}? El hueco queda libre; si ya la sabía, la sigue sabiendo.`, label: 'Sí, quitar', tone: 'leave', run: () => removeElective(studentId, Number(formId)), message: `${name} ya no es optativa de ${student.nombre}.` })}>
                               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                             </button>
                           ) : null}
@@ -464,6 +522,11 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                       <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
                         {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
                       </div>
+                      {confirming?.key === `optativa-${formId}` ? (
+                        <div className="lg:col-span-full">
+                          <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
+                        </div>
+                      ) : null}
                       {isKnown ? <span className="hidden lg:block" /> : (
                         <details className="text-sm">
                           <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
@@ -486,55 +549,23 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           )
         })}
 
-        {pastSlots.length ? (
-          <Fold title="Cinturones anteriores" meta={pendingRequests ? `${pendingRequests} ${pendingRequests === 1 ? 'petición' : 'peticiones'}` : undefined} open={pendingRequests > 0 && isAdmin && management}>
-            <p className="m-0 mb-2 text-sm text-muted">Optativas que hizo en los cinturones que ya ha superado.</p>
-            {pastSlots.map((slot) => (
-              <div key={slot.gradeId} className="mb-3 last:mb-0">
-                <h3 className="m-0 flex items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-red-dark">
-                  <BeltMark color={slot.beltColor} className="size-3 ring-1 ring-ink/15" />
-                  {slot.name} · {approvedCount(slot)} de {slot.required}
-                </h3>
-                <ul className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm" aria-label={`Optativas de ${slot.name}`}>
-                  {slot.electives.map((elective) => (
-                    <li key={elective.formId} className="flex min-h-11 flex-wrap items-center gap-2 py-1.5">
-                      <span className="min-w-0 flex-1">
-                        <strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span>
-                        {elective.status === 'PENDIENTE' ? <small className="block text-xs font-bold text-red-dark">Pedida el {formatRequestDay(elective.requestedOn)}</small> : null}
-                      </span>
-                      {elective.status === 'APROBADA' ? <span className="text-xs font-bold text-muted" aria-label="Aceptada">✓</span> : null}
-                      {isAdmin && management && elective.status === 'PENDIENTE' ? (
-                        <span className="flex gap-1.5">
-                          <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => approveElective(studentId, elective.formId), `${elective.name} aceptada como optativa de ${slot.name}.`)}>Aceptar</button>
-                          <button className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-muted disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => removeElective(studentId, elective.formId), `Petición de ${elective.name} rechazada: el hueco queda libre.`)}>Rechazar</button>
-                        </span>
-                      ) : null}
-                      {isAdmin && management && elective.status === 'APROBADA' ? (
-                        <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${elective.name} de las optativas de ${slot.name}`} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => removeElective(studentId, elective.formId), `${elective.name} ya no es optativa de ${slot.name}.`)}>
-                          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                        </button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-                {!slot.electives.length ? <p className="m-0 text-sm text-muted">Sin optativas todavía.</p> : null}
-                {freeSlots(slot) > 0 && isAdmin && management ? (
-                  <button className="mt-1 min-h-10 w-fit text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setElectivePicker(slot) }}>+ Añadir optativa de {slot.name}</button>
-                ) : null}
-              </div>
-            ))}
-          </Fold>
-        ) : null}
 
-        <Fold title="Ya sabe" meta={String(known.length)}>
+
+        <Fold title="Currículum marcial" meta={String(known.length)}>
           {isAdmin ? <button className="mb-3 min-h-10 rounded-full border border-line bg-white px-4 text-sm font-bold text-red-dark" type="button" onClick={() => setPickerOpen(true)}>+ Añadir formas sabidas</button> : null}
           {known.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : knownGroups.map(([styleName, forms]) => (
             <div key={styleName} className="mb-3 last:mb-0">
               <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
               <ul className="m-0 mt-1 list-none p-0 text-sm">
                 {forms.map((form) => (
-                  <li key={key(form.id_forma)} className="flex items-baseline justify-between gap-3 py-1 lg:justify-start lg:gap-6">
-                    <span className="text-ink lg:w-72">{form.nombre}</span>
+                  <li key={key(form.id_forma)} className="flex items-center justify-between gap-3 py-1 lg:justify-start lg:gap-6">
+                    <span className="flex min-w-0 items-center gap-2 lg:w-96">
+                      <BeltMark color={form.cinturon_color} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                      <span className="min-w-0">
+                        <span className="block text-ink">{form.nombre}</span>
+                        {form.cinturon_nombre ? <span className="block text-xs text-muted">{form.cinturon_nombre} · {form.cinturon_tipo}</span> : null}
+                      </span>
+                    </span>
                     <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
                   </li>
                 ))}
@@ -570,6 +601,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           title={`Optativa de ${electivePicker.name}`}
           intro={electivePicker.current ? `Optativa del cinturón actual de ${student.nombre}. Contará para su examen.` : `Optativa que hizo ${student.nombre} en ${electivePicker.name}. Quedará como sabida.`}
           actionLabel="Elegir optativa"
+          confirmQuestion={(formName) => electivePicker.current ? `¿Poner ${formName} como optativa de ${student.nombre} en ${electivePicker.name}? Contará para su examen.` : `¿Poner ${formName} como la optativa que hizo ${student.nombre} en ${electivePicker.name}? Quedará como sabida en su currículum.`}
           knownLabel="Ya las sabe"
           preferredStyle={styleById.get(studentStyleId)}
           loadCandidates={() => getStudentElectiveCandidates(studentId, electivePicker.gradeId)}

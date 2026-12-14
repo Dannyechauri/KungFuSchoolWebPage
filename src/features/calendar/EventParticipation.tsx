@@ -11,7 +11,7 @@ import {
 import { calendarErrorMessage } from './calendarErrors'
 import { formatCalendarDate } from './calendarDate'
 import { joinQuestion, leaveQuestion } from './calendarDisplay'
-import { ConfirmChoice } from './ConfirmChoice'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 
 const buttonClass = 'min-h-10 rounded-full px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50'
 const roleLabels: Record<ParticipationRole, string> = { ALUMNO: 'alumno', INSTRUCTOR: 'instructor' }
