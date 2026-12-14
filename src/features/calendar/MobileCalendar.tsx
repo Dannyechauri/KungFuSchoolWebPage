@@ -74,7 +74,7 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
         </span>
         <strong className={`block truncate text-sm text-ink ${event.activo ? '' : 'line-through'}`}>{event.curso_nombre}</strong>
         <span className="block truncate text-xs text-muted">
-          {eventRoom(event)}{teaches ? '' : ` · ${event.instructor_nombre}`}
+          {event.restringida ? '' : <>{eventRoom(event)}{teaches ? '' : ` · ${event.instructor_nombre}`}</>}
           {event.activo && event.estado_instructor === 'PENDIENTE' ? ' · pendiente del instructor' : ''}
         </span>
       </button>

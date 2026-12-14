@@ -125,6 +125,25 @@ describe('Gestión por tareas (C2)', () => {
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/calendar/courses', body: { nombre: 'Taller de abanico', tema: 'Armas', descripcion: null, tipo_curso: 'CURSO_ESPECIAL' } })
   })
 
+  it('Cursos: el admin elige quién ve cada curso y la lista lo marca si no es para todos', async () => {
+    const calls = mockApi((url, init) => (url === '/api/calendar/courses' && !init?.method ? json([
+      { id_curso: 1, nombre: 'Clase diaria · tarde', tema: 'Kung fu', descripcion: null, tipo_curso: 'HABITUAL', visibilidad: 'WUSHU' },
+      { id_curso: 2, nombre: 'Clase diaria · mañana', tema: 'Kung fu', descripcion: null, tipo_curso: 'HABITUAL', visibilidad: 'TODOS' },
+    ]) : undefined))
+    const user = userEvent.setup()
+    renderAt('/gestion/cursos')
+    const list = await screen.findByRole('list', { name: 'Lista de cursos' })
+    expect(within(list).getByRole('button', { name: /tarde/u }).textContent).toContain('Solo wushu')
+    expect(within(list).getByRole('button', { name: /mañana/u }).textContent).not.toContain('Todos')
+
+    await user.click(within(list).getByRole('button', { name: /mañana/u }))
+    const sheet = screen.getByRole('dialog', { name: 'Clase diaria · mañana' })
+    expect((within(sheet).getByLabelText(/Quién lo ve/u) as HTMLSelectElement).value).toBe('TODOS')
+    await user.selectOptions(within(sheet).getByLabelText(/Quién lo ve/u), 'NADIE')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: '/api/calendar/courses/2', body: { visibilidad: 'NADIE' } }))
+  })
+
   it('Salas: se activan o desactivan con un toque y avisa si aún tiene clases', async () => {
     const calls = mockApi((url, init) => (url === '/api/calendar/rooms/1' && init?.method === 'PATCH' ? json({ message: 'Tiene actividades futuras' }, 409) : undefined))
     const user = userEvent.setup()

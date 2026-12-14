@@ -236,9 +236,12 @@ export function TodayPage() {
     return () => document.removeEventListener('keydown', close)
   }, [shownDetail])
   function openInCalendar(event: CalendarEvent) {
+    // Una clase restringida solo enseña título y hora: no tiene detalle que abrir.
+    if (event.restringida) return
     navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
   }
   function openDetail(event: CalendarEvent) {
+    if (event.restringida) return
     setDetail(event)
   }
 
@@ -503,7 +506,7 @@ export function TodayPage() {
                   <span className="text-sm font-bold text-ink tabular-nums">{timeFormatter.format(new Date(event.fecha_hora))}</span>
                   <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
-                    <small className="block truncate text-xs text-muted">{[event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, event.instructor_nombre].filter(Boolean).join(' · ')}</small>
+                    <small className="block truncate text-xs text-muted">{event.restringida ? '' : [event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, event.instructor_nombre].filter(Boolean).join(' · ')}</small>
                   </button>
                   <span className="justify-self-end">{attendance(event, true)}</span>
                 </li>
@@ -557,7 +560,7 @@ export function TodayPage() {
                   <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block text-xs text-muted">
-                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
+                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : event.restringida ? '' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
                     </small>
                   </button>
                   {askSeriesFor === entityKey(event.id_curso_agendado) || confirmAction?.key === entityKey(event.id_curso_agendado) ? (

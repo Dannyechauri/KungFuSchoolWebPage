@@ -8,6 +8,8 @@ export type CalendarCourse = {
   tema: string
   descripcion: string | null
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
+  /** Quién ve completo el curso; solo llega al admin. */
+  visibilidad?: CourseVisibility
 }
 
 export type CalendarInstructor = {
@@ -79,7 +81,13 @@ export type CalendarEvent = {
   mi_participacion: { rol: ParticipationRole; serie: boolean } | null
   /** Si el usuario se ha apuntado alguna vez a esta serie (entera o a alguna fecha). */
   serie_conocida?: boolean
+  /** Clase que esta cuenta no puede ver completa: solo llegan el título y la hora (sin instructor ni sala). */
+  restringida?: boolean
+  /** Quién ve completo el curso; solo llega al admin. */
+  visibilidad?: CourseVisibility
 }
+
+export type CourseVisibility = 'TODOS' | 'WUSHU' | 'NO_WUSHU' | 'NADIE'
 
 export type ParticipationRole = 'ALUMNO' | 'INSTRUCTOR'
 export type ParticipationScope = 'occurrence' | 'series'
@@ -141,6 +149,15 @@ export type CoursePayload = {
   tema: string
   descripcion: string | null
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
+  visibilidad?: CourseVisibility
+}
+
+/** Textos de la visibilidad de un curso (solo los ve el admin en Gestión). */
+export const courseVisibilityLabels: Record<CourseVisibility, string> = {
+  TODOS: 'Todos',
+  WUSHU: 'Solo wushu',
+  NO_WUSHU: 'Solo no wushu',
+  NADIE: 'Nadie (solo título y hora)',
 }
 
 export const entityKey = (id: EntityId) => String(id)

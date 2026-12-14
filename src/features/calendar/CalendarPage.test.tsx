@@ -599,6 +599,37 @@ describe('CalendarPage', () => {
     expect(await names()).toEqual(['Ver La doy yo'])
   })
 
+  it('una clase restringida (visibilidad del curso) sale con título y hora, sin instructor ni sala, y no abre detalle', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([
+          { ...weekEvent(day, 1, 'Clase abierta', 18, false), sala_nombre: 'Sala Tatami' },
+          { ...weekEvent(day, 2, 'Clase reservada', 19, false), restringida: true, instructor_nombre: null, id_instructor: null, curso_tema: null, sala_nombre: null },
+        ])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('USER')
+
+    const reserved = await screen.findByRole('button', { name: /^Ver Clase reservada/u }, { timeout: 3000 })
+    const reservedCard = reserved.closest('article')!
+    expect(reservedCard.textContent).toContain('Clase reservada')
+    expect(reservedCard.textContent).toContain('19:00')
+    expect(reservedCard.textContent).not.toMatch(/Instructor|null|Sin sala/u)
+    expect(screen.getByRole('button', { name: /^Ver Clase abierta/u }).closest('article')!.textContent).toContain('Instructor 2')
+
+    await user.click(reserved)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Ver Clase abierta/u }))
+    expect(screen.getByRole('dialog', { name: 'Clase abierta' })).toBeTruthy()
+  })
+
   it('una actividad de varios días se dibuja en las horas de cada día, con el título en cada parte', async () => {
     vi.stubGlobal('innerWidth', 1280)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
