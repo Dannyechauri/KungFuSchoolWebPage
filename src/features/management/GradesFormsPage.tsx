@@ -14,6 +14,7 @@ import {
   getStyles,
   key,
   removeGradeForm,
+  setGradeElectives,
   setGradeFormOptional,
   type FormRow,
   type GradeFormRow,
@@ -201,6 +202,7 @@ export function GradesFormsPage() {
                 const gradeId = key(grade.id_grado)
                 const rows = rowsOf(gradeId).sort((a, b) => Number(a.es_opcional) - Number(b.es_opcional) || (formById.get(key(a.id_forma))?.nombre ?? '').localeCompare(formById.get(key(b.id_forma))?.nombre ?? '', 'es'))
                 const optional = rows.filter((row) => row.es_opcional).length
+                const electives = Number(grade.formas_optativas ?? 0)
                 const open = openGrade === gradeId
                 return (
                   <li key={gradeId}>
@@ -208,7 +210,7 @@ export function GradesFormsPage() {
                       <BeltMark color={grade.color_cinturon} className="size-4 ring-1 ring-ink/15" />
                       <span className="min-w-0 flex-1 lg:contents">
                         <strong className="block truncate text-sm text-ink">{grade.nombre}</strong>
-                        <small className="block text-xs text-muted">{rows.length} {rows.length === 1 ? 'forma' : 'formas'}{optional ? ` · ${optional} ${optional === 1 ? 'opcional' : 'opcionales'}` : ''}</small>
+                        <small className="block text-xs text-muted">{rows.length} {rows.length === 1 ? 'forma' : 'formas'}{optional ? ` · ${optional} ${optional === 1 ? 'opcional' : 'opcionales'}` : ''}{electives ? ` · ${electives} ${electives === 1 ? 'optativa' : 'optativas'}` : ''}</small>
                       </span>
                       <span className={`text-xl leading-none text-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true">›</span>
                     </button>
@@ -235,6 +237,15 @@ export function GradesFormsPage() {
                           </ul>
                         ) : <p className="m-0 text-sm text-muted">Este grado todavía no tiene formas.</p>}
                         <button className="min-h-10 w-fit text-sm font-bold text-red-dark" type="button" onClick={() => setSheet('add')}>+ Añadir formas</button>
+                        <div className="mt-1 flex min-h-12 items-center gap-3 border-t border-line pt-2" role="group" aria-label={`Optativas que pide ${grade.nombre}`}>
+                          <span className="min-w-0 flex-1 text-sm text-ink">
+                            <strong className="block">Optativas que pide este cinturón</strong>
+                            <small className="block text-xs text-muted">Cada alumno tiene las suyas. Con 0 no se piden.</small>
+                          </span>
+                          <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-ink disabled:opacity-40" type="button" disabled={busy !== null || electives <= 0} aria-label={`Una optativa menos en ${grade.nombre}`} onClick={() => void run(`${gradeId}-optativas`, () => setGradeElectives(gradeId, electives - 1))}>−</button>
+                          <output className="w-6 text-center text-lg font-bold tabular-nums text-ink" aria-live="polite">{electives}</output>
+                          <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-ink disabled:opacity-40" type="button" disabled={busy !== null || electives >= 10} aria-label={`Una optativa más en ${grade.nombre}`} onClick={() => void run(`${gradeId}-optativas`, () => setGradeElectives(gradeId, electives + 1))}>+</button>
+                        </div>
                       </div>
                     ) : null}
                   </li>

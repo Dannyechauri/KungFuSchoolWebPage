@@ -203,6 +203,38 @@ describe('Gestión por tareas (C2)', () => {
     await waitFor(() => expect(calls.find((call) => call.url === '/api/database/tables/formas/rows')).toMatchObject({ method: 'POST', body: { id_estilo: '2', nombre: 'Forma 42', descripcion: null } }))
   })
 
+  it('Grados y formas: el admin fija cuántas optativas pide cada cinturón (0 a 10)', async () => {
+    const calls = mockApi((url) => (url.startsWith('/api/database/tables/grados/') ? json([
+      { id_grado: 10, nombre: 'Cinturón blanco', color_cinturon: 'Blanco', id_estilo: 1, orden_grado: 1, formas_optativas: 0 },
+      { id_grado: 11, nombre: 'Cinturón amarillo', color_cinturon: 'Amarillo', id_estilo: 1, orden_grado: 2, formas_optativas: 2 },
+    ]) : undefined))
+    const user = userEvent.setup()
+    renderAt('/gestion/grados')
+    const grades = await screen.findByRole('list', { name: 'Grados de Shaolin Norte' })
+    expect(within(grades).getByRole('button', { name: /Cinturón amarillo/u }).textContent).toContain('2 optativas')
+
+    await user.click(within(grades).getByRole('button', { name: /Cinturón blanco/u }))
+    const counter = screen.getByRole('group', { name: 'Optativas que pide Cinturón blanco' })
+    expect((within(counter).getByRole('button', { name: 'Una optativa menos en Cinturón blanco' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(counter).getByRole('button', { name: 'Una optativa más en Cinturón blanco' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grados/rows/10', body: { formas_optativas: 1 } }))
+  })
+
+  it('Gestión enseña las peticiones de optativas y el admin las acepta o rechaza', async () => {
+    const calls = mockApi((url, init) => (url === '/api/database/electives/pending' && (!init?.method || init.method === 'GET') ? json([
+      { studentId: 1, student: 'Aina', gradeId: 10, grade: 'Cinturón blanco', formId: 200, form: 'Forma 24', style: 'Taiji', requestedOn: '2026-12-14' },
+      { studentId: 2, student: 'Biel', gradeId: 10, grade: 'Cinturón blanco', formId: 102, form: 'Gong Li Quan', style: 'Shaolin Norte', requestedOn: '2026-12-13' },
+    ]) : undefined))
+    const user = userEvent.setup()
+    renderAt('/gestion')
+    const section = await screen.findByRole('region', { name: 'Peticiones de optativas · 2' })
+    expect(within(section).getByRole('link', { name: /Aina/u }).getAttribute('href')).toBe('/gestion/alumnos/1')
+    await user.click(within(section).getByRole('button', { name: 'Aceptar Forma 24 para Aina' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/database/students/1/electives/200/approve')).toBe(true))
+    await user.click(within(section).getByRole('button', { name: 'Rechazar Gong Li Quan de Biel' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/database/students/2/electives/102')).toBe(true))
+  })
+
   it('con varios listos para examen, el apartado sale plegado y se despliega con un toque', async () => {
     mockApi((url) => url === '/api/database/students/exam-ready' ? json(['Aina Puig', 'Biel Navarro', 'Clara Prat'].map((alumno, index) => ({ id_alumno: String(index + 1), alumno, grado: 'Cinturón blanco', id_grado_siguiente: '2', grado_siguiente: 'Cinturón amarillo', formas: 3 }))) : undefined)
     const user = userEvent.setup()

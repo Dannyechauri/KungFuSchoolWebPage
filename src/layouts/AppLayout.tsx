@@ -9,6 +9,7 @@ import { SettingsSheet } from '../features/settings/SettingsSheet'
 import { AbacusIcon, ActivitiesIcon, BaguaIcon, BeltIcon, CalendarIcon, EncyclopediaIcon, SettingsIcon, StudentsIcon } from '../components/WushuIcons'
 import { features } from '../config/features'
 import { useScrollMemory } from './useScrollMemory'
+import { noticesChangedEvent } from '../features/students/electivesApi'
 
 // Menú de cinco por perfil con símbolos de inspiración wushu (ticket C3); el bagua en el centro.
 type NavigationItem = { to: string; label: string; Icon: ComponentType<{ className?: string }> }
@@ -31,8 +32,10 @@ export function AppLayout() {
   const [pendingConfirmations, setPendingConfirmations] = useState(0)
   const [pendingCancellationNotices, setPendingCancellationNotices] = useState(0)
   const [pendingEventNotices, setPendingEventNotices] = useState(0)
+  const [pendingElectiveRequests, setPendingElectiveRequests] = useState(0)
   const [pendingPromotionNotices, setPendingPromotionNotices] = useState(0)
   const canConfirm = user?.role === 'USER' || user?.role === 'INSTRUCTOR'
+  const isAdminUser = user?.role === 'ADMIN'
   const userId = user?.userId
   // Ajustes: en el móvil, la rueda de arriba a la derecha; en el ordenador, la tarjeta de abajo del menú.
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -73,17 +76,20 @@ export function AppLayout() {
     async function refreshPendingConfirmations() {
       const requestId = ++latestRequest
       try {
-        const [pending, cancellationNotices, promotionNotices, eventNotices] = await Promise.all([
+        const [pending, cancellationNotices, promotionNotices, eventNotices, electiveRequests] = await Promise.all([
           canConfirm && features.performance ? apiRequest<{ id: number }[]>('/api/performance/confirmations/pending', { signal: controller.signal }) : [],
           canConfirm ? apiRequest<{ id_aviso: number }[]>('/api/calendar/cancellation-notifications', { signal: controller.signal }) : [],
           canConfirm ? apiRequest<{ id_aviso: string }[]>('/api/me/promotions', { signal: controller.signal }) : [],
           apiRequest<{ requests: unknown[]; responses: unknown[] }>('/api/calendar/event-notifications', { signal: controller.signal }),
+          // Peticiones de optativas que esperan al admin (número en Gestión). Si fallan, no se muestra.
+          isAdminUser ? apiRequest<unknown[]>('/api/database/electives/pending', { signal: controller.signal }).catch(() => []) : [],
         ])
         if (!controller.signal.aborted && requestId === latestRequest) {
           setPendingConfirmations(pending.length)
           setPendingCancellationNotices(cancellationNotices.length)
           setPendingPromotionNotices(promotionNotices.length)
           setPendingEventNotices(eventNotices.requests.length + eventNotices.responses.length)
+          setPendingElectiveRequests(Array.isArray(electiveRequests) ? electiveRequests.length : 0)
         }
       } catch {
         return
@@ -93,12 +99,14 @@ export function AppLayout() {
     const interval = window.setInterval(() => void refreshPendingConfirmations(), 30_000)
     const onFocus = () => { void refreshPendingConfirmations() }
     window.addEventListener('focus', onFocus)
+    window.addEventListener(noticesChangedEvent, onFocus)
     return () => {
       controller.abort()
       window.clearInterval(interval)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener(noticesChangedEvent, onFocus)
     }
-  }, [canConfirm, userId, location.key])
+  }, [canConfirm, isAdminUser, userId, location.key])
 
   const hasPendingConfirmations = features.performance && canConfirm && pendingConfirmations > 0
   const pendingCalendarNotices = (canConfirm ? pendingCancellationNotices : 0) + pendingEventNotices
@@ -124,10 +132,12 @@ export function AppLayout() {
     item === navigationItems.performance && hasPendingConfirmations ? pendingConfirmations
       : item === navigationItems.calendar && hasPendingCancellationNotices ? pendingCalendarNotices
         : (item === navigationItems.profile || (isInstructor && item === navigationItems.students)) && hasPendingPromotionNotices ? pendingPromotionNotices
-          : 0
+          : item === navigationItems.management && isAdminUser ? pendingElectiveRequests
+            : 0
   const noticeLabel = (item: (typeof items)[number], count: number) =>
     item === navigationItems.performance ? `${count} ${count === 1 ? 'actividad pendiente' : 'actividades pendientes'} de confirmar o rechazar`
       : item === navigationItems.calendar ? `${count} ${count === 1 ? 'aviso de calendario pendiente' : 'avisos de calendario pendientes'}`
+        : item === navigationItems.management ? `${count} ${count === 1 ? 'petición de optativa pendiente' : 'peticiones de optativas pendientes'}`
         : `${count} ${count === 1 ? 'aviso de ascenso pendiente' : 'avisos de ascenso pendientes'}`
 
   // Móvil: cabecera fija arriba, menú fijo abajo y solo el contenido se desplaza.

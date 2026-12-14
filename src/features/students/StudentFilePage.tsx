@@ -25,6 +25,21 @@ import {
   type StyleRow,
 } from './studentsApi'
 import { groupByStyle } from './groupByStyle'
+import { ElectivePicker } from './ElectivePicker'
+import {
+  approveElective,
+  approvedCount,
+  assignElective,
+  currentSlot,
+  formatRequestDay,
+  freeSlots,
+  getStudentElectiveCandidates,
+  getStudentElectives,
+  notifyNoticesChanged,
+  pendingCount,
+  removeElective,
+  type ElectiveSlot,
+} from './electivesApi'
 
 type KnownForm = { id_forma: string; fecha_aprendida: string; nombre: string; id_estilo: string; estilo: string }
 type LearningForm = { id_forma: string; porcentaje: number; fecha_actualizacion: string }
@@ -251,6 +266,8 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const [version, setVersion] = useState(0)
   const [dataVersion, setDataVersion] = useState(0)
   const [editing, setEditing] = useState(false)
+  const [slots, setSlots] = useState<ElectiveSlot[]>([])
+  const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
 
   useEffect(() => {
     let active = true
@@ -265,8 +282,10 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     Promise.all([
       apiRequest<KnownForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms`),
       apiRequest<LearningForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms`),
+      // Las optativas no deben impedir ver la ficha si fallan.
+      getStudentElectives(studentId).catch(() => [] as ElectiveSlot[]),
     ])
-      .then(([loadedKnown, loadedLearning]) => { if (active) { setKnown(loadedKnown); setLearning(loadedLearning) } })
+      .then(([loadedKnown, loadedLearning, loadedSlots]) => { if (active) { setKnown(loadedKnown); setLearning(loadedLearning); setSlots(Array.isArray(loadedSlots) ? loadedSlots : []) } })
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
     return () => { active = false }
   }, [studentId, version])
@@ -288,7 +307,16 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const nextGrade = grade ? (data?.grades ?? [])
     .filter((row) => key(row.id_estilo) === key(grade.id_estilo) && (row.orden_grado ?? 0) > (grade.orden_grado ?? 0))
     .sort((x, y) => (x.orden_grado ?? 0) - (y.orden_grado ?? 0))[0] : undefined
-  const examReady = Boolean(nextGrade) && required.length > 0 && required.every((row) => done(key(row.id_forma)))
+  // Optativas del cinturón actual: cuántas pide y las aprobadas (cuentan para el examen como las obligatorias).
+  const current = currentSlot(slots)
+  const currentRequired = current?.required ?? 0
+  const currentElectives = (current?.electives ?? []).filter((elective) => elective.status === 'APROBADA')
+  const pastSlots = slots.filter((slot) => !slot.current && (slot.required > 0 || slot.electives.length > 0))
+  const pendingRequests = pendingCount(slots)
+  const examReady = Boolean(nextGrade) && required.length + currentRequired > 0
+    && required.every((row) => done(key(row.id_forma)))
+    && currentElectives.length >= currentRequired
+    && currentElectives.every((elective) => done(String(elective.formId)))
   const [confirmPromotion, setConfirmPromotion] = useState(false)
 
   async function promote() {
@@ -321,6 +349,22 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     }
   }
 
+  async function electiveAction(busyKey: string, action: () => Promise<unknown>, message: string) {
+    setBusyForm(busyKey)
+    setNotice(null)
+    setError(null)
+    try {
+      await action()
+      setNotice(message)
+      notifyNoticesChanged()
+      setVersion((value) => value + 1)
+    } catch (actionError) {
+      setError(calendarErrorMessage(actionError))
+    } finally {
+      setBusyForm(null)
+    }
+  }
+
   // Al lado de la lista (ordenador) no hace falta «Volver».
   const backButton = embedded ? null : <BackLink to={base} label="Volver a Alumnos" />
 
@@ -329,7 +373,6 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   if (!student) return <section className="grid gap-3"><p className="m-0 text-muted">No se encontró este alumno.</p>{backButton}</section>
 
   const knownGroups = groupByStyle(known, (form) => form.estilo, styleById.get(studentStyleId))
-  const gradeGroups = groupByStyle(gradeFormRows, (row) => styleById.get(key(formById.get(key(row.id_forma))?.id_estilo)) ?? 'Sin estilo', styleById.get(studentStyleId))
 
   return (
     <section className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${embedded ? '' : 'mx-auto max-w-2xl pb-20 lg:mx-0 lg:pb-0'}`}>
@@ -376,51 +419,112 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           {required.length ? <span className="text-sm font-bold text-muted">{knownRequired} de {required.length} obligatorias</span> : null}
         </div>
         {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((knownRequired / required.length) * 100)}%` }} /></div> : null}
-        {gradeFormRows.length ? <TableHead className="mt-4" columns={['Forma', 'Estilo', 'Estado', 'Avance', '']} template={FORM_COLUMNS} /> : null}
-        {gradeFormRows.length === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : gradeGroups.map(([styleName, rows]) => (
-          <div key={styleName}>
-            {gradeGroups.length > 1 ? <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark lg:hidden">{styleName}</h3> : null}
-            <ul className="m-0 list-none divide-y divide-line border-b border-line p-0 last:border-b-0 lg:border-b">
-              {rows.map((row) => {
-                const formId = key(row.id_forma)
-                const form = formById.get(formId)
-                const progress = learningById.get(formId)
-                const isKnown = knownIds.has(formId)
-                const full = !isKnown && progress?.porcentaje === 100
-                return (
-                  <li key={formId} className={`grid gap-2 py-3 ${tableRowClass}`} style={tableColumns(FORM_COLUMNS)}>
-                    <div className="flex items-center justify-between gap-3 lg:contents">
-                      <div className="min-w-0">
-                        <strong className="block text-ink">{form?.nombre ?? `Forma ${formId}`}</strong>
-                        {row.es_opcional ? <span className="block text-xs text-muted">opcional</span> : null}
-                      </div>
-                      <span className="hidden text-sm text-muted lg:block">{styleName}</span>
-                      <span className="shrink-0 lg:justify-self-start">
-                        {isKnown ? <span className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
-                          : full ? <span className="rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
-                            : progress ? <span className="rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
-                              : <span className="text-xs font-bold text-muted">Pendiente</span>}
-                      </span>
-                    </div>
-                    <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
-                      {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
-                    </div>
-                    {isKnown ? <span className="hidden lg:block" /> : (
-                      <details className="text-sm">
-                        <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
-                        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Avance en ${form?.nombre ?? 'la forma'}`}>
-                          {[0, 25, 50, 75, 100].map((value) => (
-                            <button key={value} className={`min-h-9 rounded-full border px-3 text-xs font-bold tabular-nums ${progress?.porcentaje === value ? 'border-ink bg-ink text-cream' : 'border-line bg-white text-ink'}`} type="button" disabled={busyForm !== null} onClick={() => void saveProgress(formId, value)}>{value}%</button>
-                          ))}
+        {gradeFormRows.length || currentElectives.length ? <TableHead className="mt-4" columns={['Forma', 'Estilo', 'Estado', 'Avance', '']} template={FORM_COLUMNS} /> : null}
+        {gradeFormRows.length === 0 && currentRequired === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : null}
+        {/* Tres bloques: obligatorias, optativas (si el cinturón pide alguna) y opcionales. */}
+        {[
+          { title: 'Obligatorias', meta: required.length ? `${knownRequired} de ${required.length}` : '', rows: required.map((row) => ({ formId: key(row.id_forma), elective: false })) },
+          { title: 'Optativas', meta: currentRequired ? `${currentElectives.length} de ${currentRequired}` : '', rows: currentElectives.map((elective) => ({ formId: String(elective.formId), elective: true })) },
+          { title: 'Opcionales', meta: '', rows: gradeFormRows.filter((row) => row.es_opcional).map((row) => ({ formId: key(row.id_forma), elective: false })) },
+        ].map((block) => {
+          const isElectives = block.title === 'Optativas'
+          if (!block.rows.length && !(isElectives && currentRequired > 0)) return null
+          return (
+            <div key={block.title}>
+              <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{block.title}{block.meta ? ` · ${block.meta}` : ''}</h3>
+              <ul className="m-0 list-none divide-y divide-line border-b border-line p-0 last:border-b-0 lg:border-b" aria-label={`${block.title} de su grado`}>
+                {block.rows.map(({ formId, elective }) => {
+                  const form = formById.get(formId)
+                  const electiveInfo = elective ? currentElectives.find((item) => String(item.formId) === formId) : undefined
+                  const name = form?.nombre ?? electiveInfo?.name ?? `Forma ${formId}`
+                  const styleName = styleById.get(key(form?.id_estilo)) ?? electiveInfo?.style ?? ''
+                  const progress = learningById.get(formId)
+                  const isKnown = knownIds.has(formId)
+                  const full = !isKnown && progress?.porcentaje === 100
+                  return (
+                    <li key={formId} className={`grid gap-2 py-3 ${tableRowClass}`} style={tableColumns(FORM_COLUMNS)}>
+                      <div className="flex items-center justify-between gap-3 lg:contents">
+                        <div className="min-w-0">
+                          <strong className="block text-ink">{name}</strong>
+                          {styleName && styleName !== styleById.get(studentStyleId) ? <span className="block text-xs text-muted lg:hidden">{styleName}</span> : null}
                         </div>
-                      </details>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
+                        <span className="hidden text-sm text-muted lg:block">{styleName}</span>
+                        <span className="flex shrink-0 items-center gap-1 lg:justify-self-start">
+                          {isKnown ? <span className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Sabida</span>
+                            : full ? <span className="rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
+                              : progress ? <span className="rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
+                                : <span className="text-xs font-bold text-muted">Pendiente</span>}
+                          {elective && isAdmin && management ? (
+                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} de sus optativas`} onClick={() => void electiveAction(`optativa-${formId}`, () => removeElective(studentId, Number(formId)), `${name} ya no es optativa de ${student.nombre}.`)}>
+                              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                          ) : null}
+                        </span>
+                      </div>
+                      <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
+                        {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
+                      </div>
+                      {isKnown ? <span className="hidden lg:block" /> : (
+                        <details className="text-sm">
+                          <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
+                          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Avance en ${name}`}>
+                            {[0, 25, 50, 75, 100].map((value) => (
+                              <button key={value} className={`min-h-9 rounded-full border px-3 text-xs font-bold tabular-nums ${progress?.porcentaje === value ? 'border-ink bg-ink text-cream' : 'border-line bg-white text-ink'}`} type="button" disabled={busyForm !== null} onClick={() => void saveProgress(formId, value)}>{value}%</button>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              {isElectives && !block.rows.length ? <p className="m-0 py-2 text-sm text-muted">Todavía no tiene optativas elegidas.</p> : null}
+              {isElectives && current && freeSlots(current) > 0 && isAdmin && management ? (
+                <button className="mt-1 min-h-10 w-fit text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setElectivePicker(current) }}>+ Elegir optativa</button>
+              ) : null}
+            </div>
+          )
+        })}
+
+        {pastSlots.length ? (
+          <Fold title="Cinturones anteriores" meta={pendingRequests ? `${pendingRequests} ${pendingRequests === 1 ? 'petición' : 'peticiones'}` : undefined} open={pendingRequests > 0 && isAdmin && management}>
+            <p className="m-0 mb-2 text-sm text-muted">Optativas que hizo en los cinturones que ya ha superado.</p>
+            {pastSlots.map((slot) => (
+              <div key={slot.gradeId} className="mb-3 last:mb-0">
+                <h3 className="m-0 flex items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-red-dark">
+                  <BeltMark color={slot.beltColor} className="size-3 ring-1 ring-ink/15" />
+                  {slot.name} · {approvedCount(slot)} de {slot.required}
+                </h3>
+                <ul className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm" aria-label={`Optativas de ${slot.name}`}>
+                  {slot.electives.map((elective) => (
+                    <li key={elective.formId} className="flex min-h-11 flex-wrap items-center gap-2 py-1.5">
+                      <span className="min-w-0 flex-1">
+                        <strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span>
+                        {elective.status === 'PENDIENTE' ? <small className="block text-xs font-bold text-red-dark">Pedida el {formatRequestDay(elective.requestedOn)}</small> : null}
+                      </span>
+                      {elective.status === 'APROBADA' ? <span className="text-xs font-bold text-muted" aria-label="Aceptada">✓</span> : null}
+                      {isAdmin && management && elective.status === 'PENDIENTE' ? (
+                        <span className="flex gap-1.5">
+                          <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => approveElective(studentId, elective.formId), `${elective.name} aceptada como optativa de ${slot.name}.`)}>Aceptar</button>
+                          <button className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-muted disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => removeElective(studentId, elective.formId), `Petición de ${elective.name} rechazada: el hueco queda libre.`)}>Rechazar</button>
+                        </span>
+                      ) : null}
+                      {isAdmin && management && elective.status === 'APROBADA' ? (
+                        <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${elective.name} de las optativas de ${slot.name}`} onClick={() => void electiveAction(`optativa-${elective.formId}`, () => removeElective(studentId, elective.formId), `${elective.name} ya no es optativa de ${slot.name}.`)}>
+                          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {!slot.electives.length ? <p className="m-0 text-sm text-muted">Sin optativas todavía.</p> : null}
+                {freeSlots(slot) > 0 && isAdmin && management ? (
+                  <button className="mt-1 min-h-10 w-fit text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setElectivePicker(slot) }}>+ Añadir optativa de {slot.name}</button>
+                ) : null}
+              </div>
+            ))}
+          </Fold>
+        ) : null}
 
         <Fold title="Ya sabe" meta={String(known.length)}>
           {isAdmin ? <button className="mb-3 min-h-10 rounded-full border border-line bg-white px-4 text-sm font-bold text-red-dark" type="button" onClick={() => setPickerOpen(true)}>+ Añadir formas sabidas</button> : null}
@@ -458,6 +562,24 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           grades={data.grades}
           onClose={() => setEditing(false)}
           onSaved={(message) => { setEditing(false); setNotice(message); setDataVersion((value) => value + 1) }}
+        />
+      ) : null}
+
+      {electivePicker ? (
+        <ElectivePicker
+          title={`Optativa de ${electivePicker.name}`}
+          intro={electivePicker.current ? `Optativa del cinturón actual de ${student.nombre}. Contará para su examen.` : `Optativa que hizo ${student.nombre} en ${electivePicker.name}. Quedará como sabida.`}
+          actionLabel="Elegir optativa"
+          knownLabel="Ya las sabe"
+          preferredStyle={styleById.get(studentStyleId)}
+          loadCandidates={() => getStudentElectiveCandidates(studentId, electivePicker.gradeId)}
+          onClose={() => setElectivePicker(null)}
+          onPick={async (formId) => {
+            await assignElective(studentId, electivePicker.gradeId, formId)
+            setElectivePicker(null)
+            setNotice(`Optativa añadida a ${electivePicker.name}.`)
+            setVersion((value) => value + 1)
+          }}
         />
       ) : null}
 

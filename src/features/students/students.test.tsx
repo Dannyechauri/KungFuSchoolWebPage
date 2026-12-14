@@ -11,6 +11,7 @@ import { StudentsWorkspace } from './StudentsWorkspace'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  electiveSlots = []
 })
 
 const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -42,10 +43,17 @@ const tables: Record<string, unknown[]> = {
   ],
 }
 
+// Optativas del alumno 10 (por defecto ninguna: la ficha se ve como siempre).
+let electiveSlots: unknown[] = []
+
 function mockApi() {
   const calls: { url: string; init?: RequestInit }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init })
+    if (url === '/api/database/students/10/electives' && !init?.method) return json(electiveSlots)
+    if (url.startsWith('/api/database/students/10/electives/candidates')) {
+      return json([{ formId: 102, name: 'Lau Gar', style: 'Hung Gar', known: true }, { formId: 200, name: 'Lanza', style: 'Shaolin Norte', known: false }])
+    }
     const table = /^\/api\/database\/tables\/([a-z_]+)\/rows/u.exec(url)?.[1]
     if (table) return json(tables[table] ?? [])
     if (url === '/api/database/students/exam-ready') {
@@ -207,6 +215,44 @@ describe('Alumnos y Gestión', () => {
     renderAt(instructor, '/alumnos')
     expect(await screen.findByRole('link', { name: /Aina Puig/u })).toBeTruthy()
     expect(document.body.textContent).not.toContain('No wushu')
+  })
+
+  it('optativas en la ficha: el admin elige las del cinturón actual y acepta las pedidas de cinturones anteriores; cuentan para el examen', async () => {
+    electiveSlots = [
+      { gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [
+        { formId: 101, name: 'Fu Pao', style: 'Hung Gar', status: 'PENDIENTE', known: false, requestedOn: '2026-12-14', reviewedOn: null },
+      ] },
+      { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 2, electives: [] },
+    ]
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+
+    // Pide 2 optativas y no tiene ninguna: ya no está listo para examen aunque tenga las obligatorias.
+    expect(await screen.findByRole('heading', { name: 'Optativas · 0 de 2' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Listo para examen' })).toBeNull()
+    expect(screen.getByText('Todavía no tiene optativas elegidas.')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: '+ Elegir optativa' }))
+    const picker = screen.getByRole('dialog', { name: 'Optativa de Cinturón amarillo' })
+    expect(within(picker).getAllByRole('group').map((group) => group.firstChild?.textContent)).toEqual(['Ya las sabe', 'Shaolin Norte'])
+    await user.click(within(picker).getByRole('radio', { name: /Lau Gar/u }))
+    await user.click(within(picker).getByRole('button', { name: 'Elegir optativa' }))
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url === '/api/database/students/10/electives'
+      && JSON.parse(String(call.init.body)).formId === 102 && JSON.parse(String(call.init.body)).gradeId === 1)).toBe(true))
+
+    // Cinturones anteriores: la petición pendiente sale abierta para el admin.
+    expect(screen.getByText('Pedida el 14/12/2026')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url === '/api/database/students/10/electives/101/approve')).toBe(true))
+    cleanup()
+
+    // El instructor lo ve, pero no elige ni decide.
+    mockApi()
+    renderAt(instructor, '/alumnos/10')
+    expect(await screen.findByRole('heading', { name: 'Optativas · 0 de 2' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '+ Elegir optativa' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Aceptar' })).toBeNull()
   })
 
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {

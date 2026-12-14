@@ -15,7 +15,7 @@ export type StudentRow = {
   correo_electronico?: string | null
   fecha_nacimiento?: string | null
 }
-export type GradeRow = { id_grado: string | number; nombre: string; color_cinturon: string | null; id_estilo: string | number | null; orden_grado: number | null }
+export type GradeRow = { id_grado: string | number; nombre: string; color_cinturon: string | null; id_estilo: string | number | null; orden_grado: number | null; /** Optativas que pide el cinturón (0 si el backend aún no lo envía). */ formas_optativas?: number }
 export type StyleRow = { id_estilo: string | number; nombre: string }
 export type FormRow = { id_forma: string | number; nombre: string; id_estilo: string | number; descripcion: string | null }
 export type GradeFormRow = { id_grado: string | number; id_forma: string | number; es_opcional: boolean }
@@ -95,6 +95,10 @@ export const setGradeFormOptional = (gradeId: string, formId: string, optional: 
 export const removeGradeForm = (gradeId: string, formId: string) => changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' }))
 export const createForm = (styleId: string, nombre: string, descripcion: string | null) =>
   changing(['formas'], () => apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) }))
+
+/** Cuántas optativas pide un cinturón (0 a 10). Solo admin. */
+export const setGradeElectives = (gradeId: string, count: number) =>
+  changing(['grados'], () => apiRequest(`/api/database/tables/grados/rows/${encodeURIComponent(gradeId)}`, { method: 'PUT', body: JSON.stringify({ formas_optativas: count }) }))
 
 export const getExamReady = () => apiRequest<ExamReady[]>('/api/database/students/exam-ready')
 /** El propio alumno: el grado al que optaría si ya tiene todas las formas para el examen. */
