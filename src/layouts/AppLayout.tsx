@@ -28,7 +28,8 @@ const navigationItems = {
 export function AppLayout() {
   const { user, logout } = useAuth()
   const location = useLocation()
-  useScrollMemory()
+  const mainRef = useRef<HTMLElement>(null)
+  useScrollMemory(mainRef)
   const [pendingConfirmations, setPendingConfirmations] = useState(0)
   const [pendingCancellationNotices, setPendingCancellationNotices] = useState(0)
   const [pendingEventNotices, setPendingEventNotices] = useState(0)
@@ -140,13 +141,16 @@ export function AppLayout() {
         : item === navigationItems.management ? `${count} ${count === 1 ? 'petición de optativa pendiente' : 'peticiones de optativas pendientes'}`
         : `${count} ${count === 1 ? 'aviso de ascenso pendiente' : 'avisos de ascenso pendientes'}`
 
-  // Móvil: cabecera fija arriba, menú fijo abajo y solo el contenido se desplaza.
-  // Ordenador (lg): la barra lateral de siempre. Es un único menú que cambia de forma con CSS.
+  // Móvil: cabecera fija arriba, menú fijo abajo y solo el contenido se desplaza, dentro de su propia
+  // zona: la página entera nunca se desplaza, así iOS no puede «rebotarla» al llegar al final (con el
+  // rebote, el menú subía y asomaba el fondo oscuro, como si el menú fuera más alto).
+  // Ordenador (lg): la barra lateral de siempre y se desplaza la página. Es un único menú que cambia
+  // de forma con CSS.
   return (
-    <div className={`min-h-dvh lg:grid ${collapsed ? 'lg:grid-cols-[5.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.25rem_minmax(0,1fr)]'}`}>
+    <div className={`flex h-dvh flex-col overflow-hidden lg:grid lg:h-auto lg:min-h-dvh lg:overflow-visible ${collapsed ? 'lg:grid-cols-[5.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.25rem_minmax(0,1fr)]'}`}>
       <aside
         ref={headerRef}
-        className={`sticky top-0 z-30 flex min-w-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:py-7 ${collapsed ? 'lg:px-3' : 'lg:px-6'}`}
+        className={`sticky top-0 z-30 flex min-w-0 shrink-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:py-7 ${collapsed ? 'lg:px-3' : 'lg:px-6'}`}
       >
         <div className={`flex items-center gap-3 px-4 pt-[max(0.625rem,calc(env(safe-area-inset-top)*0.35))] pb-2.5 lg:px-0 lg:pt-0 lg:pb-8 ${collapsed ? 'lg:flex-col' : ''}`}>
           <img className={`size-11 shrink-0 object-contain ${collapsed ? 'lg:size-11' : 'lg:size-14'}`} src={`${import.meta.env.BASE_URL}logo-instituto-wushu.png`} alt="Instituto de Wushu de Barcelona" />
@@ -260,7 +264,7 @@ export function AppLayout() {
         {settingsOpen ? <SettingsSheet name={user?.displayName ?? ''} role={user?.role} onClose={() => setSettingsOpen(false)} onLogout={logout} /> : null}
       </aside>
 
-      <main className="min-w-0 p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-9">
+      <main ref={mainRef} data-scroll-container className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:overflow-visible lg:p-9">
         <Outlet context={{
           onPendingConfirmationsChange: setPendingConfirmations,
           onPendingCancellationNoticesChange: setPendingCancellationNotices,

@@ -48,6 +48,12 @@
       background: var(--color-sidebar);
     }
 
+    /* En el móvil, la página mide justo lo visible (100vh en Safari es más alto y la dejaba moverse):
+       solo se desplaza la zona del contenido. */
+    body {
+      min-height: 100dvh;
+    }
+
     #root {
       min-height: 100dvh;
       background:

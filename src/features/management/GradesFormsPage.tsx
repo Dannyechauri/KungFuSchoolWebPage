@@ -253,7 +253,8 @@ export function GradesFormsPage() {
                               const name = formById.get(formId)?.nombre ?? `Forma ${formId}`
                               const rowKey = `${gradeId}-${formId}`
                               return (
-                                <li key={formId} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
+                                <li key={formId} className="grid text-sm">
+                                  <div className="flex min-h-11 items-center gap-2">
                                   <span className="min-w-0 flex-1 text-ink">{name}</span>
                                   <button className={`min-h-8 shrink-0 rounded-full border px-2.5 text-xs font-bold disabled:opacity-50 ${row.es_opcional ? 'border-line text-muted' : 'border-ink/20 bg-ink/5 text-ink'}`} type="button" disabled={busy !== null} aria-label={`${name}: ${row.es_opcional ? 'opcional' : 'obligatoria'}. Cambiar`} onClick={() => void run(rowKey, () => setGradeFormOptional(gradeId, formId, !row.es_opcional))}>
                                     {row.es_opcional ? 'opcional' : 'obligatoria'}
@@ -261,8 +262,10 @@ export function GradesFormsPage() {
                                   <button className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busy !== null} aria-label={`Quitar ${name} de ${grade.nombre}`} onClick={() => setConfirmRemove(rowKey)}>
                                     <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                                   </button>
+                                  </div>
+                                  {/* La confirmación va debajo, sin mover la fila (la etiqueta se queda en su sitio). */}
                                   {confirmRemove === rowKey ? (
-                                    <div className="basis-full pb-2">
+                                    <div className="pb-2">
                                       <ConfirmChoice question={`¿Quitar ${name} de ${grade.nombre}? Dejará de contar para este cinturón.`} confirmLabel="Sí, quitar" tone="leave" compact busy={busy !== null} onConfirm={() => { setConfirmRemove(null); void run(rowKey, () => removeGradeForm(gradeId, formId)) }} onCancel={() => setConfirmRemove(null)} />
                                     </div>
                                   ) : null}

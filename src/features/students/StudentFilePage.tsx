@@ -325,8 +325,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   // Optativas de cinturones superados todavía por completar (huecos libres o peticiones esperando). Es
   // provisional, para quien entró con un cinturón alto: cuando no falta nada, el recuadro no sale.
   const pastSlots = slots.filter((slot) => !slot.current && slot.required > 0)
-  const pendingSlots = pastSlots.filter((slot) => freeSlots(slot) > 0)
-  const waitingRequests = pastSlots.flatMap((slot) => slot.electives.filter((elective) => elective.status === 'PENDIENTE').map((elective) => ({ slot, elective })))
+  const incompleteSlots = pastSlots.filter((slot) => freeSlots(slot) > 0 || slot.electives.some((elective) => elective.status === 'PENDIENTE'))
   const examReady = Boolean(nextGrade) && required.length + currentRequired > 0
     && required.every((row) => done(key(row.id_forma)))
     && currentElectives.length >= currentRequired
@@ -428,46 +427,47 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
       ) : null}
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
-      {pendingSlots.length || waitingRequests.length ? (
+      {incompleteSlots.length ? (
         <section className="grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-electives-title">
           <h2 id="pending-electives-title" className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red-dark">Optativas de cinturones anteriores por completar</h2>
-          {waitingRequests.length ? (
-            <ul className="m-0 list-none divide-y divide-ink/10 p-0 text-sm" aria-label="Peticiones del alumno">
-              {waitingRequests.map(({ slot, elective }) => {
-                const confirmKey = `peticion-${elective.formId}`
-                return (
-                  <li key={elective.formId} className="flex flex-wrap items-center gap-2 py-2">
-                    <span className="min-w-0 flex-1">
-                      <strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style} · {slot.name}</span>
-                      <small className="block text-xs text-muted">Pedida el {formatRequestDay(elective.requestedOn)}</small>
-                    </span>
-                    {isAdmin && management ? (confirming?.key === confirmKey ? (
-                      <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
-                    ) : (
-                      <span className="flex gap-1.5">
-                        <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Aceptar ${elective.name} como optativa de ${student.nombre} en ${slot.name}? Quedará como sabida en su currículum.`, label: 'Sí, aceptar', tone: 'join', run: () => approveElective(studentId, elective.formId), message: `${elective.name} aceptada como optativa de ${slot.name}.` })}>Aceptar</button>
-                        <button className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-muted disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Rechazar la petición de ${student.nombre}? El hueco de ${slot.name} queda libre para que pida otra.`, label: 'Sí, rechazar', tone: 'leave', run: () => removeElective(studentId, elective.formId), message: `Petición de ${elective.name} rechazada: el hueco queda libre.` })}>Rechazar</button>
-                      </span>
-                    )) : <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : null}
-          {pendingSlots.length ? (
-            <div className="grid gap-1.5">
-              <p className="m-0 text-sm text-muted">Sin indicar: {pendingSlots.map((slot) => `${slot.name} (${freeSlots(slot)})`).join(', ')}.</p>
-              {isAdmin && management ? (
-                <div className="flex flex-wrap gap-2">
-                  {pendingSlots.map((slot) => (
-                    <button key={slot.gradeId} className="flex min-h-10 items-center gap-2 rounded-full border border-gold bg-white px-3.5 text-sm font-bold text-ink" type="button" onClick={() => { setNotice(null); setElectivePicker(slot) }}>
-                      <BeltMark color={slot.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />+ {slot.name}
-                    </button>
-                  ))}
+          <ul className="m-0 grid list-none gap-2 p-0" aria-label="Cinturones por completar">
+            {incompleteSlots.map((slot) => (
+              <li key={slot.gradeId} className="grid gap-1 rounded-soft bg-white/70 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <BeltMark color={slot.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                    <strong className="text-ink">{slot.name}</strong>
+                    <span className="text-xs font-bold text-muted">{slot.electives.length} de {slot.required} {slot.required === 1 ? 'indicada' : 'indicadas'}</span>
+                  </span>
+                  {freeSlots(slot) > 0 && isAdmin && management ? (
+                    <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Añadir optativa de ${slot.name}`} onClick={() => { setNotice(null); setElectivePicker(slot) }}>+ Añadir</button>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          ) : null}
+                {slot.electives.filter((elective) => elective.status === 'PENDIENTE').map((elective) => {
+                  const confirmKey = `peticion-${elective.formId}`
+                  return (
+                    <div key={elective.formId} className="grid gap-1.5 border-t border-ink/10 pt-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 flex-1">
+                          <strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span>
+                          <small className="block text-xs text-muted">Pedida el {formatRequestDay(elective.requestedOn)}</small>
+                        </span>
+                        {isAdmin && management ? (confirming?.key === confirmKey ? null : (
+                          <span className="flex gap-1.5">
+                            <button className="min-h-9 rounded-full bg-red px-3 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Aceptar ${elective.name} como optativa de ${student.nombre} en ${slot.name}? Quedará como sabida en su currículum.`, label: 'Sí, aceptar', tone: 'join', run: () => approveElective(studentId, elective.formId), message: `${elective.name} aceptada como optativa de ${slot.name}.` })}>Aceptar</button>
+                            <button className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-muted disabled:opacity-50" type="button" disabled={busyForm !== null} onClick={() => setConfirming({ key: confirmKey, question: `¿Rechazar la petición de ${student.nombre}? El hueco de ${slot.name} queda libre para que pida otra.`, label: 'Sí, rechazar', tone: 'leave', run: () => removeElective(studentId, elective.formId), message: `Petición de ${elective.name} rechazada: el hueco queda libre.` })}>Rechazar</button>
+                          </span>
+                        )) : <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>}
+                      </div>
+                      {confirming?.key === confirmKey ? (
+                        <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

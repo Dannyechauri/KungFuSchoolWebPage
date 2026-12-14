@@ -149,12 +149,16 @@ describe('ProfilePage', () => {
     expect(within(screen.getByRole('list', { name: 'Optativas' })).getByText('Abanico doble')).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Opcionales' })).getByText('Abanico')).toBeTruthy()
 
-    // Recuadro de pendientes: la petición que espera y un botón por cinturón con huecos (el que tiene la
-    // petición está lleno, así que no sale).
-    const pending = screen.getByRole('region', { name: 'Tienes optativas por indicar' })
+    // Recuadro de pendientes: cuántas faltan en total y, por cinturón, cuántas lleva indicadas; la
+    // petición que espera, y «Indicar» solo donde quedan huecos (el Amarillo ya está lleno).
+    const pending = screen.getByRole('region', { name: 'Te falta 1 optativa por indicar' })
+    expect(within(pending).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Cinta Blanca0 de 1 indicada'),
+      expect.stringContaining('Cinta Amarilla1 de 1 indicada'),
+    ])
     expect(within(pending).getByText('Pendiente de revisar')).toBeTruthy()
-    expect(within(pending).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cinta Blanca'])
-    await user.click(within(pending).getByRole('button', { name: 'Cinta Blanca' }))
+    expect(within(pending).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Indicar optativa de Cinta Blanca'])
+    await user.click(within(pending).getByRole('button', { name: 'Indicar optativa de Cinta Blanca' }))
     const picker = screen.getByRole('dialog', { name: 'Optativa de Cinta Blanca' })
     await user.click(within(picker).getByRole('radio', { name: /Forma anterior/u }))
     // Pide confirmación con lo que va a pasar antes de enviar.
@@ -182,7 +186,31 @@ describe('ProfilePage', () => {
     }))
     render(<ProfilePage />)
     expect(await screen.findByRole('heading', { name: 'Mi currículum marcial' })).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Tienes optativas por indicar' })).toBeNull()
+    expect(screen.queryByRole('region', { name: /optativas? por indicar|revisando/u })).toBeNull()
+  })
+
+  it('cuando la escuela ha aceptado todo, avisa una vez de que el currículum está completo y «Entendido» lo quita', async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/curriculum-notice/acknowledge')) return new Response(JSON.stringify({ acknowledged: true }), { status: 200 })
+      if (url.endsWith('/api/me/curriculum-notice')) return new Response(JSON.stringify({ complete: true }), { status: 200 })
+      if (url.endsWith('/api/me/electives')) {
+        return new Response(JSON.stringify([
+          { gradeId: 2, name: 'Cinta Blanca', beltColor: 'Blanco', order: 1, current: false, required: 1, electives: [
+            { formId: 9, name: 'Forma anterior', style: 'Ving Tsun', status: 'APROBADA', known: true, requestedOn: '2026-12-01', reviewedOn: '2026-12-02' },
+          ] },
+        ]), { status: 200 })
+      }
+      return new Response(JSON.stringify(profile(null)), { status: 200 })
+    }))
+    const user = userEvent.setup()
+    render(<ProfilePage />)
+    const done = await screen.findByRole('region', { name: '¡Tu currículum marcial está completo!' })
+    await user.click(within(done).getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByRole('region', { name: '¡Tu currículum marcial está completo!' })).toBeNull()
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url.endsWith('/api/me/curriculum-notice/acknowledge'))).toBe(true))
   })
 
   it('sin optativas en ningún cinturón ni nada pendiente, no salen ni los bloques ni el recuadro de pendientes', async () => {
@@ -190,7 +218,7 @@ describe('ProfilePage', () => {
     render(<ProfilePage />)
     expect(await screen.findByRole('heading', { name: 'Lo que estás aprendiendo' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: /^Optativas/u })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Tienes optativas por indicar' })).toBeNull()
+    expect(screen.queryByRole('region', { name: /optativas? por indicar|revisando/u })).toBeNull()
   })
 
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {

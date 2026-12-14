@@ -244,6 +244,7 @@ describe('Alumnos y Gestión', () => {
 
     // Recuadro de pendientes de cinturones anteriores: la petición, con confirmación al aceptar.
     const pending = screen.getByRole('region', { name: 'Optativas de cinturones anteriores por completar' })
+    expect(within(pending).getByRole('listitem').textContent).toContain('Cinturón blanco1 de 1 indicada')
     expect(within(pending).getByText('Pedida el 14/12/2026')).toBeTruthy()
     await user.click(within(pending).getByRole('button', { name: 'Aceptar' }))
     expect(within(pending).getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Aceptar Fu Pao como optativa de Marc Soler en Cinturón blanco?')

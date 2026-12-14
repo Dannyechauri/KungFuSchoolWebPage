@@ -15,6 +15,8 @@ configure({ asyncUtilTimeout: 5_000 })
 
 // jsdom no implementa el scroll de la ventana; la app lo usa al cambiar de página.
 window.scrollTo = (() => undefined) as typeof window.scrollTo
+// Tampoco el de los elementos (en el móvil se desplaza la zona del contenido, no la ventana).
+Element.prototype.scrollTo = (() => undefined) as typeof Element.prototype.scrollTo
 
 // Cada prueba empieza sin tablas guardadas en memoria. Se carga aquí (y no arriba) para no fijar
 // el cliente de la API antes de que alguna prueba cambie VITE_API_URL.

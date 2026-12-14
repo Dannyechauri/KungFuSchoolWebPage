@@ -48,6 +48,10 @@ export const getMyElectiveCandidates = (gradeId: number) => apiRequest<ElectiveC
 export const requestElective = (gradeId: number, formId: number) =>
   apiRequest('/api/me/electives', { method: 'POST', body: JSON.stringify({ gradeId, formId }) })
 
+/** Aviso único de «currículum marcial completo» (la escuela aceptó la última optativa que faltaba). */
+export const getCurriculumNotice = () => apiRequest<{ complete: boolean }>('/api/me/curriculum-notice')
+export const acknowledgeCurriculumNotice = () => apiRequest('/api/me/curriculum-notice/acknowledge', { method: 'POST' })
+
 // Admin (el instructor solo puede leer las de un alumno).
 export const getStudentElectives = (studentId: string) => apiRequest<ElectiveSlot[]>(studentPath(studentId))
 export const getStudentElectiveCandidates = (studentId: string, gradeId: number) =>
