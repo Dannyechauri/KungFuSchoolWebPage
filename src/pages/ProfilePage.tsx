@@ -498,7 +498,7 @@ export function ProfilePage() {
 
         {pastSlots.length ? (
           <Fold title="Mis cinturones anteriores" meta={`${pastSlots.reduce((total, slot) => total + approvedCount(slot), 0)} de ${pastSlots.reduce((total, slot) => total + slot.required, 0)} optativas`}>
-            <p className="m-0 mb-2 text-sm text-muted">Indica qué optativa hiciste en cada cinturón. La escuela revisará tu petición; mientras tanto no se puede cambiar.</p>
+            <p className="m-0 mb-2 text-sm text-muted">Indica qué optativa hiciste en cada cinturón. La escuela revisará tu petición.</p>
             {pastSlots.map((slot) => (
               <div key={slot.gradeId} className="mb-3 last:mb-0">
                 <h3 className="m-0 flex items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-red-dark">
@@ -551,7 +551,7 @@ export function ProfilePage() {
       {electivePicker ? (
         <ElectivePicker
           title={`Optativa de ${electivePicker.name}`}
-          intro="Elige la forma que hiciste como optativa en este cinturón. La escuela revisará tu petición; mientras tanto no se puede cambiar."
+          intro="Elige la forma que hiciste como optativa en este cinturón. La escuela revisará tu petición."
           actionLabel="Pedir"
           knownLabel="Ya las sabes"
           preferredStyle={grade?.style?.name}
