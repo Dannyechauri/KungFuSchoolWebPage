@@ -13,7 +13,7 @@ import { createServer as createViteServer } from 'vite';
 const { Client } = pg;
 const DATABASE_NAME = 'kungfu_school_dev';
 const DATABASE_COMMENT = 'instituto-wushu:development:v1';
-const SEED_VERSION = 'school-data-v6-multi-session-courses';
+const SEED_VERSION = 'school-data-v7-curriculo-realista';
 const FRONT_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BACKEND_DIRECTORY = path.resolve(FRONT_DIRECTORY, '../KungFuBackendService/backend-service');
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -231,7 +231,7 @@ async function seedDatabase(configuration) {
         styleIds.set(name, result.rows[0].id_estilo);
       }
       const curricula = [
-        ['Shaolin del Norte', ['Lian Bu Quan', 'Gong Li Quan', 'Xiao Hong Quan', 'Da Hong Quan', 'Cha Quan'], ['Bastón (Gun)', 'Sable (Dao)', 'Espada recta (Jian)', 'Lanza (Qiang)', 'Alabarda (Pu Dao)']],
+        ['Shaolin del Norte', ['Tan Tui', 'Lian Bu Quan', 'Gong Li Quan', 'Xiao Hong Quan', 'Da Hong Quan', 'Pao Quan', 'Cha Quan', 'Luohan Quan', 'Mei Hua Quan', 'Qi Xing Quan', 'Tong Bei Quan'], ['Bastón (Gun)', 'Sable (Dao)', 'Espada recta (Jian)', 'Lanza (Qiang)', 'Alabarda (Pu Dao)', 'Sable doble (Shuang Dao)', 'Espada doble (Shuang Jian)', 'Bastón de tres secciones', 'Látigo de nueve secciones']],
         ['Hung Gar', ['Mui Fa Kuen', 'Lau Gar Kuen', 'Gung Ji Fuk Fu Kuen', 'Fu Hok Seung Ying Kuen', 'Tit Sin Kuen'], ['Bastón largo', 'Sable mariposa', 'Lanza', 'Sable doble', 'Gancho de tigre']],
         ['Taijiquan estilo Yang', ['Forma tradicional Yang (108 movimientos)', 'Forma Yang de 49 movimientos', 'Forma Yang de 16 movimientos', 'Forma Yang de 13 movimientos', 'Forma Yang de demostración'], ['Espada (Jian)', 'Sable (Dao)', 'Abanico', 'Lanza', 'Bastón']],
         ['Wing Chun', ['Siu Nim Tao', 'Chum Kiu', 'Biu Jee'], ['Bastón largo (Luk Dim Boon Gwan)', 'Cuchillos mariposa (Baat Jaam Do)']],
@@ -252,24 +252,78 @@ async function seedDatabase(configuration) {
           formIds.set(name, result.rows[0].id_forma);
         }
       }
+      // Currículo de Shaolin del Norte: en cada cinturón, dos obligatorias (una de mano vacía y otra de
+      // arma) y unas optativas que cada alumno elige (2 en los primeros cinturones, 1 en los altos).
+      // Las formas de un cinturón son las que hay que saber para pasar al siguiente.
+      const shaolin = (weapon) => weapon + ' · Shaolin del Norte';
       const grades = [
-        ['Cinturón Blanco', 1, 'Blanco', [], []],
-        ['Cinturón Amarillo', 2, 'Amarillo', ['Lian Bu Quan', 'Siu Nim Tao'], ['Mei Hua Lu']],
-        ['Cinturón Naranja', 3, 'Naranja', ['Gong Li Quan', 'Mui Fa Kuen', 'Forma Yang de 13 movimientos', 'Siu Nim Tao'], ['Za Shi Chui', 'Sable (Dao) · Shaolin del Norte']],
-        ['Cinturón Verde', 4, 'Verde', ['Xiao Hong Quan', 'Lau Gar Kuen', 'Chum Kiu', 'Wu Xing Quan', 'Beng Bu Quan', 'Xiao Baji'], ['Zhai Yao', 'Abanico · Taijiquan estilo Yang']],
-        ['Cinturón Azul', 5, 'Azul', ['Da Hong Quan', 'Gung Ji Fuk Fu Kuen', 'Forma Yang de 16 movimientos', 'Biu Jee', 'Lian Huan Quan', 'Luan Jie Quan', 'Lao Ba Zhang', 'Da Baji'], ['Forma Yang de demostración', 'Sable mariposa · Hung Gar']],
-        ['Cinturón Marrón', 6, 'Marrón', ['Cha Quan', 'Fu Hok Seung Ying Kuen', 'Forma tradicional Yang (108 movimientos)', 'Shi Er Xing', 'Ba Zhou', 'Ding Shi Ba Zhang', 'Bastón (Gun) · Shaolin del Norte', 'Bastón largo (Luk Dim Boon Gwan) · Wing Chun', 'Lanza · Xingyiquan', 'Lanza · Bajiquan'], ['Ba Shi Quan', 'You Shen Ba Gua Zhang']],
-        ['Cinturón Negro I Dan', 7, 'Negro', ['Tit Sin Kuen', 'Forma Yang de 49 movimientos', 'Bastón largo · Hung Gar', 'Espada (Jian) · Taijiquan estilo Yang', 'Cuchillos mariposa (Baat Jaam Do) · Wing Chun', 'Espada · Xingyiquan', 'Látigo de nueve secciones · Tanglangquan', 'Cuchillos de cuerno de ciervo · Baguazhang', 'Gancho de tigre · Hung Gar', 'Sable · Baguazhang', 'Espada · Bajiquan', 'Alabarda (Pu Dao) · Shaolin del Norte'], ['Liu Shi Si Zhang', 'Tian Gan Quan']],
+        ['Cinturón Blanco', 1, 'Blanco', ['Tan Tui', shaolin('Bastón (Gun)')], [], 2],
+        ['Cinturón Amarillo', 2, 'Amarillo', ['Lian Bu Quan', shaolin('Sable (Dao)')], [], 2],
+        ['Cinturón Naranja', 3, 'Naranja', ['Gong Li Quan', shaolin('Espada recta (Jian)')], [], 2],
+        ['Cinturón Verde', 4, 'Verde', ['Xiao Hong Quan', shaolin('Lanza (Qiang)')], ['Abanico · Taijiquan estilo Yang'], 2],
+        ['Cinturón Azul', 5, 'Azul', ['Da Hong Quan', shaolin('Alabarda (Pu Dao)')], [], 1],
+        ['Cinturón Marrón', 6, 'Marrón', ['Pao Quan', shaolin('Sable doble (Shuang Dao)')], [], 1],
+        ['Cinturón Negro I Dan', 7, 'Negro', ['Cha Quan', shaolin('Espada doble (Shuang Jian)')], ['Tong Bei Quan'], 1],
       ];
-      // Estilo provisional de todos los grados y alumnos de demostración.
+      // Formas que valen como optativa: de Shaolin del Norte que no son obligatorias, y de otros estilos.
+      const electivePool = [
+        'Luohan Quan', 'Mei Hua Quan', 'Qi Xing Quan', shaolin('Bastón de tres secciones'), shaolin('Látigo de nueve secciones'),
+        'Mui Fa Kuen', 'Siu Nim Tao', 'Forma Yang de 16 movimientos', 'Beng Bu Quan', 'Wu Xing Quan', 'Xiao Baji', 'Lao Ba Zhang',
+        'Lau Gar Kuen', 'Chum Kiu', 'Lian Huan Quan', 'Luan Jie Quan', 'Ding Shi Ba Zhang', 'Da Baji', 'Sable mariposa · Hung Gar',
+      ];
+      // Estilo de todos los grados y alumnos de demostración.
       const defaultStyleId = styleIds.get('Shaolin del Norte');
       const gradeIds = new Map();
-      for (const [name, order, beltColor, requiredFormNames, optionalFormNames] of grades) {
-        const result = await client.query('INSERT INTO grados (nombre, orden_grado, color_cinturon, formas_requeridas, id_estilo) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id_estilo, orden_grado) DO UPDATE SET nombre = EXCLUDED.nombre, color_cinturon = EXCLUDED.color_cinturon, formas_requeridas = EXCLUDED.formas_requeridas, id_estilo = EXCLUDED.id_estilo RETURNING id_grado', [name, order, beltColor, requiredFormNames.length, defaultStyleId]);
+      for (const [name, order, beltColor, requiredFormNames, optionalFormNames, electiveCount] of grades) {
+        const result = await client.query('INSERT INTO grados (nombre, orden_grado, color_cinturon, formas_requeridas, id_estilo, formas_optativas) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id_estilo, orden_grado) DO UPDATE SET nombre = EXCLUDED.nombre, color_cinturon = EXCLUDED.color_cinturon, formas_requeridas = EXCLUDED.formas_requeridas, id_estilo = EXCLUDED.id_estilo, formas_optativas = EXCLUDED.formas_optativas RETURNING id_grado', [name, order, beltColor, requiredFormNames.length + electiveCount, defaultStyleId, electiveCount]);
         const gradeId = result.rows[0].id_grado;
         gradeIds.set(name, gradeId);
         for (const formName of requiredFormNames) await client.query('INSERT INTO grado_forma (id_grado, id_forma, es_opcional) VALUES ($1, $2, FALSE) ON CONFLICT DO NOTHING', [gradeId, formIds.get(formName)]);
         for (const formName of optionalFormNames) await client.query('INSERT INTO grado_forma (id_grado, id_forma, es_opcional) VALUES ($1, $2, TRUE) ON CONFLICT DO NOTHING', [gradeId, formIds.get(formName)]);
+      }
+
+      // Contraseña de las cuentas de prueba: su nombre en minúsculas, sin acentos ni espacios.
+      const namePassword = (name) => bcrypt.hash(name.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/gu, '').toLowerCase(), 10);
+      // Fecha en que aprobó un cinturón: unos ocho meses por cinturón desde que entró, sin pasar de hoy.
+      const passedOn = (joinedOn, order) => {
+        const date = new Date(joinedOn + 'T12:00:00Z');
+        date.setUTCDate(date.getUTCDate() + order * 240);
+        const limit = new Date(Date.now() - 30 * 86_400_000);
+        return (date < limit ? date : limit).toISOString().slice(0, 10);
+      };
+      // Optativas de un alumno: aprobadas en los cinturones ya superados (las que se indiquen) y, si toca,
+      // en el actual. Las aprobadas de cinturones superados quedan como sabidas en la fecha de ese cinturón.
+      async function giveElectives(studentId, joinedOn, currentOrder, { pastBelts, current = 0, pending = false, offset = 0 }) {
+        let next = offset;
+        const pick = () => formIds.get(electivePool[next++ % electivePool.length]);
+        for (const [name, order, , , , count] of grades) {
+          if (order >= currentOrder || !pastBelts.includes(order)) continue;
+          for (let slot = 0; slot < count; slot += 1) {
+            const formId = pick();
+            await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado, fecha_revision) VALUES ($1, $2, $3, 'APROBADA', CURRENT_TIMESTAMP)", [studentId, gradeIds.get(name), formId]);
+            await client.query('UPDATE alumno_forma SET fecha_aprendida = $3 WHERE id_alumno = $1 AND id_forma = $2', [studentId, formId, passedOn(joinedOn, order)]);
+          }
+        }
+        if (pending) {
+          const lowestIncomplete = grades.find(([, order]) => order < currentOrder && !pastBelts.includes(order));
+          if (lowestIncomplete) await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado) VALUES ($1, $2, $3, 'PENDIENTE')", [studentId, gradeIds.get(lowestIncomplete[0]), pick()]);
+        }
+        const currentGrade = grades.find(([, order]) => order === currentOrder);
+        const chosen = [];
+        for (let slot = 0; slot < Math.min(current, currentGrade?.[5] ?? 0); slot += 1) {
+          const formId = pick();
+          chosen.push(formId);
+          await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado, fecha_revision) VALUES ($1, $2, $3, 'APROBADA', CURRENT_TIMESTAMP)", [studentId, gradeIds.get(currentGrade[0]), formId]);
+        }
+        return chosen;
+      }
+      // Las obligatorias de los cinturones superados las marca la base de datos al dar de alta al alumno;
+      // aquí se les pone la fecha en que aprobó cada cinturón.
+      async function datePassedBelts(studentId, joinedOn, currentOrder) {
+        for (const [, order, , requiredFormNames] of grades) {
+          if (order >= currentOrder) continue;
+          for (const formName of requiredFormNames) await client.query('UPDATE alumno_forma SET fecha_aprendida = $3 WHERE id_alumno = $1 AND id_forma = $2', [studentId, formIds.get(formName), passedOn(joinedOn, order)]);
+        }
       }
 
       const passwordHash = await bcrypt.hash('WushuDemo2026!', 12);
@@ -289,7 +343,11 @@ async function seedDatabase(configuration) {
       const instructorIds = [];
       for (const [index, [name, hiredAt, specialties, email]] of instructors.entries()) {
         // Cada instructor es un alumno con es_instructor; el trigger crea su registro en instructores.
-        const account = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre, es_instructor) VALUES ($1, $2, TRUE, $3, $6, $4, NULL, $5, TRUE) RETURNING id_alumno', ['WSI-' + String(index + 1).padStart(2, '0'), hiredAt, gradeIds.get(grades[grades.length - 1][0]), email, name, defaultStyleId]);
+        const account = await client.query('INSERT INTO alumnos (fecha_ingreso, activo, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre, es_instructor) VALUES ($1, TRUE, $2, $5, $3, $6, $4, TRUE) RETURNING id_alumno', [hiredAt, gradeIds.get(grades[grades.length - 1][0]), email, name, defaultStyleId, await namePassword(name)]);
+        // Currículo completo: todas sus optativas de los cinturones superados, aceptadas.
+        const blackOrder = grades[grades.length - 1][1];
+        await datePassedBelts(account.rows[0].id_alumno, hiredAt, blackOrder);
+        await giveElectives(account.rows[0].id_alumno, hiredAt, blackOrder, { pastBelts: grades.map(([, order]) => order), offset: index * 3 });
         const result = await client.query('UPDATE instructores SET fecha_contratacion = $2, id_estilo_especialidad = $3 WHERE id_alumno = $1 RETURNING id_instructor', [account.rows[0].id_alumno, hiredAt, styleIds.get(specialties[0])]);
         const instructorId = result.rows[0].id_instructor;
         instructorIds.push(instructorId);
@@ -306,21 +364,51 @@ async function seedDatabase(configuration) {
       const studentIds = [];
       for (const [index, name] of studentNames.entries()) {
         const grade = grades[(index % (grades.length - 1)) + 1];
-        const result = await client.query('INSERT INTO alumnos (numero_matricula, fecha_ingreso, activo, fecha_nacimiento, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre) VALUES ($1, $2, $3, $4, $5, $9, $6, $7, $8) RETURNING id_alumno', ['WSB-' + String(index + 1).padStart(3, '0'), joinedAtFor(index), index % 13 !== 0, birthdayFor(index), gradeIds.get(grade[0]), 'alumno.' + String(index + 1).padStart(2, '0') + '@wushu.test', null, name, defaultStyleId]);
+        const joinedOn = joinedAtFor(index);
+        const result = await client.query('INSERT INTO alumnos (fecha_ingreso, activo, fecha_nacimiento, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre) VALUES ($1, $2, $3, $4, $8, $5, $6, $7) RETURNING id_alumno', [joinedOn, index % 13 !== 0, birthdayFor(index), gradeIds.get(grade[0]), 'alumno.' + String(index + 1).padStart(2, '0') + '@wushu.test', await namePassword(name), name, defaultStyleId]);
         studentIds.push(result.rows[0].id_alumno);
         const studentId = result.rows[0].id_alumno;
-        // Las obligatorias de los grados anteriores, sabidas (como al ir aprobando cada examen).
-        for (const lower of grades.filter((candidate) => candidate[1] < grade[1])) {
-          for (const formName of lower[3]) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), joinedAtFor(Math.max(0, index - 2))]);
-        }
-        // Las de su grado, en distintos momentos: sin empezar, a medias, listos para examen (todo al 100 %)
-        // o con alguna ya sabida.
+        await datePassedBelts(studentId, joinedOn, grade[1]);
+        // Currículo de cinturones anteriores: la mayoría completo; un tercio entró ya con cinturón y aún
+        // no ha indicado sus optativas (algunos con una petición esperando al admin).
+        const passedOrders = grades.filter(([, order]) => order < grade[1]).map(([, order]) => order);
+        const newcomer = index % 3 === 2;
+        // Su cinturón actual, en distintos momentos: sin empezar, a medias, listos para examen (todo al
+        // 100 %) o con alguna ya sabida. El admin ya le ha puesto optativas a los que van más avanzados.
         const scenario = index % 5;
-        for (const [formIndex, formName] of grade[3].entries()) {
-          const percent = scenario === 1 ? [100, 50][formIndex] : scenario === 2 ? [75][formIndex] : scenario === 3 ? 100 : scenario === 4 && formIndex > 0 ? 25 : undefined;
-          if (scenario === 4 && formIndex === 0) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), joinedAtFor(Math.max(0, index - 1))]);
-          else if (percent !== undefined) await client.query('INSERT INTO alumno_forma_progreso (id_alumno, id_forma, porcentaje) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formIds.get(formName), percent]);
+        const currentElectives = await giveElectives(studentId, joinedOn, grade[1], {
+          pastBelts: newcomer ? passedOrders.slice(0, 1) : passedOrders,
+          pending: newcomer && index % 2 === 1,
+          current: scenario === 3 ? grade[5] : scenario === 1 ? 1 : 0,
+          offset: index * 2,
+        });
+        for (const [formIndex, formId] of [...grade[3].map((formName) => formIds.get(formName)), ...currentElectives].entries()) {
+          const percent = scenario === 1 ? [100, 50, 25][formIndex] : scenario === 2 ? [75][formIndex] : scenario === 3 ? 100 : scenario === 4 && formIndex > 0 ? 25 : undefined;
+          if (scenario === 4 && formIndex === 0) await client.query('INSERT INTO alumno_forma (id_alumno, id_forma, fecha_aprendida) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formId, joinedAtFor(Math.max(0, index - 1))]);
+          else if (percent !== undefined) await client.query('INSERT INTO alumno_forma_progreso (id_alumno, id_forma, porcentaje) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [studentId, formId, percent]);
         }
+      }
+
+      // Cuentas para probar a mano (mismas contraseñas que el resto: el nombre en minúsculas).
+      const testAccounts = [
+        // Entró con Cinturón Verde: currículo a medias (Blanco completo, Amarillo con una aceptada y otra
+        // pedida, Naranja sin indicar) y una optativa del Verde ya elegida, a medias.
+        { name: 'Prueba Wushu', email: 'prueba.wushu@wushu.test', grade: 'Cinturón Verde', wushu: true, instructor: false },
+        { name: 'Prueba Nowushu', email: 'prueba.nowushu@wushu.test', grade: null, wushu: false, instructor: false },
+        { name: 'Prueba Instructor', email: 'prueba.instructor@wushu.test', grade: null, wushu: false, instructor: true },
+      ];
+      for (const account of testAccounts) {
+        const created = await client.query('INSERT INTO alumnos (fecha_ingreso, activo, id_grado, id_estilo_principal, correo_electronico, password_hash, nombre, es_instructor, es_wushu) VALUES ($1, TRUE, $2, $3, $4, $5, $6, $7, $8) RETURNING id_alumno', ['2024-09-01', account.grade ? gradeIds.get(account.grade) : null, account.grade ? defaultStyleId : null, account.email, await namePassword(account.name), account.name, account.instructor, account.wushu]);
+        if (account.name !== 'Prueba Wushu') continue;
+        const studentId = created.rows[0].id_alumno;
+        await datePassedBelts(studentId, '2024-09-01', 4);
+        await giveElectives(studentId, '2024-09-01', 4, { pastBelts: [1], offset: 0 });
+        const yellow = gradeIds.get('Cinturón Amarillo');
+        await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado, fecha_revision) VALUES ($1, $2, $3, 'APROBADA', CURRENT_TIMESTAMP)", [studentId, yellow, formIds.get('Mui Fa Kuen')]);
+        await client.query('UPDATE alumno_forma SET fecha_aprendida = $3 WHERE id_alumno = $1 AND id_forma = $2', [studentId, formIds.get('Mui Fa Kuen'), passedOn('2024-09-01', 2)]);
+        await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado) VALUES ($1, $2, $3, 'PENDIENTE')", [studentId, yellow, formIds.get('Siu Nim Tao')]);
+        await client.query("INSERT INTO alumno_forma_optativa (id_alumno, id_grado, id_forma, estado, fecha_revision) VALUES ($1, $2, $3, 'APROBADA', CURRENT_TIMESTAMP)", [studentId, gradeIds.get('Cinturón Verde'), formIds.get('Qi Xing Quan')]);
+        await client.query('INSERT INTO alumno_forma_progreso (id_alumno, id_forma, porcentaje) VALUES ($1, $2, 50)', [studentId, formIds.get('Qi Xing Quan')]);
       }
 
       const courses = [
@@ -385,7 +473,7 @@ async function seedDatabase(configuration) {
       }
       await client.query('INSERT INTO dev_support.seed_state (version) VALUES ($1)', [SEED_VERSION]);
       await client.query('COMMIT');
-      console.log('Datos de demostración creados: 50 alumnos, 10 instructores, 3 salas, clases recurrentes con horarios paralelos, cursos de fin de semana y una actividad cancelada.');
+      console.log('Datos de demostración creados: 50 alumnos, 10 instructores, 3 cuentas «Prueba», currículo de Shaolin del Norte con optativas, 3 salas, clases recurrentes, cursos de fin de semana y una actividad cancelada.');
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
