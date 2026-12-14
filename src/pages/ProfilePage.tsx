@@ -8,10 +8,10 @@ import { BeltMark } from '../features/students/BeltMark'
 import { groupByStyle } from '../features/students/groupByStyle'
 import { ElectivePicker } from '../features/students/ElectivePicker'
 import {
-  approvedCount,
   currentSlot,
-  formatRequestDay,
   freeSlots,
+  acknowledgeCurriculumNotice,
+  getCurriculumNotice,
   getMyElectiveCandidates,
   getMyElectives,
   pastSlotsWithElectives,
@@ -33,7 +33,15 @@ type Profile = {
     mainStyle: { id: number; name: string } | null
   }
   grade: { id: number; name: string; beltColor: string; order: number; requiredForms: number; style: { id: number; name: string } | null } | null
-  knownForms: { id: number; name: string; description: string | null; style: string; learnedOn: string }[]
+  knownForms: {
+    id: number
+    name: string
+    description: string | null
+    style: string
+    learnedOn: string
+    /** Cinturón al que pertenece la forma (null si no está en ningún currículo). */
+    belt?: { id: number; name: string; order: number; beltColor: string | null; kind: 'obligatoria' | 'optativa' | 'opcional' } | null
+  }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
 }
@@ -200,7 +208,7 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
 /** Sección plegable de Mi ficha (formas sabidas, mis datos). */
 function Fold({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
-    <details className="group border-t border-line">
+    <details className="group border-t border-line first:border-t-0">
       <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold text-ink">
         <span>{title}</span>
         <span className="flex items-center gap-2 text-sm text-muted">
@@ -308,6 +316,7 @@ export function ProfilePage() {
   const [examGrade, setExamGrade] = useState<string | null>(null)
   const [slots, setSlots] = useState<ElectiveSlot[]>([])
   const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
+  const [curriculumComplete, setCurriculumComplete] = useState(false)
   const handleFormChanged = (message: string) => { setNotice(message); setReloadKey((key) => key + 1) }
 
   useEffect(() => {
@@ -334,6 +343,7 @@ export function ProfilePage() {
     getMyExam().then((exam) => { if (active) setExamGrade(exam.nextGrade) }).catch(() => undefined)
     // Las optativas tampoco impiden ver la ficha (y no existen para quien no sigue los cinturones).
     getMyElectives().then((loaded) => { if (active) setSlots(Array.isArray(loaded) ? loaded : []) }).catch(() => { if (active) setSlots([]) })
+    getCurriculumNotice().then((loaded) => { if (active) setCurriculumComplete(loaded?.complete === true) }).catch(() => undefined)
     return () => { active = false }
   }, [reloadKey])
 
@@ -365,7 +375,13 @@ export function ProfilePage() {
   const current = currentSlot(slots)
   const currentRequired = current?.required ?? 0
   const electiveItems = gradeFormItems.filter((form) => form.elective)
+  // Cinturones superados con huecos sin indicar, y peticiones que esperan a la escuela. Las aceptadas
+  // ya están en el currículum marcial y no se repiten aquí.
   const pastSlots = pastSlotsWithElectives(slots)
+  const pendingSlots = pastSlots.filter((slot) => freeSlots(slot) > 0)
+  // Cinturones superados con algo por completar (huecos o peticiones esperando), con su recuento.
+  const incompleteSlots = pastSlots.filter((slot) => freeSlots(slot) > 0 || slot.electives.some((elective) => elective.status === 'PENDIENTE'))
+  const missing = pendingSlots.reduce((total, slot) => total + freeSlots(slot), 0)
   const showBlocks = currentRequired > 0 || electiveItems.length > 0
   const formBlocks = [
     { title: 'Obligatorias', meta: requiredGradeForms.length ? `${knownRequired} de ${requiredGradeForms.length}` : '', items: gradeFormItems.filter((form) => !form.optional), empty: null },
@@ -465,10 +481,53 @@ export function ProfilePage() {
         </PanelCard>
       ) : null}
 
-      {/* 2. Lo que estás aprendiendo, a la vista, con tu avance. */}
-      {wushu ? <PanelCard className="mt-4 px-4 pt-4">
+      {/* 2. Pendiente: optativas de cinturones anteriores por indicar. Es provisional (para quien entra
+          con un cinturón alto) y solo aparece mientras falte algo según el esquema de su estilo. */}
+      {wushu && incompleteSlots.length ? (
+        <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-electives-title">
+          <h2 id="pending-electives-title" className="m-0 text-base font-bold text-ink">{missing === 1 ? 'Te falta 1 optativa por indicar' : missing ? `Te faltan ${missing} optativas por indicar` : 'La escuela está revisando tus optativas'}</h2>
+          <p className="m-0 text-sm text-muted">Para completar tu currículum marcial, indica qué optativas hiciste en cada cinturón anterior. La escuela lo revisará.</p>
+          <ul className="m-0 grid list-none gap-2 p-0" aria-label="Cinturones por completar">
+            {incompleteSlots.map((slot) => {
+              const indicated = slot.electives.length
+              return (
+                <li key={slot.gradeId} className="grid gap-1 rounded-soft bg-white/70 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <BeltMark color={slot.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                      <strong className="text-sm text-ink">{slot.name}</strong>
+                      <span className="text-xs font-bold text-muted">{indicated} de {slot.required} {slot.required === 1 ? 'indicada' : 'indicadas'}</span>
+                    </span>
+                    {freeSlots(slot) > 0 ? (
+                      <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Indicar optativa de ${slot.name}`} onClick={() => { setNotice(null); setElectivePicker(slot) }}>Indicar</button>
+                    ) : null}
+                  </div>
+                  {slot.electives.filter((elective) => elective.status === 'PENDIENTE').map((elective) => (
+                    <span key={elective.formId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0"><strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span></span>
+                      <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>
+                    </span>
+                  ))}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Último aviso cuando la escuela ha aceptado todo: se ve una vez y desaparece con «Entendido». */}
+      {wushu && !incompleteSlots.length && curriculumComplete ? (
+        <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="curriculum-complete-title">
+          <h2 id="curriculum-complete-title" className="m-0 text-base font-bold text-ink">¡Tu currículum marcial está completo!</h2>
+          <p className="m-0 text-sm text-muted">La escuela ha aceptado todas tus optativas de cinturones anteriores. Las tienes en «Mi currículum marcial».</p>
+          <button className="min-h-10 w-fit rounded-full bg-red px-4 text-sm font-bold text-white" type="button" onClick={() => { setCurriculumComplete(false); void acknowledgeCurriculumNotice().catch(() => undefined) }}>Entendido</button>
+        </section>
+      ) : null}
+
+      {/* 3. Lo que estás aprendiendo ahora, a la vista, con tu avance. */}
+      {wushu ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="m-0 text-lg font-bold text-ink">Formas de tu grado</h2>
+          <h2 className="m-0 text-lg font-bold text-ink">Lo que estás aprendiendo</h2>
           {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
         </div>
         {requiredGradeForms.length > 0 ? (
@@ -495,64 +554,52 @@ export function ProfilePage() {
               </ul>
             )
           )}
+      </PanelCard> : null}
 
-        {pastSlots.length ? (
-          <Fold title="Mis cinturones anteriores" meta={`${pastSlots.reduce((total, slot) => total + approvedCount(slot), 0)} de ${pastSlots.reduce((total, slot) => total + slot.required, 0)} optativas`}>
-            <p className="m-0 mb-2 text-sm text-muted">Indica qué optativa hiciste en cada cinturón. La escuela revisará tu petición.</p>
-            {pastSlots.map((slot) => (
-              <div key={slot.gradeId} className="mb-3 last:mb-0">
-                <h3 className="m-0 flex items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-red-dark">
-                  <BeltMark color={slot.beltColor} className="size-3 ring-1 ring-ink/15" />
-                  {slot.name} · {approvedCount(slot)} de {slot.required}
-                </h3>
-                <ul className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm" aria-label={`Optativas de ${slot.name}`}>
-                  {slot.electives.map((elective) => (
-                    <li key={elective.formId} className="flex min-h-10 items-center justify-between gap-3 py-1.5">
-                      <span className="min-w-0"><strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span></span>
-                      {elective.status === 'PENDIENTE'
-                        ? <span className="shrink-0 rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>
-                        : <span className="shrink-0 rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Aceptada</span>}
-                    </li>
-                  ))}
-                </ul>
-                {slot.electives.some((elective) => elective.status === 'PENDIENTE') ? <p className="m-0 mt-1 text-xs text-muted">Pedida el {formatRequestDay(slot.electives.find((elective) => elective.status === 'PENDIENTE')!.requestedOn)}.</p> : null}
-                {freeSlots(slot) > 0 ? (
-                  <button className="mt-1 min-h-10 rounded-full border border-line bg-white px-4 text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setElectivePicker(slot) }}>Elegir la optativa que hiciste</button>
-                ) : null}
-              </div>
-            ))}
-          </Fold>
-        ) : null}
-
-        {/* 3. El resto, plegado. */}
-        <Fold title="Formas que ya sabes" meta={String(profile.knownForms.length)}>
-          {profile.knownForms.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
-            // Agrupadas por estilo, con el de tu grado primero.
+      {/* 4. Mi currículum marcial: todo lo que sabes, por estilos (el tuyo primero), en el orden en que
+          lo aprendiste y con el cinturón de cada forma. */}
+      {wushu ? (
+        <PanelCard className="mt-4 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="m-0 text-lg font-bold text-ink">Mi currículum marcial</h2>
+            <span className="text-sm font-bold text-muted">{profile.knownForms.length} {profile.knownForms.length === 1 ? 'forma' : 'formas'}</span>
+          </div>
+          {profile.knownForms.length === 0 ? <p className="m-0 mt-2 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
             groupByStyle(profile.knownForms, (form) => form.style, grade?.style?.name).map(([styleName, forms]) => (
-              <div key={styleName} className="mb-3 last:mb-0">
+              <section key={styleName} className="mt-4" aria-label={`Currículum de ${styleName}`}>
                 <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
-                <ul className="m-0 mt-1 list-none p-0 text-sm">
+                <ol className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm">
                   {forms.map((form) => (
-                    <li key={form.id} className="flex items-baseline justify-between gap-3 py-1">
-                      <strong className="text-ink">{form.name}</strong>
+                    <li key={form.id} className="flex items-center gap-3 py-2">
+                      <BeltMark color={form.belt?.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-ink">{form.name}</strong>
+                        {form.belt ? <span className="block text-xs text-muted">{form.belt.name} · {form.belt.kind}</span> : null}
+                      </span>
                       <time className="shrink-0 text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
                     </li>
                   ))}
-                </ul>
-              </div>
+                </ol>
+              </section>
             ))
           )}
-        </Fold>
-        <Fold title="Mis datos">
-          {personalData}
-        </Fold>
-      </PanelCard> : null}
+        </PanelCard>
+      ) : null}
+
+      {wushu ? (
+        <PanelCard className="mt-4 px-4">
+          <Fold title="Mis datos">
+            {personalData}
+          </Fold>
+        </PanelCard>
+      ) : null}
 
       {electivePicker ? (
         <ElectivePicker
           title={`Optativa de ${electivePicker.name}`}
           intro="Elige la forma que hiciste como optativa en este cinturón. La escuela revisará tu petición."
           actionLabel="Pedir"
+          confirmQuestion={(formName) => `¿Indicar ${formName} como la optativa que hiciste en ${electivePicker.name}? La escuela lo revisará.`}
           knownLabel="Ya las sabes"
           preferredStyle={grade?.style?.name}
           loadCandidates={() => getMyElectiveCandidates(electivePicker.gradeId)}

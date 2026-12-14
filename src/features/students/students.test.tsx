@@ -238,12 +238,17 @@ describe('Alumnos y Gestión', () => {
     expect(within(picker).getAllByRole('group').map((group) => group.firstChild?.textContent)).toEqual(['Ya las sabe', 'Shaolin Norte'])
     await user.click(within(picker).getByRole('radio', { name: /Lau Gar/u }))
     await user.click(within(picker).getByRole('button', { name: 'Elegir optativa' }))
+    await user.click(within(picker).getByRole('button', { name: 'Sí, elegir optativa' }))
     await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url === '/api/database/students/10/electives'
       && JSON.parse(String(call.init.body)).formId === 102 && JSON.parse(String(call.init.body)).gradeId === 1)).toBe(true))
 
-    // Cinturones anteriores: la petición pendiente sale abierta para el admin.
-    expect(screen.getByText('Pedida el 14/12/2026')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    // Recuadro de pendientes de cinturones anteriores: la petición, con confirmación al aceptar.
+    const pending = screen.getByRole('region', { name: 'Optativas de cinturones anteriores por completar' })
+    expect(within(pending).getByRole('listitem').textContent).toContain('Cinturón blanco1 de 1 indicada')
+    expect(within(pending).getByText('Pedida el 14/12/2026')).toBeTruthy()
+    await user.click(within(pending).getByRole('button', { name: 'Aceptar' }))
+    expect(within(pending).getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Aceptar Fu Pao como optativa de Marc Soler en Cinturón blanco?')
+    await user.click(within(pending).getByRole('button', { name: 'Sí, aceptar' }))
     await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST' && call.url === '/api/database/students/10/electives/101/approve')).toBe(true))
     cleanup()
 

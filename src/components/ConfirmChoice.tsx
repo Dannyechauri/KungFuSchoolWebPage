@@ -1,4 +1,5 @@
-// Pregunta de confirmación en el sitio, sin ventanas emergentes (ticket R).
+// Pregunta de confirmación en el sitio, sin ventanas emergentes (ticket R). Se usa en las decisiones
+// que un toque por error puede estropear: apuntarse, aceptar o rechazar, quitar…
 type Props = {
   question: string
   confirmLabel: string

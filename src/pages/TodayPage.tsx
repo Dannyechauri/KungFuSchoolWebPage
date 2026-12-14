@@ -24,7 +24,7 @@ import {
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
 import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
-import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
+import { ConfirmChoice } from '../components/ConfirmChoice'
 import { EventSummary } from '../features/calendar/EventSummary'
 import { InstallPrompt } from '../features/install/InstallPrompt'
 import { canManageCalendar } from '../features/auth/permissions'

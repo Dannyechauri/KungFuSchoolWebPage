@@ -48,6 +48,12 @@
       background: var(--color-sidebar);
     }
 
+    /* En el móvil, la página mide justo lo visible (100vh en Safari es más alto y la dejaba moverse):
+       solo se desplaza la zona del contenido. */
+    body {
+      min-height: 100dvh;
+    }
+
     #root {
       min-height: 100dvh;
       background:
@@ -84,6 +90,20 @@
 
   select:not(:disabled):hover {
     border-color: var(--color-gold);
+  }
+
+  /* Los campos de fecha y hora de Safari (iPhone, iPad y Mac) no encogen por debajo de su ancho
+     propio: en una fila de dos columnas estrecha se montan sobre el de al lado. Así ocupan su
+     columna como cualquier otro campo, en cualquier pantalla. */
+  input:where([type="date"], [type="time"], [type="datetime-local"]) {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input:where([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-and-time-value {
+    text-align: left;
   }
 
   :where(button:focus-visible, a[href]:focus-visible, summary:focus-visible, [role="button"]:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible) {
