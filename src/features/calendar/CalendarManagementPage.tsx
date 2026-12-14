@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
@@ -75,6 +75,8 @@ export function CalendarManagementPage() {
   const [saving, setSaving] = useState(false)
   const [metadataVersion, setMetadataVersion] = useState(0)
   const loading = loadedMetadataVersion !== metadataVersion
+  // El horario pedido al llegar se abre una sola vez (no al recargar tras guardar).
+  const openedWantedRule = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -87,6 +89,13 @@ export function CalendarManagementPage() {
         setRooms(loadedRooms)
         setRules(loadedRules)
         setLoadError(null)
+        // Llegar con un horario concreto que editar (p. ej. uno que se ha quedado sin instructor).
+        const wantedRule = navigationState?.editRuleId ? loadedRules.find((rule) => entityKey(rule.id_horario_recurrente) === navigationState.editRuleId) : undefined
+        if (wantedRule && !openedWantedRule.current) {
+          openedWantedRule.current = true
+          setSection('rules')
+          setFormTarget((current) => current ?? { kind: 'rule-edit', rule: wantedRule })
+        }
       })
       .catch((error: unknown) => { if (active) setLoadError(calendarErrorMessage(error)) })
       .finally(() => { if (active) setLoadedMetadataVersion(metadataVersion) })
@@ -291,7 +300,7 @@ export function CalendarManagementPage() {
                     <div>
                       <strong className="block text-sm text-ink">{rule.curso_nombre}</strong>
                       <span className="mt-1 block text-xs text-muted">{weekdayLabel(rule.dia_semana)} · {rule.hora_inicio.slice(0, 5)}–{rule.hora_fin.slice(0, 5)}</span>
-                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sin sala'} · {rule.instructor_nombre}</span>
+                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sin sala'} · {rule.sin_instructor ? 'Sin instructor' : rule.instructor_nombre}</span>
                       <span className="mt-1 block text-xs text-muted">
                         {rule.limite_participantes === null ? 'Sin límite de plazas' : `${rule.limite_participantes} plazas`} · {rule.mostrar_asistentes ? 'asistentes visibles' : 'asistentes ocultos'}
                       </span>

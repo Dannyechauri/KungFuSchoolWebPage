@@ -80,6 +80,11 @@ export function eventTimeRangeForDay(event: CalendarEvent, day: string) {
   return 'Durante el día'
 }
 
+/** Quién da la clase; si quien la tenía está de baja o desactivado, «Sin instructor». */
+export function eventInstructor(event: Pick<CalendarEvent, 'instructor_nombre' | 'sin_instructor'>) {
+  return event.sin_instructor ? 'Sin instructor' : event.instructor_nombre
+}
+
 export function eventRoom(event: CalendarEvent) {
   return event.sala_nombre ?? 'Sin sala'
 }

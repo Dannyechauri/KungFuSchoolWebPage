@@ -6,6 +6,7 @@ import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type Calenda
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { getExamReady, getForms, getInstructors, getStudents, getStyles, type ExamReady, type FormRow, type InstructorRow, type StudentRow, type StyleRow } from '../students/studentsApi'
 import { getPendingElectiveRequests, type PendingElectiveRequest } from '../students/electivesApi'
+import { ClassesWithoutInstructor, getClassesWithoutInstructor, type ClassesWithoutInstructorData } from './ClassesWithoutInstructor'
 import { ElectiveRequestsList } from './ElectiveRequestsList'
 import { ExamReadyList } from './ExamReadyList'
 
@@ -33,6 +34,7 @@ export function ManagementPage() {
   const [data, setData] = useState<{ students: StudentRow[]; instructors: InstructorRow[]; courses: CalendarCourse[]; rooms: CalendarRoom[]; styles: StyleRow[]; forms: FormRow[] } | null>(null)
   const [ready, setReady] = useState<ExamReady[]>([])
   const [requests, setRequests] = useState<PendingElectiveRequest[]>([])
+  const [withoutInstructor, setWithoutInstructor] = useState<ClassesWithoutInstructorData>({ sessions: [], rules: [] })
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
@@ -48,6 +50,7 @@ export function ManagementPage() {
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
     // Las peticiones de optativas son un extra: si fallan, Gestión se ve igual.
     getPendingElectiveRequests().then((loaded) => { if (active) setRequests(Array.isArray(loaded) ? loaded : []) }).catch(() => undefined)
+    getClassesWithoutInstructor().then((loaded) => { if (active && Array.isArray(loaded?.sessions) && Array.isArray(loaded?.rules)) setWithoutInstructor(loaded) }).catch(() => undefined)
     return () => { active = false }
   }, [reload])
 
@@ -72,6 +75,7 @@ export function ManagementPage() {
 
       <ExamReadyList items={ready} base="/gestion/alumnos" />
       <ElectiveRequestsList items={requests} base="/gestion/alumnos" onChanged={() => setReload((value) => value + 1)} />
+      <ClassesWithoutInstructor data={withoutInstructor} />
 
       {error ? (
         <PanelCard className="p-4">

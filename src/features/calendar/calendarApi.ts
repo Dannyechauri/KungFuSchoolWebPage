@@ -83,6 +83,8 @@ export type CalendarEvent = {
   serie_conocida?: boolean
   /** Clase que esta cuenta no puede ver completa: solo llegan el título y la hora (sin instructor ni sala). */
   restringida?: boolean
+  /** Quien la tenía está de baja o desactivado: queda «sin instructor» hasta que el admin asigne a otro. */
+  sin_instructor?: boolean
   /** Quién ve completo el curso; solo llega al admin. */
   visibilidad?: CourseVisibility
 }
@@ -111,6 +113,8 @@ export type RecurringRule = {
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
   id_instructor: EntityId
   instructor_nombre: string
+  /** Quien lo tenía está de baja o desactivado. */
+  sin_instructor?: boolean
   id_sala: EntityId | null
   sala_nombre: string | null
   dia_semana: number

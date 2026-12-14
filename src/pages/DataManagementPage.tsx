@@ -860,12 +860,17 @@ export function DataManagementPage() {
     try {
       const id = encodeURIComponent(rowId(row, columns))
       const impact = table === 'instructores'
-        ? await apiRequest<{ hasAssignments: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
+        ? await apiRequest<{ hasAssignments: boolean; hasClassHistory?: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
         : null
+      // Un instructor con historial de clases no se borra (se perdería): se propone darle de baja.
+      if (impact?.hasClassHistory) {
+        setError('Este instructor tiene historial de clases y no se puede borrar sin perderlo. Dale de baja: se conserva todo y sus clases futuras quedan sin instructor hasta que asignes a otro.')
+        return
+      }
       const confirmation = table === 'alumnos'
-        ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
+        ? '¿Eliminar este alumno y todos sus datos? Si es instructor con historial de clases no se podrá: en ese caso, dale de baja.'
         : impact?.hasAssignments
-          ? 'Este instructor está asignado a uno o más cursos o tiene historial. ¿Está seguro de que desea eliminarlo? Se eliminarán sus sesiones y horarios, incluido su historial y las participaciones de otras personas, y sus participaciones futuras como instructor.'
+          ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
           : '¿Eliminar este registro?'
       if (!window.confirm(confirmation)) return
       const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
@@ -937,7 +942,7 @@ export function DataManagementPage() {
           </div>
           {isAdministratorTable ? <p className="mt-3 text-sm text-muted">Puedes crear varias cuentas ADMIN. Por seguridad, siempre debe quedar al menos una cuenta.</p> : null}
 
-      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
+      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
           {isCreating || editingRow ? (
             referenceOptionsLoading ? (

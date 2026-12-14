@@ -2,10 +2,13 @@ import { TableHead, tableColumns, tableRowClass } from '../../components/Respons
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BackLink } from '../../components/BackLink'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 import { PanelCard } from '../../components/PanelCard'
 import { Sheet } from '../../components/Sheet'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import {
+  getInstructorLoad,
+  instructorLoadText,
   addInstructorStyle,
   getInstructorStyles,
   getInstructors,
@@ -60,6 +63,20 @@ function InstructorSheet({ instructor, styles, taught, onClose, onSaved }: {
     }
   }
 
+  // Antes de desactivarlo, se avisa de lo que quedará «sin instructor» (se puede reasignar luego desde Gestión).
+  const [confirmDeactivate, setConfirmDeactivate] = useState<string | null>(null)
+  async function askDeactivate() {
+    setError(null)
+    try {
+      const load = instructorLoadText(await getInstructorLoad(key(instructor.id_alumno)))
+      setConfirmDeactivate(load
+        ? `¿Desactivar a ${instructor.nombre} como instructor? Tiene ${load}: quedarán sin instructor hasta que asignes a otro (lo verás en Gestión).`
+        : `¿Desactivar a ${instructor.nombre} como instructor? No tiene clases futuras asignadas.`)
+    } catch (loadError) {
+      setError(calendarErrorMessage(loadError))
+    }
+  }
+
   const added = [...selected].filter((styleId) => !taught.has(styleId))
   const removed = [...taught].filter((styleId) => !selected.has(styleId))
 
@@ -80,14 +97,25 @@ function InstructorSheet({ instructor, styles, taught, onClose, onSaved }: {
           >
             {saving ? 'Guardando…' : 'Guardar estilos'}
           </button>
-          <button
-            className="min-h-10 text-sm font-bold text-red-dark disabled:opacity-50"
-            type="button"
-            disabled={saving}
-            onClick={() => void run(() => updateStudent(key(instructor.id_alumno), { es_instructor: !active }), active ? `${instructor.nombre} ya no figura como instructor.` : `${instructor.nombre} vuelve a ser instructor.`)}
-          >
-            {active ? 'Desactivar como instructor' : 'Reactivar como instructor'}
-          </button>
+          {confirmDeactivate ? (
+            <ConfirmChoice
+              question={confirmDeactivate}
+              confirmLabel="Sí, desactivar"
+              tone="leave"
+              busy={saving}
+              onConfirm={() => void run(() => updateStudent(key(instructor.id_alumno), { es_instructor: false }), `${instructor.nombre} ya no figura como instructor.`)}
+              onCancel={() => setConfirmDeactivate(null)}
+            />
+          ) : (
+            <button
+              className="min-h-10 text-sm font-bold text-red-dark disabled:opacity-50"
+              type="button"
+              disabled={saving}
+              onClick={() => (active ? void askDeactivate() : void run(() => updateStudent(key(instructor.id_alumno), { es_instructor: true }), `${instructor.nombre} vuelve a ser instructor.`))}
+            >
+              {active ? 'Desactivar como instructor' : 'Reactivar como instructor'}
+            </button>
+          )}
         </>
       )}
     >
@@ -98,7 +126,7 @@ function InstructorSheet({ instructor, styles, taught, onClose, onSaved }: {
           return <button key={styleId} className={chip(selected.has(styleId))} type="button" aria-pressed={selected.has(styleId)} onClick={() => toggle(styleId)}>{style.nombre}</button>
         })}
       </div>
-      {active ? <p className="m-0 text-xs text-muted">Desactivarlo no borra nada: deja de salir para asignarle clases y entra en la app como alumno.</p> : null}
+      {active ? <p className="m-0 text-xs text-muted">Desactivarlo no borra nada: deja de salir para asignarle clases, entra en la app como alumno y sus clases futuras quedan sin instructor hasta que asignes a otro. Si lo reactivas, vuelven a ser suyas.</p> : null}
       <Link className="w-fit text-sm font-bold text-red-dark underline" to={`/gestion/alumnos/${key(instructor.id_alumno)}`}>Ver su ficha de alumno</Link>
       {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
     </Sheet>
