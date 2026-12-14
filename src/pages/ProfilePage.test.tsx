@@ -18,9 +18,9 @@ function profile(learning: { percent: number; updatedOn: string } | null) {
       { id: 10, name: 'Wu Bu Quan', description: null, style: 'Shaolin', learnedOn: '2024-05-01' },
     ],
     gradeForms: [
-      { id: 10, name: 'Wu Bu Quan', description: null, style: 'Shaolin', optional: false, known: true, learning: null },
-      { id: 11, name: 'Lian Bu Quan', description: 'Puños encadenados', style: 'Shaolin', optional: false, known: false, learning },
-      { id: 12, name: 'Abanico', description: null, style: 'Taiji', optional: true, known: false, learning: null },
+      { id: 10, name: 'Wu Bu Quan', description: null, style: 'Shaolin', optional: false, elective: false, known: true, learning: null },
+      { id: 11, name: 'Lian Bu Quan', description: 'Puños encadenados', style: 'Shaolin', optional: false, elective: false, known: false, learning },
+      { id: 12, name: 'Abanico', description: null, style: 'Taiji', optional: true, elective: false, known: false, learning: null },
     ],
     instructor: null,
   }
@@ -45,6 +45,20 @@ function mockApi() {
 }
 
 describe('ProfilePage', () => {
+  it('distingue optativas de opcionales sin contarlas como obligatorias', async () => {
+    const data = profile(null)
+    data.gradeForms.push({ id: 13, name: 'Forma optativa', description: null, style: 'Shaolin', optional: true, elective: true, known: false, learning: null })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/exam')) return new Response(JSON.stringify({ nextGrade: null }), { status: 200 })
+      return new Response(JSON.stringify(data), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect(await screen.findByText('optativa')).toBeTruthy()
+    expect(screen.getByText('Taiji · opcional')).toBeTruthy()
+    expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
+  })
+
   it('muestra la ficha compacta: grado arriba, formas del grado con avance y el resto plegado', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()

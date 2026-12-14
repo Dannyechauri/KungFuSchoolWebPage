@@ -3,8 +3,11 @@ import { invalidateRows } from '../features/students/studentsApi'
 import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
+import { PasswordInput } from '../components/PasswordInput'
 import { SelectField } from '../components/SelectField'
 import { useAuth } from '../features/auth/useAuth'
+import { GradeFormTypeSelect } from '../features/students/GradeFormTypeSelect'
+import { gradeFormType, gradeFormTypePatch, type GradeFormType } from '../features/students/gradeFormType'
 
 type ForeignKey = { tableName: string; columnName: string }
 type Column = {
@@ -372,7 +375,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   const [learnedOn, setLearnedOn] = useState(localDateValue)
   const [learnedDates, setLearnedDates] = useState<Record<string, string>>({})
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({})
-  const [newFormOptional, setNewFormOptional] = useState(false)
+  const [newFormType, setNewFormType] = useState<GradeFormType>('obligatoria')
   const [pickerStyleId, setPickerStyleId] = useState(styleId ?? '')
 
   const relatedTables = relatedTablesByKind[kind]
@@ -525,7 +528,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                       <strong className="block text-sm text-ink">{formName}</strong>
                       <span className="text-xs text-muted">
                         {styleName}
-                        {grade ? ` · ${grade.es_opcional === true ? 'Opcional' : 'Obligatoria'}` : ' · Fuera del grado actual'}
+                        {grade ? ` · ${gradeFormType(grade).replace(/^./u, (letter) => letter.toUpperCase())}` : ' · Fuera del grado actual'}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -626,15 +629,14 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
               {gradeForms.map((row) => {
                 const form = formById.get(String(row.id_forma))
                 const style = form ? styleById.get(String(form.id_estilo)) : undefined
-                const optional = row.es_opcional === true
-                return <li key={String(row.id_forma)} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><strong className="block text-sm text-ink">{String(form?.nombre ?? `Forma ${row.id_forma}`)}</strong><span className="text-xs text-muted">{String(style?.nombre ?? 'Estilo sin indicar')}</span></div><label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={optional} disabled={isSaving} onChange={(event) => void changeRelation('grado_forma', 'PUT', { es_opcional: event.currentTarget.checked }, `${recordId},${String(row.id_forma)}`)} />Opcional</label><button className="text-sm font-bold text-red-dark underline disabled:opacity-50" type="button" disabled={isSaving} onClick={() => removeRelation('grado_forma', `la forma ${String(form?.nombre ?? '')} de este grado`, { id_grado: recordId, id_forma: row.id_forma }, `${recordId},${String(row.id_forma)}`)}>Quitar</button></li>
+                return <li key={String(row.id_forma)} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><strong className="block text-sm text-ink">{String(form?.nombre ?? `Forma ${row.id_forma}`)}</strong><span className="text-xs text-muted">{String(style?.nombre ?? 'Estilo sin indicar')}</span></div><GradeFormTypeSelect label={`Tipo de ${String(form?.nombre ?? `Forma ${row.id_forma}`)}`} value={gradeFormType(row)} disabled={isSaving} onChange={(type) => void changeRelation('grado_forma', 'PUT', gradeFormTypePatch(type), `${recordId},${String(row.id_forma)}`)} /><button className="text-sm font-bold text-red-dark underline disabled:opacity-50" type="button" disabled={isSaving} onClick={() => removeRelation('grado_forma', `la forma ${String(form?.nombre ?? '')} de este grado`, { id_grado: recordId, id_forma: row.id_forma }, `${recordId},${String(row.id_forma)}`)}>Quitar</button></li>
               })}
             </ul>
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
             <FormPicker label="Añadir forma al grado" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
-            <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-muted"><input type="checkbox" checked={newFormOptional} onChange={(event) => setNewFormOptional(event.currentTarget.checked)} />Opcional</label>
-            <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, es_opcional: newFormOptional })}>Añadir</button>
+            <GradeFormTypeSelect label="Tipo de la nueva forma" value={newFormType} onChange={setNewFormType} />
+            <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, ...gradeFormTypePatch(newFormType) })}>Añadir</button>
           </div>
         </div>
       ) : null}
@@ -1014,7 +1016,7 @@ export function DataManagementPage() {
                       )
                     }
                     if (column.dataType === 'boolean') {
-                      const defaultChecked = editingRow ? currentValue === true : column.name === 'es_instructor' ? creatingInstructor : currentValue !== false
+                      const defaultChecked = editingRow ? currentValue === true : column.name === 'es_instructor' ? creatingInstructor : column.name === 'es_optativa' ? false : currentValue !== false
                       const label = column.name === 'es_instructor' ? 'También es instructor (con acceso de instructor)' : fieldLabel(column)
                       return <label key={column.name} className="flex items-center gap-3 text-sm font-bold text-muted"><input name={column.name} type="checkbox" defaultChecked={defaultChecked} />{label}</label>
                     }
@@ -1029,7 +1031,7 @@ export function DataManagementPage() {
                     const isPassword = column.name === 'password_hash'
                     const inputType = isPassword ? 'password' : column.dataType === 'date' ? 'date' : column.dataType.includes('timestamp') ? 'datetime-local' : isNumber(column) ? 'number' : 'text'
                     const required = isPassword ? isCreating && (table === 'administradores' || table === 'alumnos') : !column.nullable
-                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
+                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}{isPassword ? <PasswordInput className={inputClass} name={column.name} visibilityLabel={editingRow ? 'nueva contraseña' : 'contraseña inicial'} defaultValue="" required={required} minLength={8} autoComplete="new-password" /> : <input className={inputClass} name={column.name} type={inputType} defaultValue={value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} />}</label>
                   })}
                   <div className="flex flex-wrap gap-3 md:col-span-2 xl:col-span-3">
                     <button className="min-h-10 rounded-full bg-red px-5 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={isSaving || (editingRow !== null && table === 'administradores')}>{isSaving ? 'Guardando…' : 'Guardar'}</button>

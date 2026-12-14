@@ -391,7 +391,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                     <div className="flex items-center justify-between gap-3 lg:contents">
                       <div className="min-w-0">
                         <strong className="block text-ink">{form?.nombre ?? `Forma ${formId}`}</strong>
-                        {row.es_opcional ? <span className="block text-xs text-muted">opcional</span> : null}
+                        {row.es_opcional ? <span className="block text-xs text-muted">{row.es_optativa ? 'optativa' : 'opcional'}</span> : null}
                       </div>
                       <span className="hidden text-sm text-muted lg:block">{styleName}</span>
                       <span className="shrink-0 lg:justify-self-start">

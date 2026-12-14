@@ -120,6 +120,8 @@ El recorrido de arranque es `index.html` → `src/main.tsx` → `src/App.tsx`.
 | `.node-version` y `.npmrc` | Documentan Node y activan la comprobación de versiones durante la instalación. |
 | `.gitattributes` | Mantiene finales de línea consistentes entre sistemas. |
 
+En Gestión → Grados y formas, cada forma del grado puede ser obligatoria, optativa u opcional. Las optativas y opcionales no se exigen para el examen ni se marcan automáticamente como sabidas al ascender. Las opcionales anteriores conservan su tipo; el backend debe aplicar la migración V49 antes de usar esta versión de la web.
+
 ## Comprobaciones
 
 ```bash
