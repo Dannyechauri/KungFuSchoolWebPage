@@ -77,10 +77,17 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
   const currentInstructorId = currentEvent?.id_instructor ?? currentRule?.id_instructor
   const availableRooms = rooms.filter((room) => room.activo || (currentRoomId !== null && currentRoomId !== undefined && entityKey(room.id_sala) === entityKey(currentRoomId)))
   const availableCourses = courses.filter((course) => !isRule || course.tipo_curso === 'HABITUAL')
+  // Si quien la tenía está de baja o desactivado, no se le ofrece: hay que elegir a otro a propósito.
+  const withoutInstructor = Boolean(currentEvent?.sin_instructor || currentRule?.sin_instructor)
   const availableInstructors = instructors.filter((instructor) =>
     instructor.activo !== false ||
-    (currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
+    (!withoutInstructor && currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
   )
+  // Sin instructor válido (de baja, o que no está en la lista), el desplegable empieza vacío en lugar de
+  // elegir el primero sin avisar.
+  const currentInstructorListed = currentInstructorId !== null && currentInstructorId !== undefined
+    && availableInstructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(currentInstructorId))
+  const mustChooseInstructor = (currentEvent || currentRule) ? (withoutInstructor || !currentInstructorListed) : false
 
   const formRef = useRef<HTMLFormElement>(null)
   function reportDraft() {
@@ -191,7 +198,8 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         </label>
         <label className={labelClass}>
           Instructor
-          <SelectField name="instructorId" defaultValue={entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required>
+          <SelectField name="instructorId" defaultValue={mustChooseInstructor ? '' : entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required>
+            {mustChooseInstructor ? <option value="" disabled>Elige un instructor (el anterior está de baja)</option> : null}
             {availableInstructors.map((instructor) => <option key={entityKey(instructor.id_instructor)} value={entityKey(instructor.id_instructor)}>{instructor.nombre}{instructor.activo === false ? ' · Inactivo' : ''}</option>)}
           </SelectField>
         </label>
