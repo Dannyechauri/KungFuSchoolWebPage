@@ -59,6 +59,7 @@ const friendlyFieldLabels: Record<string, string> = {
   descripcion: 'Descripción',
   dia_semana: 'Día de la semana',
   es_instructor: 'También es instructor',
+  es_wushu: 'Wushu (sigue el sistema de cinturones)',
   fecha_fin: 'Fecha de fin',
   fecha_hora: 'Fecha y hora de inicio',
   fecha_hora_fin: 'Fecha y hora de fin',
