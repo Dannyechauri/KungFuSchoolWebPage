@@ -200,6 +200,13 @@ describe('Alumnos y Gestión', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Datos guardados.'))
     const puts = calls.filter((call) => call.init?.method === 'PUT').map((call) => [call.url, JSON.parse(String(call.init?.body))])
     expect(puts).toEqual([['/api/database/tables/alumnos/rows/10', { es_wushu: false }]])
+    cleanup()
+
+    // El tipo es solo para la gestión del admin: en «Alumnos» del instructor no aparece.
+    mockApi()
+    renderAt(instructor, '/alumnos')
+    expect(await screen.findByRole('link', { name: /Aina Puig/u })).toBeTruthy()
+    expect(document.body.textContent).not.toContain('No wushu')
   })
 
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {

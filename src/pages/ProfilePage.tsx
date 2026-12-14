@@ -26,6 +26,10 @@ type Profile = {
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
 }
 
+function initials(name: string) {
+  return name.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('es') ?? '').join('')
+}
+
 type GradeForm = {
   id: number
   name: string
@@ -400,7 +404,10 @@ export function ProfilePage() {
 
       {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
       <PanelCard className="flex items-center gap-4 p-4">
-        {grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        {!wushu ? (
+          // Sin currículum marcial: un círculo claro con las iniciales, para que no parezca un cinturón.
+          <span className="grid size-14 shrink-0 place-items-center rounded-full border-4 border-line bg-white text-lg font-bold text-muted" aria-hidden="true">{initials(student.name)}</span>
+        ) : grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
           {wushu ? (

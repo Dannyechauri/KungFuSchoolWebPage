@@ -107,6 +107,9 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Sin grado asignado')).toBeNull()
     expect(screen.queryByText('Estilo principal')).toBeNull()
     expect(screen.queryByText('Formas que ya sabes')).toBeNull()
+    // Círculo con iniciales en lugar del cinturón; el tipo no se nombra al usuario.
+    expect(screen.getByText('MS')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/wushu/iu)
   })
 
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {
