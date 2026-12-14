@@ -8,6 +8,8 @@ export type StudentRow = {
   activo: boolean
   id_grado: string | number | null
   es_instructor: boolean
+  /** Sigue el sistema de cinturones (currículum marcial). Si no llega (backend anterior), se considera que sí. */
+  es_wushu?: boolean
   id_estilo_principal: string | number | null
   fecha_ingreso: string
   correo_electronico?: string | null
@@ -61,7 +63,7 @@ export type InstructorStyleRow = { id_instructor: string | number; id_estilo: st
 export const getInstructors = () => rows<InstructorRow>('instructores')
 export const getInstructorStyles = () => rows<InstructorStyleRow>('instructor_estilo')
 
-export type StudentPatch = Partial<Pick<StudentRow, 'nombre' | 'activo' | 'id_grado' | 'es_instructor' | 'id_estilo_principal' | 'fecha_ingreso' | 'correo_electronico' | 'fecha_nacimiento'>>
+export type StudentPatch = Partial<Pick<StudentRow, 'nombre' | 'activo' | 'id_grado' | 'es_instructor' | 'es_wushu' | 'id_estilo_principal' | 'fecha_ingreso' | 'correo_electronico' | 'fecha_nacimiento'>>
 
 /**
  * Cambia datos de un alumno (solo admin). Al marcar o desmarcar «es instructor», la base de datos

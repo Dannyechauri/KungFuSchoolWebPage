@@ -16,12 +16,18 @@ type Profile = {
     joinedOn: string
     active: boolean
     isInstructor: boolean
+    /** Sigue el sistema de cinturones. Si no llega (backend anterior), se considera que sí. */
+    wushu?: boolean
     mainStyle: { id: number; name: string } | null
   }
   grade: { id: number; name: string; beltColor: string; order: number; requiredForms: number; style: { id: number; name: string } | null } | null
   knownForms: { id: number; name: string; description: string | null; style: string; learnedOn: string }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('es') ?? '').join('')
 }
 
 type GradeForm = {
@@ -333,8 +339,25 @@ export function ProfilePage() {
   if (!profile) return <p className="text-muted">Cargando tu ficha…</p>
 
   const { student, grade, gradeForms, instructor } = profile
+  // El currículum marcial (cinturón y formas) es solo para usuarios wushu; el resto ve sus datos.
+  const wushu = student.wushu !== false
   const requiredGradeForms = gradeForms.filter((form) => !form.optional)
   const knownRequired = requiredGradeForms.filter((form) => form.known).length
+
+  const personalData = (
+    <>
+      <dl className="m-0 grid gap-4 sm:grid-cols-2">
+        <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
+        <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
+        <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
+        {wushu ? <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} /> : null}
+        {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
+        {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
+        {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
+      </dl>
+      <p className="m-0 mt-4 text-sm text-muted">Si algún dato no es correcto, avisa a la administración.</p>
+    </>
+  )
 
   async function acknowledgePromotion(notification: PromotionNotification) {
     setAcknowledgingPromotionId(notification.id_aviso)
@@ -381,12 +404,17 @@ export function ProfilePage() {
 
       {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
       <PanelCard className="flex items-center gap-4 p-4">
-        {grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        {!wushu ? (
+          // Sin currículum marcial: un círculo claro con las iniciales, para que no parezca un cinturón.
+          <span className="grid size-14 shrink-0 place-items-center rounded-full border-4 border-line bg-white text-lg font-bold text-muted" aria-hidden="true">{initials(student.name)}</span>
+        ) : grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
-          <p className="m-0 mt-0.5 font-semibold text-red-dark">
-            {grade ? grade.name : 'Sin grado asignado'}{grade?.style ? ` · ${grade.style.name}` : ''}
-          </p>
+          {wushu ? (
+            <p className="m-0 mt-0.5 font-semibold text-red-dark">
+              {grade ? grade.name : 'Sin grado asignado'}{grade?.style ? ` · ${grade.style.name}` : ''}
+            </p>
+          ) : null}
           <p className="m-0 mt-0.5 text-sm text-muted">
             {student.isInstructor ? 'Alumno e instructor' : 'Alumno'} desde {formatMonth(student.joinedOn.slice(0, 7))}
           </p>
@@ -401,8 +429,15 @@ export function ProfilePage() {
         </section>
       ) : null}
 
+      {!wushu ? (
+        <PanelCard className="mt-4 p-4">
+          <h2 className="m-0 mb-3 text-lg font-bold text-ink">Mis datos</h2>
+          {personalData}
+        </PanelCard>
+      ) : null}
+
       {/* 2. Lo que estás aprendiendo, a la vista, con tu avance. */}
-      <PanelCard className="mt-4 px-4 pt-4">
+      {wushu ? <PanelCard className="mt-4 px-4 pt-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-lg font-bold text-ink">Formas de tu grado</h2>
           {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
@@ -441,18 +476,9 @@ export function ProfilePage() {
           )}
         </Fold>
         <Fold title="Mis datos">
-          <dl className="m-0 grid gap-4 sm:grid-cols-2">
-            <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
-            <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
-            <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
-            <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} />
-            {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
-            {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
-            {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
-          </dl>
-          <p className="m-0 mt-4 text-sm text-muted">Si algún dato no es correcto, avisa a la administración.</p>
+          {personalData}
         </Fold>
-      </PanelCard>
+      </PanelCard> : null}
     </section>
   )
 }

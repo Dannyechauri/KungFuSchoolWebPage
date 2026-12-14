@@ -50,6 +50,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
       fecha_ingreso: String(data.get('ingreso') ?? ''),
       id_estilo_principal: styleId || null,
       id_grado: gradeId || null,
+      es_wushu: data.get('wushu') === 'on',
     }
     // Solo se envía lo que ha cambiado (p. ej. el correo, que el backend comprueba que no esté repetido).
     const before: StudentPatch = {
@@ -59,6 +60,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
       fecha_ingreso: day(student.fecha_ingreso),
       id_estilo_principal: key(student.id_estilo_principal) || null,
       id_grado: key(student.id_grado) || null,
+      es_wushu: student.es_wushu !== false,
     }
     const patch = Object.fromEntries(Object.entries(next).filter(([field, value]) => before[field as keyof StudentPatch] !== value)) as StudentPatch
     if (!Object.keys(patch).length) { onClose(); return }
@@ -108,6 +110,13 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
           </label>
         </div>
         {styleId && !styleGrades.length ? <p className="m-0 text-xs text-muted">Este estilo todavía no tiene grados.</p> : null}
+        <label className="flex min-h-11 items-start gap-3 rounded-soft border border-line bg-white p-3 text-sm text-ink">
+          <input className="mt-0.5 size-5 shrink-0 accent-red" type="checkbox" name="wushu" defaultChecked={student.es_wushu !== false} />
+          <span>
+            <strong className="block">Wushu</strong>
+            <span className="text-muted">Sigue el sistema de cinturones y ve su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran.</span>
+          </span>
+        </label>
         {gradeId !== key(student.id_grado) && gradeId ? <p className="m-0 rounded-soft bg-gold/15 p-2.5 text-xs text-ink">Si es un ascenso (un grado más alto del mismo estilo), el alumno verá «¡Enhorabuena!» al entrar en la app.</p> : null}
         {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
       </form>

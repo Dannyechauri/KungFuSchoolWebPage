@@ -342,6 +342,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>
           <p className="m-0 mt-0.5 text-sm text-muted">{student.es_instructor ? 'Alumno e instructor' : 'Alumno'} desde {monthFormatter.format(new Date(`${student.fecha_ingreso.slice(0, 10)}T12:00:00`))}</p>
           {!student.activo ? <span className="mt-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted">De baja</span> : null}
+          {isAdmin && management && student.es_wushu === false ? <span className="mt-1 ml-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted" title="No sigue el sistema de cinturones: no ve su currículum marcial. Sus datos se conservan.">No wushu</span> : null}
           {isAdmin && management ? (
             <button className="mt-2 block min-h-10 rounded-full border border-line bg-white px-3.5 text-sm font-bold text-red-dark" type="button" onClick={() => { setNotice(null); setEditing(true) }}>Editar datos</button>
           ) : null}
