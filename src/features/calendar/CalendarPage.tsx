@@ -166,7 +166,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
             <strong lang="es" className={`mt-0.5 block [overflow-wrap:normal] hyphens-auto ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
-        {!compact ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
+        {!compact && !event.restringida ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
         {features.participation && !compact && event.activo && (event.mi_participacion || event.asistentes || event.completo) ? (
           <span className="mt-1 block truncate text-[0.68rem] font-bold">
             {[
@@ -189,9 +189,9 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
         >
           <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker}`} aria-hidden="true" />
           <strong className="block">{event.curso_nombre}</strong>
-          <span className="mt-1 block">{eventTimeRange(event)} · {eventRoom(event)}</span>
-          <span className="mt-1 block">{event.instructor_nombre}</span>
-          <span className="mt-1 block text-xs text-muted">{event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.curso_tema}</span>
+          <span className="mt-1 block">{eventTimeRange(event)}{event.restringida ? '' : ` · ${eventRoom(event)}`}</span>
+          {event.restringida ? null : <span className="mt-1 block">{event.instructor_nombre}</span>}
+          {event.restringida ? null : <span className="mt-1 block text-xs text-muted">{event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.curso_tema}</span>}
         </div>,
         document.body,
       ) : null}
@@ -250,7 +250,7 @@ function WeekSchedule({ events, weekKeys, instructorId, onSelectDay, onSelectEve
                   {activities.map((event) => (
                     <div key={entityKey(event.id_curso_agendado)} className="min-w-0">
                       <CalendarEventCard event={event} instructorId={instructorId} onSelect={() => onSelectEvent(event)} />
-                      <button className="min-h-11 w-full text-right text-sm font-bold text-red-dark" type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => onSelectEvent(event)}>Abrir actividad →</button>
+                      {event.restringida ? null : <button className="min-h-11 w-full text-right text-sm font-bold text-red-dark" type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => onSelectEvent(event)}>Abrir actividad →</button>}
                     </div>
                   ))}
                 </div>
@@ -418,6 +418,8 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   const [selection, setSelection] = useState<{ event: CalendarEvent; at: string } | null>(() => navigationState?.openEvent ? { event: navigationState.openEvent, at: location.key } : null)
   const selectedEvent = selection && selection.at === location.key ? selection.event : null
   function setSelectedEvent(event: CalendarEvent | null) {
+    // Una clase restringida solo enseña título y hora: no tiene detalle que abrir.
+    if (event?.restringida) return
     setSelection(event ? { event, at: location.key } : null)
   }
   const [editing, setEditing] = useState<{ eventKey: string; scope: EventEditScope } | null>(null)
@@ -1031,7 +1033,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <span className={`h-9 w-1 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''}`} aria-hidden="true" />
                   <EventCardButton className="min-w-0 text-left" onSelect={() => setSelectedEvent(event)}>
                     <strong className="block truncate text-base text-ink">{event.curso_nombre}</strong>
-                    <span className="mt-0.5 block truncate text-sm text-muted"><b className="font-bold text-red-dark">{eventTimeRange(event)}</b> · {event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
+                    <span className="mt-0.5 block truncate text-sm text-muted"><b className="font-bold text-red-dark">{eventTimeRange(event)}</b>{event.restringida ? '' : ` · ${event.curso_tema} · ${event.instructor_nombre} · ${eventRoom(event)}`}</span>
                   </EventCardButton>
                 </li>
               ) : (
@@ -1040,12 +1042,12 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                     <span className="flex items-start gap-3">
                       <span className={`mt-1.5 size-3 shrink-0 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
                       <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
-                      <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>
+                      {event.restringida ? null : <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>}
                       </span>
                     </span>
                   </EventCardButton>
                   <time className="shrink-0 text-sm font-bold text-red-dark">{formatCalendarDate(event.fecha_hora.slice(0, 10), { day: 'numeric', month: 'short' })} · {eventTimeRange(event)}</time>
-                  {mobile ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => setSelectedEvent(event)}>Abrir actividad →</button> : null}
+                  {mobile && !event.restringida ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => setSelectedEvent(event)}>Abrir actividad →</button> : null}
                 </li>
               ))}
             </ul>
@@ -1089,13 +1091,13 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
                           <h3 className="m-0"><EventCardButton className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
-                          <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>
-                          <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)} · {eventRoom(event)}</p>
+                          {event.restringida ? null : <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>}
+                          <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)}{event.restringida ? '' : ` · ${eventRoom(event)}`}</p>
                           <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Cambiada' : ''}</p>
                         </div>
                         <div className="grid justify-items-start gap-2">
                           <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${event.activo ? 'bg-green-100 text-green-800' : 'bg-line text-muted'}`}>{event.activo ? 'Activa' : 'Cancelada'}</span>
-                          {mobile ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => { setSelectedDate(null); setSelectedEvent(event) }}>Abrir actividad →</button> : null}
+                          {mobile && !event.restringida ? <button className={`${buttonClass} border border-line text-red-dark`} type="button" aria-label={`Abrir actividad: ${event.curso_nombre}`} onClick={() => { setSelectedDate(null); setSelectedEvent(event) }}>Abrir actividad →</button> : null}
                         </div>
                       </div>
                     </article>
