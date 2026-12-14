@@ -21,7 +21,7 @@ const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 
 const tables: Record<string, unknown[]> = {
   alumnos: [
     { id_alumno: '10', nombre: 'Marc Soler', activo: true, id_grado: '1', es_instructor: false, id_estilo_principal: '1', fecha_ingreso: '2024-01-10' },
-    { id_alumno: '11', nombre: 'Aina Puig', activo: true, id_grado: '2', es_instructor: false, id_estilo_principal: '2', fecha_ingreso: '2023-05-01' },
+    { id_alumno: '11', nombre: 'Aina Puig', activo: true, id_grado: '2', es_instructor: false, es_wushu: false, id_estilo_principal: '2', fecha_ingreso: '2023-05-01' },
     { id_alumno: '12', nombre: 'Baja Antigua', activo: false, id_grado: '1', es_instructor: false, id_estilo_principal: '1', fecha_ingreso: '2020-01-01' },
   ],
   grados: [
@@ -182,6 +182,26 @@ describe('Alumnos y Gestión', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Marc Soler está de baja.'))
     expect(puts().at(-1)).toEqual(['/api/database/tables/alumnos/rows/10', { activo: false }])
   })
+  it('el admin marca quién es wushu: «No wushu» en la lista y en la ficha, y el interruptor guarda solo ese cambio', async () => {
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos')
+    const list = within(await screen.findByRole('list', { name: 'Lista de alumnos' }))
+    expect(list.getByRole('link', { name: /Aina Puig/u }).textContent).toContain('No wushu')
+    expect(list.getByRole('link', { name: /Marc Soler/u }).textContent).not.toContain('No wushu')
+    cleanup()
+
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }))
+    const wushu = within(screen.getByRole('dialog', { name: 'Editar datos' })).getByRole('checkbox', { name: /Wushu/u }) as HTMLInputElement
+    expect(wushu.checked).toBe(true)
+    await user.click(wushu)
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Datos guardados.'))
+    const puts = calls.filter((call) => call.init?.method === 'PUT').map((call) => [call.url, JSON.parse(String(call.init?.body))])
+    expect(puts).toEqual([['/api/database/tables/alumnos/rows/10', { es_wushu: false }]])
+  })
+
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {
     vi.stubGlobal('innerWidth', 1280)
     mockApi()

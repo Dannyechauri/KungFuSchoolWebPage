@@ -152,7 +152,7 @@ export function StudentsPage({ management = false, selectedId, split = false }: 
                     <Link className={`flex min-h-14 items-center gap-3 py-2 text-ink no-underline ${selectedId === key(student.id_alumno) ? '-mx-2 rounded-soft bg-gold/15 px-2' : ''}`} to={`${base}/${key(student.id_alumno)}`} replace={split} aria-current={selectedId === key(student.id_alumno) ? 'page' : undefined}>
                       <BeltMark color={grade?.color_cinturon} className="size-4 ring-1 ring-ink/15" />
                       <span className="min-w-0 flex-1">
-                        <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}</strong>
+                        <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}{student.es_wushu === false ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">No wushu</span> : null}</strong>
                         <small className="block truncate text-xs text-muted">
                           {grade ? grade.nombre : 'Sin grado'}{style ? ` · ${style.nombre}` : ''}
                         </small>

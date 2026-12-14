@@ -92,6 +92,23 @@ describe('ProfilePage', () => {
     expect(headings).toEqual(['Shaolin · 1', 'Ving Tsun · 1'])
   })
 
+  it('a un usuario no wushu le enseña solo sus datos, sin cinturón ni formas', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      const base = profile(null)
+      return new Response(JSON.stringify({ ...base, student: { ...base.student, wushu: false }, grade: null, knownForms: [], gradeForms: [] }), { status: 200 })
+    }))
+    render(<ProfilePage />)
+
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Mis datos' })).toBeTruthy()
+    expect(screen.getByText('Correo electrónico')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Formas de tu grado' })).toBeNull()
+    expect(screen.queryByText('Sin grado asignado')).toBeNull()
+    expect(screen.queryByText('Estilo principal')).toBeNull()
+    expect(screen.queryByText('Formas que ya sabes')).toBeNull()
+  })
+
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/api/me/birthdays/today')) return new Response(JSON.stringify([]), { status: 200 })
