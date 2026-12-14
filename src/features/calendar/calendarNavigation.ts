@@ -14,4 +14,6 @@ export type CalendarNavigationState = {
   calendarState?: CalendarPageState
   editEvent?: CalendarEvent
   createEventAt?: string
+  /** Abre directamente el detalle de esta clase (p. ej. desde «Hoy»); «Atrás» vuelve a la pantalla anterior. */
+  openEvent?: CalendarEvent
 }

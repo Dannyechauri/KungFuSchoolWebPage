@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "dev:reset": "node scripts/dev.mjs --reset",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo"
   },
   "dependencies": {
     "react": "^19.2.8",

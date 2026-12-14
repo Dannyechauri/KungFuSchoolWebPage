@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { invalidateRows } from '../features/students/studentsApi'
 import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
@@ -322,10 +323,40 @@ function StudentStyleGradeFields({ styleColumn, gradeColumn, styles, grades, ini
   </>
 }
 
-function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
+/** Dos selectores: primero el estilo y luego sus formas (en móvil, uno debajo del otro). */
+function FormPicker({ label, groups, styleValue, onStyleChange, value, onChange }: {
+  label: string
+  groups: { style: Row; forms: Row[] }[]
+  styleValue: string
+  onStyleChange: (styleId: string) => void
+  value: string
+  onChange: (formId: string) => void
+}) {
+  const current = groups.find(({ style }) => String(style.id_estilo) === styleValue) ?? groups[0]
+  return (
+    <>
+      <label className="grid gap-2 text-sm font-bold text-muted">Estilo
+        <SelectField value={current ? String(current.style.id_estilo) : ''} disabled={!groups.length} onChange={(event) => onStyleChange(event.currentTarget.value)}>
+          {!groups.length ? <option value="">No quedan formas</option> : null}
+          {groups.map(({ style, forms }) => <option key={String(style.id_estilo)} value={String(style.id_estilo)}>{String(style.nombre)} ({forms.length})</option>)}
+        </SelectField>
+      </label>
+      <label className="grid gap-2 text-sm font-bold text-muted">{label}
+        <SelectField value={value} disabled={!current} onChange={(event) => onChange(event.currentTarget.value)}>
+          <option value="">Selecciona una forma</option>
+          {current?.forms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
+        </SelectField>
+      </label>
+    </>
+  )
+}
+
+function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
   kind: RelationshipKind
   recordId: string
   gradeId?: string
+  /** Estilo del alumno o del grado: sus formas salen primero en los desplegables. */
+  styleId?: string
   canManageFormStatus: boolean
   canRemoveKnownForm: boolean
   canMarkLearning: boolean
@@ -342,6 +373,7 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
   const [learnedDates, setLearnedDates] = useState<Record<string, string>>({})
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({})
   const [newFormOptional, setNewFormOptional] = useState(false)
+  const [pickerStyleId, setPickerStyleId] = useState(styleId ?? '')
 
   const relatedTables = relatedTablesByKind[kind]
 
@@ -398,6 +430,11 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
   const availableForms = forms.filter((form) => kind === 'student'
     ? !knownFormIds.has(String(form.id_forma))
     : !configuredFormIds.has(String(form.id_forma)))
+  // Desplegables de formas agrupados por estilo, con el del alumno o del grado primero.
+  const availableFormGroups = [...styles]
+    .sort((a, b) => Number(String(b.id_estilo) === styleId) - Number(String(a.id_estilo) === styleId) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
+    .map((style) => ({ style, forms: availableForms.filter((form) => String(form.id_estilo) === String(style.id_estilo)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')) }))
+    .filter((group) => group.forms.length)
   const availableStyles = styles.filter((style) => !assignedStyleIds.has(String(style.id_estilo)))
 
   async function changeRelation(tableName: string, method: 'POST' | 'PUT' | 'DELETE', payload: Row, id?: string) {
@@ -574,13 +611,8 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
               })}
             </ul>
           )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-            <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma sabida
-              <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
-                <option value="">Selecciona una forma</option>
-                {availableForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
-              </SelectField>
-            </label>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
+            <FormPicker label="Añadir forma sabida" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
             <label className="grid gap-2 text-sm font-bold text-muted">Fecha aprendida<input className={inputClass} type="date" value={learnedOn} onChange={(event) => setLearnedOn(event.currentTarget.value)} /></label>
             <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId || !learnedOn} onClick={() => void changeRelation('alumno_forma', 'POST', { id_alumno: recordId, id_forma: selectedFormId, fecha_aprendida: learnedOn })}>Añadir</button>
           </div>
@@ -599,13 +631,8 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
               })}
             </ul>
           )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-            <label className="grid gap-2 text-sm font-bold text-muted">Añadir forma al grado
-              <SelectField value={selectedFormId} onChange={(event) => setSelectedFormId(event.currentTarget.value)}>
-                <option value="">Selecciona una forma</option>
-                {availableForms.map((form) => <option key={String(form.id_forma)} value={String(form.id_forma)}>{String(form.nombre)}</option>)}
-              </SelectField>
-            </label>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
+            <FormPicker label="Añadir forma al grado" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
             <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-muted"><input type="checkbox" checked={newFormOptional} onChange={(event) => setNewFormOptional(event.currentTarget.checked)} />Opcional</label>
             <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, es_opcional: newFormOptional })}>Añadir</button>
           </div>
@@ -638,6 +665,8 @@ function RelationshipDetails({ kind, recordId, gradeId, canManageFormStatus, can
 }
 
 export function DataManagementPage() {
+  // Aquí se puede cambiar cualquier tabla: al salir, las pantallas de Gestión vuelven a pedirlas.
+  useEffect(() => () => invalidateRows(), [])
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   const isInstructor = user?.role === 'INSTRUCTOR'
@@ -850,24 +879,9 @@ export function DataManagementPage() {
 
   return (
     <section className="w-full">
-      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Administración</p>
+      <p className="mb-2 text-xs font-black tracking-[0.12em] text-red uppercase">Escuela</p>
       <h1 className="m-0 text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">Datos de la escuela</h1>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted">{isAdmin ? 'Gestiona personas, formación y organización de las clases.' : 'Consulta alumnos, cursos, formación y horarios; registra avances y comentarios en las fichas.'}</p>
-      <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-ink">
-        <input
-          className="size-5 accent-red"
-          type="checkbox"
-          checked={friendlyMode}
-          onChange={(event) => {
-            setFriendlyMode(event.currentTarget.checked)
-            if (event.currentTarget.checked) {
-              const group = friendlyGroups.find((candidate) => candidate.tables.includes(table))
-              setFriendlyCategory(group?.id ?? 'other')
-            }
-          }}
-        />
-        Vista amigable
-      </label>
 
       {tableListError ? (
         <div className="mt-5 rounded-soft bg-red/10 p-3 text-sm text-red-dark" role="alert">
@@ -1014,8 +1028,8 @@ export function DataManagementPage() {
                     }
                     const isPassword = column.name === 'password_hash'
                     const inputType = isPassword ? 'password' : column.dataType === 'date' ? 'date' : column.dataType.includes('timestamp') ? 'datetime-local' : isNumber(column) ? 'number' : 'text'
-                    const required = isPassword ? isCreating && table === 'administradores' : !column.nullable
-                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : table === 'alumnos' ? 'Contraseña inicial (vacío = nombre sin espacios)' : 'Contraseña inicial' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
+                    const required = isPassword ? isCreating && (table === 'administradores' || table === 'alumnos') : !column.nullable
+                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
                   })}
                   <div className="flex flex-wrap gap-3 md:col-span-2 xl:col-span-3">
                     <button className="min-h-10 rounded-full bg-red px-5 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={isSaving || (editingRow !== null && table === 'administradores')}>{isSaving ? 'Guardando…' : 'Guardar'}</button>
@@ -1029,6 +1043,7 @@ export function DataManagementPage() {
                     kind={table === 'alumnos' ? 'student' : table === 'grados' ? 'grade' : 'instructor'}
                     recordId={String(editingRow[primaryKeyColumns(columns)[0]?.name ?? ''] ?? '')}
                     gradeId={table === 'alumnos' ? String(editingRow.id_grado ?? '') : undefined}
+                    styleId={table === 'alumnos' ? String(editingRow.id_estilo_principal ?? '') : table === 'grados' ? String(editingRow.id_estilo ?? '') : undefined}
                                       canManageFormStatus={isAdmin}
                                       canRemoveKnownForm={isInstructor}
                                       canMarkLearning={isInstructor}
@@ -1130,6 +1145,28 @@ export function DataManagementPage() {
           )}
           {foreignKeyTables.some((name) => references[name]?.rows.length === 500) ? <p className="mt-2 text-xs text-muted">Los selectores de relaciones muestran como máximo 500 opciones por tabla.</p> : null}
         </>
+      ) : null}
+
+      {/* Modo avanzado (todas las tablas, también las de relación): solo administración,
+          como recurso para casos que la vista normal no cubre. */}
+      {isAdmin ? (
+        <p className="mt-8 border-t border-line pt-4 text-sm text-muted">
+          <button
+            className="font-bold text-ink underline"
+            type="button"
+            onClick={() => {
+              const next = !friendlyMode
+              setFriendlyMode(next)
+              if (next) {
+                const group = friendlyGroups.find((candidate) => candidate.tables.includes(table))
+                setFriendlyCategory(group?.id ?? 'other')
+              }
+            }}
+          >
+            {friendlyMode ? 'Modo avanzado' : 'Volver a la vista normal'}
+          </button>
+          {friendlyMode ? ' · todas las tablas de la base, para casos que esta vista no cubre.' : ' · estás viendo todas las tablas de la base.'}
+        </p>
       ) : null}
     </section>
   )

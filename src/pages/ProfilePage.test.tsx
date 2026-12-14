@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { features } from '../config/features'
 import { ProfilePage } from './ProfilePage'
 
 afterEach(() => {
@@ -44,39 +45,51 @@ function mockApi() {
 }
 
 describe('ProfilePage', () => {
-  it('combina las formas aprendidas y del grado por estilo y guarda el avance', async () => {
+  it('muestra la ficha compacta: grado arriba, formas del grado con avance y el resto plegado', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()
     render(<ProfilePage />)
 
-    const formsHeading = await screen.findByRole('heading', { name: 'Formas' })
-    expect(screen.queryByRole('heading', { name: 'Obligatorias' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Opcionales' })).toBeNull()
-    expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(1)
-    expect(screen.getByText('Forma anterior')).toBeTruthy()
-    expect(await screen.findByText('Ana Sol')).toBeTruthy()
-    expect(screen.getByText('Ving Tsun')).toBeTruthy()
-    expect(screen.getByText('Opcional')).toBeTruthy()
-    expect(screen.getByText('Estilo principal')).toBeTruthy()
-    expect(screen.getByText('Estilo Shaolin')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    expect(screen.getByText('Cinta Naranja · Shaolin')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Formas de tu grado' })).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
-    expect(formsHeading).toBeTruthy()
-    expect(screen.getAllByText('Sabida')).toHaveLength(2)
+    expect(screen.getByText('Taiji · opcional')).toBeTruthy()
+    // Wu Bu Quan sale en el grado (Sabida) y en «Formas que ya sabes»; Forma anterior solo en las sabidas.
+    expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(2)
+    expect(screen.getAllByText('Sabida')).toHaveLength(1)
+    expect(screen.getByText('Forma anterior').closest('details')?.open).toBe(false)
+    expect(screen.getByText('Estilo principal').closest('details')?.open).toBe(false)
+    expect(screen.queryByText('Ana Sol')).toBeNull()
 
-    const [markLearning] = screen.getAllByRole('button', { name: 'Marcar como aprendiendo' })
+    const [markLearning] = screen.getAllByRole('button', { name: 'Empezar a aprenderla' })
     await user.click(markLearning!)
-    await screen.findByText('Aprendiendo · 0%')
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('0'))
 
     fireEvent.change(screen.getByLabelText('Porcentaje de avance en Lian Bu Quan'), { target: { value: '45' } })
     await user.click(screen.getByRole('button', { name: 'Guardar avance' }))
-    await screen.findByText('Aprendiendo · 45%')
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('45'))
     expect(screen.getByRole('status').textContent).toContain('45%')
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(puts.at(-1)?.[1]?.body))).toEqual({ percent: 45 })
 
     await user.click(screen.getByRole('button', { name: 'Dejar de aprender' }))
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Marcar como aprendiendo' })).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Empezar a aprenderla' })).toHaveLength(2))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
+  })
+
+  it('con todas las obligatorias al 100 % avisa de que está listo para examen; las sabidas se agrupan por estilo', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/exam')) return new Response(JSON.stringify({ nextGrade: 'Cinta Azul' }), { status: 200 })
+      return new Response(JSON.stringify(profile({ percent: 100, updatedOn: '2026-02-01' })), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect((await screen.findAllByText('100%')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/validar/u)).toBeNull()
+    expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinta Azul')
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Shaolin · 1', 'Ving Tsun · 1'])
   })
 
   it('muestra la felicitación del ascenso hasta confirmar recepción', async () => {
@@ -103,7 +116,19 @@ describe('ProfilePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/me/promotions/19/acknowledge', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('no muestra Logros en la v1, porque el ranking está oculto', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      return new Response(JSON.stringify(profile(null)), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect(await screen.findByText('Mis datos')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Logros' })).toBeNull()
+  })
+
   it('abre la ventana de logros con las medallas de los rankings mensuales', async () => {
+    features.performance = true
+    onTestFinished(() => { features.performance = false })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/api/me/birthdays/today') || url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
       if (url.endsWith('/api/me/achievements')) {

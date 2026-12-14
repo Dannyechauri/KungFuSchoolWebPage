@@ -6,16 +6,24 @@ import { CalendarManagementPage } from './features/calendar/CalendarManagementPa
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
+import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
-import { HomePage } from './pages/HomePage'
+import { EncyclopediaPage } from './pages/EncyclopediaPage'
+import { CoursesPage } from './features/management/CoursesPage'
+import { GradesFormsPage } from './features/management/GradesFormsPage'
+import { InstructorsPage } from './features/management/InstructorsPage'
+import { ManagementPage } from './features/management/ManagementPage'
+import { RoomsPage } from './features/management/RoomsPage'
+import { StudentsWorkspace } from './features/students/StudentsWorkspace'
 import { PerformancePage } from './pages/PerformancePage'
 import { ProfilePage } from './pages/ProfilePage'
+import { TodayPage } from './pages/TodayPage'
 
 function AuthenticatedApp() {
   const { user, isCheckingSession } = useAuth()
 
   if (isCheckingSession) {
-    return <main className="grid min-h-screen place-items-center text-muted">Comprobando sesión…</main>
+    return <main className="grid min-h-screen place-items-center text-muted">Cargando…</main>
   }
 
   if (!user) {
@@ -25,9 +33,12 @@ function AuthenticatedApp() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-      <Route index element={user.role === 'ADMIN' ? <HomePage /> : <Navigate to="/mi-ficha" replace />} />
-        <Route path="calendario" element={<CalendarPage />} />
-        <Route path="mi-desempeno" element={<PerformancePage />} />
+        <Route index element={<TodayPage />} />
+        <Route path="calendario" element={<CalendarPage key="calendario" />} />
+        <Route path="actividades" element={<CalendarPage key="actividades" mode="activities" />} />
+        <Route path="enciclopedia" element={<EncyclopediaPage />} />
+        {/* Oculto en la v1: sin la ruta, /mi-desempeno cae en la redirección al inicio. */}
+        {features.performance ? <Route path="mi-desempeno" element={<PerformancePage />} /> : null}
         <Route
           path="calendario/gestionar"
           element={
@@ -52,6 +63,22 @@ function AuthenticatedApp() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="alumnos/:studentId?"
+          element={
+            <ProtectedRoute required="data">
+              <StudentsWorkspace />
+            </ProtectedRoute>
+          }
+        />
+        {/* Gestión del admin por tareas (ticket C2). */}
+        <Route path="gestion" element={<ProtectedRoute required="ADMIN"><ManagementPage /></ProtectedRoute>} />
+        <Route path="gestion/alumnos/:studentId?" element={<ProtectedRoute required="ADMIN"><StudentsWorkspace management /></ProtectedRoute>} />
+        <Route path="gestion/instructores" element={<ProtectedRoute required="ADMIN"><InstructorsPage /></ProtectedRoute>} />
+        <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
+        <Route path="gestion/grados" element={<ProtectedRoute required="ADMIN"><GradesFormsPage /></ProtectedRoute>} />
+        <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -1,0 +1,222 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '../../layouts/AppLayout'
+import { AuthContext, type AuthUser } from '../auth/authContext'
+import { StudentFilePage } from './StudentFilePage'
+import { StudentsPage } from './StudentsPage'
+import { StudentsWorkspace } from './StudentsWorkspace'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+const admin: AuthUser = { authenticated: true, role: 'ADMIN', userId: 1, displayName: 'Admin', studentId: null }
+const instructor: AuthUser = { authenticated: true, role: 'INSTRUCTOR', userId: 2, displayName: 'Marta Serra', studentId: 2, instructorId: 7 }
+
+const tables: Record<string, unknown[]> = {
+  alumnos: [
+    { id_alumno: '10', nombre: 'Marc Soler', activo: true, id_grado: '1', es_instructor: false, id_estilo_principal: '1', fecha_ingreso: '2024-01-10' },
+    { id_alumno: '11', nombre: 'Aina Puig', activo: true, id_grado: '2', es_instructor: false, id_estilo_principal: '2', fecha_ingreso: '2023-05-01' },
+    { id_alumno: '12', nombre: 'Baja Antigua', activo: false, id_grado: '1', es_instructor: false, id_estilo_principal: '1', fecha_ingreso: '2020-01-01' },
+  ],
+  grados: [
+    { id_grado: '1', nombre: 'Cinturón amarillo', color_cinturon: 'Amarillo', id_estilo: '1', orden_grado: 1 },
+    { id_grado: '2', nombre: 'Cinturón verde', color_cinturon: 'Verde', id_estilo: '2', orden_grado: 3 },
+    { id_grado: '3', nombre: 'Cinturón naranja', color_cinturon: 'Naranja', id_estilo: '1', orden_grado: 2 },
+  ],
+  estilos: [{ id_estilo: '1', nombre: 'Hung Gar' }, { id_estilo: '2', nombre: 'Shaolin Norte' }],
+  formas: [
+    { id_forma: '100', nombre: 'Mui Fah', id_estilo: '1', descripcion: null },
+    { id_forma: '101', nombre: 'Fu Pao', id_estilo: '1', descripcion: null },
+    { id_forma: '102', nombre: 'Lau Gar', id_estilo: '1', descripcion: null },
+    { id_forma: '200', nombre: 'Lanza', id_estilo: '2', descripcion: null },
+  ],
+  grado_forma: [
+    { id_grado: '1', id_forma: '100', es_opcional: false },
+    { id_grado: '1', id_forma: '101', es_opcional: false },
+  ],
+}
+
+function mockApi() {
+  const calls: { url: string; init?: RequestInit }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, init })
+    const table = /^\/api\/database\/tables\/([a-z_]+)\/rows/u.exec(url)?.[1]
+    if (table) return json(tables[table] ?? [])
+    if (url === '/api/database/students/exam-ready') {
+      return json([{ id_alumno: '10', alumno: 'Marc Soler', grado: 'Cinturón amarillo', id_grado_siguiente: '3', grado_siguiente: 'Cinturón naranja', formas: 2 }])
+    }
+    if (url === '/api/database/students/10/known-forms' && init?.method === 'POST') return json({ added: JSON.parse(String(init.body)).formIds, alreadyKnown: [] })
+    if (url === '/api/database/students/10/known-forms') {
+      return json([{ id_forma: '100', fecha_aprendida: '2025-03-04', nombre: 'Mui Fah', id_estilo: '1', estilo: 'Hung Gar' }])
+    }
+    if (url === '/api/database/students/10/learning-forms') return json([{ id_forma: '101', porcentaje: 100, fecha_actualizacion: '2026-12-01' }])
+    if (url.endsWith('/comments')) return json([])
+    return json([])
+  }))
+  return calls
+}
+
+function renderAt(user: AuthUser, path: string) {
+  return render(
+    <AuthContext.Provider value={{ user, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/alumnos" element={<StudentsPage />} />
+          <Route path="/gestion/alumnos" element={<StudentsPage management />} />
+          <Route path="/alumnos/:studentId" element={<StudentFilePage />} />
+          <Route path="/gestion/alumnos/:studentId" element={<StudentFilePage management />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+}
+
+describe('Alumnos y Gestión', () => {
+  it('lista solo los alumnos activos, filtra por estilo y busca por nombre', async () => {
+    mockApi()
+    const user = userEvent.setup()
+    renderAt(instructor, '/alumnos')
+    const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
+    expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      expect.stringContaining('Aina Puig'), expect.stringContaining('Marc Soler'),
+    ])
+    expect(screen.queryByText('Baja Antigua')).toBeNull()
+    // El instructor ve arriba a los listos para examen, y la etiqueta en la lista.
+    expect(screen.getByText('Listos para examen · 1')).toBeTruthy()
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('Listo para examen · Cinturón naranja')
+
+    await user.click(screen.getByRole('button', { name: 'Hung Gar · 1' }))
+    expect(within(list).getAllByRole('link')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Todos · 2' }))
+    await user.type(screen.getByLabelText('Buscar alumno'), 'aina')
+    expect(within(screen.getByRole('list', { name: 'Lista de alumnos' })).getByRole('link').getAttribute('href')).toBe('/alumnos/11')
+  })
+
+  it('en Gestión › Alumnos, el admin ve la etiqueta de listo para examen (el apartado está en Gestión)', async () => {
+    mockApi()
+    renderAt(admin, '/gestion/alumnos')
+    const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
+    await waitFor(() => expect(within(list).getByRole('link', { name: /Marc Soler/u }).textContent).toContain('Listo para examen'))
+    expect(screen.queryByText('Listos para examen · 1')).toBeNull()
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).getAttribute('href')).toBe('/gestion/alumnos/10')
+  })
+
+  it('en la ficha, listo para examen; solo el admin sube de grado al aprobar (y no hay «Validar»)', async () => {
+    mockApi()
+    renderAt(instructor, '/alumnos/10')
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinturón naranja')
+    expect(screen.queryByText(/validar/u)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Validar|Ha aprobado/u })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Añadir formas sabidas' })).toBeNull()
+    cleanup()
+
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: 'Ha aprobado: subir a Cinturón naranja' }))
+    expect(screen.getByRole('group', { name: 'Confirmar el ascenso' }).textContent).toContain('las formas de su grado quedarán como sabidas')
+    await user.click(screen.getByRole('button', { name: 'Sí, subir de grado' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('¡Ascenso registrado! Marc Soler ya es Cinturón naranja.'))
+    const put = calls.find((call) => call.init?.method === 'PUT')!
+    expect([put.url, JSON.parse(String(put.init?.body))]).toEqual(['/api/database/tables/alumnos/rows/10', { id_grado: '3' }])
+  })
+
+  it('el selector agrupa las formas por estilo, con el del alumno primero, y añade varias a la vez', async () => {
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: '+ Añadir formas sabidas' }))
+    const dialog = screen.getByRole('dialog', { name: 'Añadir formas sabidas' })
+    expect(within(dialog).getByRole('button', { name: 'Hung Gar · su estilo' }).getAttribute('aria-pressed')).toBe('true')
+    // La que ya sabe, marcada y desactivada; las de su grado, señaladas.
+    expect((within(dialog).getByRole('checkbox', { name: /Mui Fah/u }) as HTMLInputElement).disabled).toBe(true)
+    expect(within(dialog).getByText('de su grado')).toBeTruthy()
+    expect(within(dialog).queryByText('Lanza')).toBeNull()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Todos' }))
+    expect(within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Hung Gar', 'Shaolin Norte'])
+    // Con «Todos», el estilo del alumno abierto y el resto plegado, a un toque.
+    expect(within(dialog).queryByRole('checkbox', { name: /Lanza/u })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: /Shaolin Norte\s*1/u }))
+    await user.click(within(dialog).getByRole('checkbox', { name: /Fu Pao/u }))
+    await user.click(within(dialog).getByRole('checkbox', { name: /Lanza/u }))
+    await user.click(within(dialog).getByRole('button', { name: 'Añadir 2 formas' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const post = calls.find((call) => call.init?.method === 'POST')!
+    expect(JSON.parse(String(post.init?.body)).formIds).toEqual(['101', '200'])
+    expect(screen.getByRole('status').textContent).toContain('2 formas añadidas')
+  })
+  it('en Gestión, «Antiguos» enseña los de baja; «Editar datos» guarda solo lo cambiado y la baja pide confirmación', async () => {
+    mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos')
+    await user.click(await screen.findByRole('button', { name: 'Antiguos · 1' }))
+    expect(within(screen.getByRole('list', { name: 'Lista de alumnos' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringContaining('Baja Antigua')])
+    cleanup()
+
+    const calls = mockApi()
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }))
+    const sheet = screen.getByRole('dialog', { name: 'Editar datos' })
+    // Al cambiar de estilo solo salen sus grados.
+    await user.selectOptions(within(sheet).getByLabelText('Estilo'), '2')
+    expect(within(within(sheet).getByLabelText('Grado')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Sin grado', 'Cinturón verde'])
+    await user.selectOptions(within(sheet).getByLabelText('Grado'), '2')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('status').textContent).toBe('Datos guardados.')
+    const puts = () => calls.filter((call) => call.init?.method === 'PUT').map((call) => [call.url, JSON.parse(String(call.init?.body))])
+    expect(puts()).toEqual([['/api/database/tables/alumnos/rows/10', { id_estilo_principal: '2', id_grado: '2' }]])
+
+    await user.click(screen.getByRole('button', { name: 'Editar datos' }))
+    await user.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    expect(screen.getByRole('group', { name: 'Confirmar la baja' }).textContent).toContain('Se puede reactivar')
+    await user.click(screen.getByRole('button', { name: 'Sí, dar de baja' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Marc Soler está de baja.'))
+    expect(puts().at(-1)).toEqual(['/api/database/tables/alumnos/rows/10', { activo: false }])
+  })
+  it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    mockApi()
+    render(
+      <AuthContext.Provider value={{ user: admin, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+        <MemoryRouter initialEntries={['/gestion/alumnos/10']}>
+          <Routes><Route path="/gestion/alumnos/:studentId?" element={<StudentsWorkspace management />} /></Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    const list = await screen.findByRole('list', { name: 'Lista de alumnos' })
+    expect(within(list).getByRole('link', { name: /Marc Soler/u }).getAttribute('aria-current')).toBe('page')
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    // Al lado de la lista no hace falta «Volver».
+    expect(screen.queryByRole('link', { name: /Volver a Alumnos/u })).toBeNull()
+  })
+})
+
+describe('Menú', () => {
+  it('el botón activo lleva relleno y halo, también el central; los demás no', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ requests: [], responses: [] })))
+    const layout = (path: string) => render(
+      <AuthContext.Provider value={{ user: instructor, isCheckingSession: false, login: async () => undefined, logout: async () => undefined }}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes><Route path="*" element={<AppLayout />} /></Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    const centerIcon = () => screen.getByRole('link', { name: /Hoy/u }).querySelector('span')!.className
+    layout('/')
+    expect(centerIcon()).toContain('max-lg:outline-gold/45')
+    cleanup()
+    layout('/calendario')
+    expect(centerIcon()).not.toContain('max-lg:outline-gold/45')
+    // El activo (Calendario) lleva el mismo halo que llevaría el central.
+    expect(screen.getByRole('link', { name: /Calendario/u }).querySelector('span')!.className).toContain('max-lg:outline-gold/45')
+  })
+})

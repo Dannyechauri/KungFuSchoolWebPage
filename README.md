@@ -62,7 +62,9 @@ El dominio público del servicio se acepta automáticamente (`RAILWAY_PUBLIC_DOM
 
 `VITE_API_URL` solo sirve para pruebas locales en las que el front y el backend compartan sitio. Es pública y se incorpora al bundle del navegador; no pongas credenciales ahí. Si se deja vacía, el front usa rutas relativas y el proxy local de Vite envía `/api` a `127.0.0.1:8080`.
 
-El backend escucha en todas las interfaces de red (puerto 8080), así que la app Android puede conectarse: desde el emulador con `http://10.0.2.2:8080` y desde un móvil en la misma wifi con `http://IP-del-ordenador:8080`.
+Por defecto, la web (8000) y el backend (8080) solo aceptan conexiones desde el propio ordenador. El emulador de Android llega igualmente al backend con `http://10.0.2.2:8080`.
+
+Para probar desde el móvil por la wifi, arranca con `npm run dev -- --lan`: el lanzador muestra la dirección que hay que abrir (`http://IP-del-ordenador:8000`; la app Android usaría `:8080`). Mientras está activo, cualquiera conectado a esa wifi puede abrir la web y el backend, con los datos de demostración. Úsalo solo en redes de confianza y ciérralo con Ctrl+C al terminar.
 
 La base queda en el ordenador entre arranques, también los cambios que se hagan durante las pruebas. El lanzador únicamente acepta una base local y se niega a adoptar una base con ese nombre si no fue creada por él. No borra ni reinicializa datos.
 

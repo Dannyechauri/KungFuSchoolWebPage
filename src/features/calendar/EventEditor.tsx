@@ -48,7 +48,7 @@ export function EventEditor({ event, scope, canEditParticipation, onDone, onClos
         if (!active) return
         const rule = ruleId === null ? null : rules.find((candidate) => entityKey(candidate.id_horario_recurrente) === entityKey(ruleId)) ?? null
         if (ruleId !== null && !rule) {
-          setLoadError('El horario habitual de esta sesión ya no está activo.')
+          setLoadError('Esta clase ya no se repite cada semana.')
           return
         }
         const eventInstructorMissing = !instructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(event.id_instructor))
@@ -96,10 +96,10 @@ export function EventEditor({ event, scope, canEditParticipation, onDone, onClos
       canEditParticipation={canEditParticipation}
       onCancel={onClose}
       onCancelEvent={(cancelled) => {
-        if (!window.confirm(`¿Cancelar «${cancelled.curso_nombre}» en ${cancelled.sala_nombre ?? 'sala sin asignar'}? La actividad quedará visible como cancelada.`)) return
-        void run(() => cancelCalendarEvent(cancelled.id_curso_agendado), 'Sesión cancelada.')
+        if (!window.confirm(`¿Cancelar «${cancelled.curso_nombre}» en ${cancelled.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`)) return
+        void run(() => cancelCalendarEvent(cancelled.id_curso_agendado), 'Clase cancelada.')
       }}
-      onSubmitEvent={(id, payload) => { if (id !== null) void run(() => updateCalendarEvent(id, payload), 'Sesión actualizada.') }}
+      onSubmitEvent={(id, payload) => { if (id !== null) void run(() => updateCalendarEvent(id, payload), 'Clase actualizada.') }}
       onSubmitRule={(id, payload) => { if (id !== null) void run(() => updateRecurringRule(id, payload), 'Horario habitual actualizado.') }}
     />
   )

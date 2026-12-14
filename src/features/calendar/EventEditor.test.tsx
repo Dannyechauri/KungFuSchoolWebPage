@@ -81,7 +81,7 @@ describe('EventEditor', () => {
     await user.type(limit, '6')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith('Sesión actualizada.'))
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('Clase actualizada.'))
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
     expect(patch?.[0]).toBe('/api/calendar/events/40')
     expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ courseId: 1, roomId: 3, participantLimit: 6, showAttendeeCount: true })

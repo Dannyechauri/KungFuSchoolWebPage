@@ -15,14 +15,18 @@ const previewAllowedHosts = [
   ...(process.env.PREVIEW_ALLOWED_HOSTS ?? '').split(','),
 ].map((host) => host?.trim()).filter((host): host is string => Boolean(host))
 
-export default defineConfig({
+// En el modo demo (npm run build:demo) las rutas son relativas para publicarla en cualquier
+// carpeta de un alojamiento estático (p. ej. GitHub Pages).
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? './' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     host: '127.0.0.1',
     port: 8000,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8080',
+      // xfwd: el backend recibe la IP de cada dispositivo (en la wifi, cada uno con su cupo de peticiones).
+      '/api': { target: 'http://127.0.0.1:8080', xfwd: true },
     },
   },
   preview: {
@@ -34,4 +38,4 @@ export default defineConfig({
       '/api': { target: apiProxyTarget, changeOrigin: true },
     },
   },
-})
+}))
