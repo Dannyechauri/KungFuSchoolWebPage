@@ -68,4 +68,13 @@ describe('idioma', () => {
     expect(reload).toHaveBeenCalledOnce()
     window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
+
+  it('el aviso de cumpleaños de Hoy se lee bien en catalán, con sus trozos juntos', async () => {
+    setActiveLanguage('ca')
+    const stop = startTranslating(document.body)
+    const { container } = render(<p>Hoy {'cumple'} <strong>Marta</strong>. ¡{'Felicítale'} en clase!</p>)
+    await Promise.resolve()
+    expect(container.textContent).toContain("Marta. Felicita'l a classe!")
+    stop()
+  })
 })
