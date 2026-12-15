@@ -75,7 +75,7 @@ export function ManagementPage() {
 
       <ExamReadyList items={ready} base="/gestion/alumnos" />
       <ElectiveRequestsList items={requests} base="/gestion/alumnos" onChanged={() => setReload((value) => value + 1)} />
-      <ClassesWithoutInstructor data={withoutInstructor} />
+      <ClassesWithoutInstructor data={withoutInstructor} onChanged={() => setReload((value) => value + 1)} />
 
       {error ? (
         <PanelCard className="p-4">

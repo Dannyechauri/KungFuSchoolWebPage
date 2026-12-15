@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
@@ -75,8 +75,6 @@ export function CalendarManagementPage() {
   const [saving, setSaving] = useState(false)
   const [metadataVersion, setMetadataVersion] = useState(0)
   const loading = loadedMetadataVersion !== metadataVersion
-  // El horario pedido al llegar se abre una sola vez (no al recargar tras guardar).
-  const openedWantedRule = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -89,13 +87,6 @@ export function CalendarManagementPage() {
         setRooms(loadedRooms)
         setRules(loadedRules)
         setLoadError(null)
-        // Llegar con un horario concreto que editar (p. ej. uno que se ha quedado sin instructor).
-        const wantedRule = navigationState?.editRuleId ? loadedRules.find((rule) => entityKey(rule.id_horario_recurrente) === navigationState.editRuleId) : undefined
-        if (wantedRule && !openedWantedRule.current) {
-          openedWantedRule.current = true
-          setSection('rules')
-          setFormTarget((current) => current ?? { kind: 'rule-edit', rule: wantedRule })
-        }
       })
       .catch((error: unknown) => { if (active) setLoadError(calendarErrorMessage(error)) })
       .finally(() => { if (active) setLoadedMetadataVersion(metadataVersion) })

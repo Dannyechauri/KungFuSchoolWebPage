@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CoursesPage } from './CoursesPage'
 import { GradesFormsPage } from './GradesFormsPage'
@@ -159,35 +159,54 @@ describe('Gestión por tareas (C2)', () => {
     expect(within(section).getAllByRole('button', { name: /^Aceptar/u })).toHaveLength(3)
   })
 
-  it('Gestión enseña las clases sin instructor y lleva a elegir uno (en un horario, una vez para todas)', async () => {
-    mockApi((url) => (url === '/api/database/classes/without-instructor' ? json({
-      rules: [{ id_horario_recurrente: '40', curso: 'Clase diaria · tarde', dia_semana: 1, hora_inicio: '18:30', hora_fin: '20:00', instructor_anterior: 'Pau Ferrer' }],
-      sessions: [
-        // Sesión del mismo horario: no se repite.
-        { id_curso_agendado: '501', id_horario_recurrente: '40', curso: 'Clase diaria · tarde', fecha_hora: '2097-01-05T18:30:00', fecha_hora_fin: '2097-01-05T20:00:00', instructor_anterior: 'Pau Ferrer' },
-        { id_curso_agendado: '502', id_horario_recurrente: null, curso: 'Seminario Taiji', fecha_hora: '2097-01-10T10:00:00', fecha_hora_fin: '2097-01-10T13:00:00', instructor_anterior: 'Pau Ferrer' },
-      ],
-    }) : undefined))
-    function Destination() {
-      const location = useLocation()
-      return <output data-testid="state">{JSON.stringify(location.state)}</output>
-    }
+  it('Gestión enseña las clases sin instructor y se elige el nuevo ahí mismo (en un horario, una vez para todas)', async () => {
+    let fixed = false
+    const calls = mockApi((url) => {
+      if (url === '/api/database/classes/without-instructor') {
+        return json(fixed ? { rules: [], sessions: [] } : {
+          rules: [{ id_horario_recurrente: '40', curso: 'Clase diaria · tarde', dia_semana: 1, hora_inicio: '18:30', hora_fin: '20:00', instructor_anterior: 'Pau Ferrer' }],
+          sessions: [
+            // Sesión del mismo horario: no se repite.
+            { id_curso_agendado: '501', id_horario_recurrente: '40', curso: 'Clase diaria · tarde', fecha_hora: '2097-01-05T18:30:00', fecha_hora_fin: '2097-01-05T20:00:00', instructor_anterior: 'Pau Ferrer' },
+            { id_curso_agendado: '502', id_horario_recurrente: null, curso: 'Seminario Taiji', fecha_hora: '2097-01-10T10:00:00', fecha_hora_fin: '2097-01-10T13:00:00', instructor_anterior: 'Pau Ferrer' },
+          ],
+        })
+      }
+      if (url === '/api/calendar/instructors') {
+        return json([
+          { id_instructor: 9, nombre: 'Laia Font', activo: true },
+          { id_instructor: 8, nombre: 'Pau Ferrer', activo: false },
+          { id_instructor: 7, nombre: 'Marta Serra', activo: true },
+        ])
+      }
+      if (url === '/api/calendar/recurring-rules/40') { fixed = true; return json({ id_horario_recurrente: 40 }) }
+      return undefined
+    })
     const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/gestion']}>
-        <Routes>
-          <Route path="/gestion" element={<ManagementPage />} />
-          <Route path="/calendario/gestionar" element={<Destination />} />
-        </Routes>
-      </MemoryRouter>,
-    )
+    renderAt('/gestion')
     const box = await screen.findByRole('region', { name: 'Clases sin instructor · 2' })
     expect(within(box).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       expect.stringContaining('Cada lunes · 18:30–20:00 · era de Pau Ferrer'),
       expect.stringContaining('Seminario Taiji'),
     ])
+
+    // Clase suelta: avisa de que le llegará como solicitud; «Cancelar» no cambia nada.
+    await user.click(within(box).getByRole('button', { name: /Elegir instructor para Seminario Taiji/u }))
+    expect(within(box).getByRole('group', { name: /Elegir instructor para Seminario Taiji/u }).textContent).toContain('Le llegará como solicitud')
+    await user.click(within(box).getByRole('button', { name: 'Cancelar' }))
+
+    // Horario habitual: solo instructores activos, por orden; no se guarda hasta elegir y confirmar.
     await user.click(within(box).getByRole('button', { name: /Elegir instructor para Clase diaria · tarde de cada lunes/u }))
-    expect(JSON.parse(screen.getByTestId('state').textContent!)).toEqual({ returnTo: '/gestion', editRuleId: '40' })
+    const picker = within(box).getByRole('group', { name: /Elegir instructor para Clase diaria · tarde de cada lunes/u })
+    expect(picker.textContent).toContain('El cambio vale para todas sus clases siguientes.')
+    const select = within(picker).getByRole('combobox', { name: 'Instructor' })
+    await waitFor(() => expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Elige un instructor', 'Laia Font', 'Marta Serra']))
+    expect(within(picker).getByRole('button', { name: 'Sí, asignar' })).toHaveProperty('disabled', true)
+    await user.selectOptions(select, '7')
+    await user.click(within(picker).getByRole('button', { name: 'Sí, asignar' }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({ url: '/api/calendar/recurring-rules/40', body: { instructorId: 7 } }))
+    // Gestión se recarga y la lista desaparece.
+    await waitFor(() => expect(screen.queryByRole('region', { name: /Clases sin instructor/u })).toBeNull())
   })
 
   it('Salas: se activan o desactivan con un toque y avisa si aún tiene clases', async () => {
