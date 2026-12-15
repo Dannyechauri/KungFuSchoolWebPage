@@ -199,7 +199,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         <label className={labelClass}>
           Instructor
           <SelectField name="instructorId" defaultValue={mustChooseInstructor ? '' : entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required>
-            {mustChooseInstructor ? <option value="" disabled>Elige un instructor (el anterior está de baja)</option> : null}
+            {mustChooseInstructor ? <option value="" disabled>Elige otro instructor</option> : null}
             {availableInstructors.map((instructor) => <option key={entityKey(instructor.id_instructor)} value={entityKey(instructor.id_instructor)}>{instructor.nombre}{instructor.activo === false ? ' · Inactivo' : ''}</option>)}
           </SelectField>
         </label>
