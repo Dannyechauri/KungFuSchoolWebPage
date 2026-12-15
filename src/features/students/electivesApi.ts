@@ -1,4 +1,5 @@
 import { apiRequest } from '../../api/client'
+import { currentLocale } from '../../i18n/i18n'
 
 // Optativas (ticket #28): cada cinturón pide un número de optativas y cada alumno tiene las suyas.
 // En el cinturón actual y los siguientes las pone el admin; en los ya superados el alumno las pide
@@ -73,7 +74,7 @@ export const pendingCount = (slots: ElectiveSlot[]) => slots.reduce((total, slot
 /** Huecos libres de un cinturón: los que pide menos los ya ocupados (aprobadas o pendientes). */
 export const freeSlots = (slot: ElectiveSlot) => Math.max(0, slot.required - slot.electives.length)
 
-const dayFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Madrid' })
+const dayFormatter = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Madrid' })
 export const formatRequestDay = (value: string) => dayFormatter.format(new Date(`${value}T12:00:00`))
 
 /** Avisa al menú de que han cambiado los avisos (p. ej. al aceptar o rechazar una petición) para que no espere a la próxima comprobación. */

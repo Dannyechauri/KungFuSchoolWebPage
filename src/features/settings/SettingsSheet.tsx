@@ -8,6 +8,8 @@ import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/W
 import { Sheet } from '../../components/Sheet'
 import { version } from '../../../package.json'
 import { PasswordChangeForm } from '../auth/PasswordChangeForm'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
+import { readLanguagePreference, saveLanguagePreference, type LanguagePreference } from '../../i18n/i18n'
 import { readThemePreference, saveThemePreference, type ThemePreference } from '../../theme/theme'
 
 // Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
@@ -56,6 +58,45 @@ function ThemeChoice() {
   )
 }
 
+// Los nombres de los idiomas se escriben en su propio idioma y no se traducen.
+const languageOptions: [LanguagePreference, string, boolean][] = [['system', 'Automático', false], ['es', 'Castellano', true], ['ca', 'Català', true]]
+
+/**
+ * Idioma de la app: «Automático» usa el del móvil. Cambiarlo recarga la app entera, así que antes se
+ * pregunta para que no parezca un fallo (en la pantalla de entrada se cambia directamente).
+ */
+export function LanguageChoice() {
+  const preference = readLanguagePreference()
+  const [pending, setPending] = useState<LanguagePreference | null>(null)
+  return (
+    <div className="grid gap-2 py-3" role="group" aria-labelledby="language-choice-title">
+      <span id="language-choice-title" className="text-base font-bold text-ink">Idioma</span>
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-canvas p-1">
+        {languageOptions.map(([value, label, ownName]) => (
+          <button
+            key={value}
+            className={`min-h-10 rounded-full text-sm font-bold ${preference === value ? 'bg-red text-white' : 'text-muted'} ${pending === value ? 'ring-2 ring-gold' : ''}`}
+            type="button"
+            aria-pressed={preference === value}
+            translate={ownName ? 'no' : undefined}
+            onClick={() => setPending(preference === value ? null : value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {pending ? (
+        <ConfirmChoice
+          question="Para cambiar el idioma, la app se volverá a abrir. ¿Cambiar ahora?"
+          confirmLabel="Sí, cambiar"
+          onConfirm={() => saveLanguagePreference(pending)}
+          onCancel={() => setPending(null)}
+        />
+      ) : <span className="text-xs text-muted">«Automático» usa el idioma del móvil.</span>}
+    </div>
+  )
+}
+
 /** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
 export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
@@ -63,6 +104,7 @@ export function SettingsSheet({ name, role, onClose, onLogout }: { name: string;
       <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
         <ThemeChoice />
+        <LanguageChoice />
         <PasswordChangeForm onPasswordChanged={onLogout} />
         <details className="group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">

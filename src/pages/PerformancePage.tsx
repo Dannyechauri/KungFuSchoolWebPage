@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
 import { useAuth } from '../features/auth/useAuth'
+import { currentLocale } from '../i18n/i18n'
 
 type FormOption = { id: number; name: string; style: string; known: boolean; inCurrentGrade: boolean; optional: boolean }
 type ConfirmerOption = { id: number; name: string; role: 'ALUMNO' | 'INSTRUCTOR' }
@@ -54,7 +55,7 @@ const rankingCategories: { key: RankingCategoryKey; label: string }[] = [
   { key: 'forms', label: 'Cantidad de formas' },
 ]
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+const dateFormatter = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
 function localDateValue() {
   const now = new Date()
@@ -68,7 +69,7 @@ function formatDate(value: string) {
 
 function formatMonth(value: string) {
   const [year, month] = value.split('-').map(Number)
-  return new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date(year!, month! - 1, 1))
+  return new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' }).format(new Date(year!, month! - 1, 1))
 }
 
 function recordStatus(approvedAt: string | null, rejectedAt: string | null, confirmations: Confirmation[], resolvedByAdmin: boolean) {

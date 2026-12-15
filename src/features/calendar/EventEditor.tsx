@@ -16,6 +16,7 @@ import {
 } from './calendarApi'
 import { calendarErrorMessage } from './calendarErrors'
 import { ScheduleForm, type ScheduleFormTarget } from './ScheduleForm'
+import { t } from '../../i18n/i18n'
 
 export type EventEditScope = 'event' | 'rule'
 
@@ -99,7 +100,7 @@ export function EventEditor({ event, scope, canEditParticipation, onDone, onClos
       canEditParticipation={canEditParticipation}
       onCancel={onClose}
       onCancelEvent={(cancelled) => {
-        if (!window.confirm(`¿Cancelar «${cancelled.curso_nombre}» en ${cancelled.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`)) return
+        if (!window.confirm(t(`¿Cancelar «${cancelled.curso_nombre}» en ${cancelled.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`))) return
         void run(() => cancelCalendarEvent(cancelled.id_curso_agendado), 'Clase cancelada.')
       }}
       onSubmitEvent={(id, payload) => { if (id !== null) void run(() => updateCalendarEvent(id, payload), 'Clase actualizada.') }}

@@ -6,6 +6,7 @@ import { PanelCard } from '../components/PanelCard'
 import { PasswordInput } from '../components/PasswordInput'
 import { SelectField } from '../components/SelectField'
 import { useAuth } from '../features/auth/useAuth'
+import { currentLocale, t } from '../i18n/i18n'
 
 type ForeignKey = { tableName: string; columnName: string }
 type Column = {
@@ -21,7 +22,7 @@ type Row = Record<string, unknown>
 type ReferencedTable = { columns: Column[]; rows: Row[] }
 type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
 
-const studentCommentDateFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+const studentCommentDateFormatter = new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 
 const tableLabels: Record<string, string> = {
   administradores: 'Administradores',
@@ -484,7 +485,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   }
 
   function removeRelation(tableName: string, label: string, payload: Row, id: string) {
-    if (!window.confirm(`¿Quitar ${label}?`)) return
+    if (!window.confirm(t(`¿Quitar ${label}?`))) return
     void changeRelation(tableName, 'DELETE', payload, id)
   }
 
@@ -871,7 +872,7 @@ export function DataManagementPage() {
           : impact?.hasAssignments
             ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
             : '¿Eliminar este registro?'
-      if (!window.confirm(confirmation)) return
+      if (!window.confirm(t(confirmation))) return
       const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
       await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${id}${query}`, { method: 'DELETE' })
       setIsLoading(true)

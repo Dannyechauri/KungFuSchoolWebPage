@@ -50,6 +50,7 @@ import { dayEvents, eventColor, eventInstructor, eventRoom, eventTimeRange, even
 import { MobileAgenda, MobileMonth } from './MobileCalendar'
 import { SchedulePanel } from './SchedulePanel'
 import type { ScheduleDraft } from './ScheduleForm'
+import { t } from '../../i18n/i18n'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number; timeLabel?: string }
 
@@ -439,7 +440,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   }
 
   async function deleteEvent(event: CalendarEvent) {
-    if (!window.confirm(`¿Eliminar definitivamente «${event.curso_nombre}»? También se borrarán sus asistencias, inscripciones y avisos. Esta acción no se puede deshacer.`)) return
+    if (!window.confirm(t(`¿Eliminar definitivamente «${event.curso_nombre}»? También se borrarán sus asistencias, inscripciones y avisos. Esta acción no se puede deshacer.`))) return
     setDeleteError(null)
     try {
       await deleteCalendarEvent(event.id_curso_agendado)
