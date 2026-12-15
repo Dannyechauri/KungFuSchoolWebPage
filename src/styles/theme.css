@@ -18,3 +18,47 @@
   --radius-soft: 0.75rem;
   --shadow-panel: 0 22px 60px rgb(59 34 20 / 12%);
 }
+
+/* Tema oscuro (ticket #32): los mismos colores de la escuela sobre fondo oscuro. Lo activa
+   `data-theme="dark"` en <html> (src/theme/theme.ts), que sigue al móvil o a lo elegido en Ajustes.
+   Va fuera de las capas de Tailwind, así que gana a sus clases sin necesidad de !important. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f3e7d8;
+  --color-muted: #b9a797;
+  --color-canvas: #17100d;
+  --color-paper: #231814;
+  --color-line: #3e2e26;
+  --color-red: #b3282c;
+  --color-red-dark: #f0958a;
+  --color-gold: #d6a84c;
+  --color-sidebar: #0f0907;
+  --color-cream: #fff8eb;
+  --color-cream-muted: #dac7b4;
+  --color-field: #2d201a;
+  --shadow-panel: 0 22px 60px rgb(0 0 0 / 45%);
+}
+
+/* Superficies que en claro son blancas (campos, botones secundarios, chips). */
+:root[data-theme="dark"] .bg-white { background-color: var(--color-field); }
+:root[data-theme="dark"] .bg-white\/60 { background-color: rgb(45 32 26 / 60%); }
+:root[data-theme="dark"] .bg-white\/70 { background-color: rgb(45 32 26 / 70%); }
+
+/* Elemento elegido (chips de estilo, semana/mes…): en oscuro, dorado con texto oscuro. */
+:root[data-theme="dark"] .bg-ink { background-color: var(--color-gold); }
+:root[data-theme="dark"] .bg-ink.text-cream,
+:root[data-theme="dark"] .bg-ink .text-cream { color: #1a0f0b; }
+:root[data-theme="dark"] .border-ink { border-color: var(--color-gold); }
+
+/* Rojo oscuro: como texto se aclara para leerse; como fondo (avisos con número) se mantiene. */
+:root[data-theme="dark"] .bg-red-dark { background-color: #6f1518; }
+
+/* Avisos verdes de «guardado» y similares. */
+:root[data-theme="dark"] .bg-green-100,
+:root[data-theme="dark"] .bg-emerald-100 { background-color: #173a25; }
+:root[data-theme="dark"] .text-green-800,
+:root[data-theme="dark"] .text-emerald-900 { color: #a6e8b6; }
+:root[data-theme="dark"] .border-green-800 { border-color: #a6e8b6; }
+
+/* Tarjetas del calendario: el color del curso se queda en el borde y la marca; el texto, claro. */
+:root[data-theme="dark"] [class*="text-[#"] { color: var(--color-ink); }
