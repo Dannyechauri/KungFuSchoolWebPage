@@ -3,11 +3,12 @@ import { BugIcon } from '../feedback/BugIcon'
 import { bugReportUrl, screenshotMailto } from '../feedback/bugReport'
 import { RoleBadge } from '../auth/RoleBadge'
 import type { WebRole } from '../auth/authContext'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/WushuIcons'
 import { Sheet } from '../../components/Sheet'
 import { version } from '../../../package.json'
 import { PasswordChangeForm } from '../auth/PasswordChangeForm'
+import { readThemePreference, saveThemePreference, type ThemePreference } from '../../theme/theme'
 
 // Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
 export const schoolPhone = '+34 93 453 67 88'
@@ -29,12 +30,39 @@ function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: 
     : <div className="flex min-h-14 items-center gap-3">{content}</div>
 }
 
+const themeOptions: [ThemePreference, string][] = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']]
+
+/** Tema de la app: «Automático» sigue al móvil; se guarda en este dispositivo y se aplica al momento. */
+function ThemeChoice() {
+  const [preference, setPreference] = useState(readThemePreference)
+  return (
+    <div className="grid gap-2 py-3" role="group" aria-labelledby="theme-choice-title">
+      <span id="theme-choice-title" className="text-base font-bold text-ink">Tema</span>
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-canvas p-1">
+        {themeOptions.map(([value, label]) => (
+          <button
+            key={value}
+            className={`min-h-10 rounded-full text-sm font-bold ${preference === value ? 'bg-red text-white' : 'text-muted'}`}
+            type="button"
+            aria-pressed={preference === value}
+            onClick={() => { saveThemePreference(value); setPreference(value) }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="text-xs text-muted">«Automático» sigue el modo claro u oscuro del móvil.</span>
+    </div>
+  )
+}
+
 /** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
 export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
     <Sheet title="Ajustes" onClose={onClose}>
       <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
+        <ThemeChoice />
         <PasswordChangeForm onPasswordChanged={onLogout} />
         <details className="group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">

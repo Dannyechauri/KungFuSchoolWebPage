@@ -13,6 +13,22 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Instituto de Wushu de Barcelona</title>
+    <!-- Fondo de la app desde el primer instante: sin destello blanco al abrirla o al recargar (p. ej. al cambiar de idioma). -->
+    <style>
+      html { background: #f3eadf; }
+      html[data-theme='dark'] { background: #17100d; color-scheme: dark; }
+    </style>
+    <!-- Tema claro u oscuro antes de pintar nada, para que no parpadee (ver src/theme/theme.ts). -->
+    <script>
+      (function () {
+        var preference = 'system'
+        try { preference = localStorage.getItem('wushu-theme') || 'system' } catch (error) {}
+        var dark = preference === 'dark' || (preference !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta && dark) meta.setAttribute('content', '#0f0907')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
