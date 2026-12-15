@@ -167,21 +167,24 @@ afterEach(() => {
 })
 
 describe('gestión amigable de datos', () => {
-  it('no deja borrar un instructor con historial de clases y propone darle de baja', async () => {
+  it('avisa de que las clases de un instructor borrado quedan sin instructor y respeta la cancelación', async () => {
     const writes = installApi(
       ['instructores'],
       { instructores: [textColumn('id_instructor', true), textColumn('nombre')] },
       { instructores: [{ id_instructor: 12, nombre: 'Chen Wei' }], cursos_agendados: [{ id_instructor: 12 }] },
     )
-    const confirm = vi.fn().mockReturnValue(true)
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
     vi.stubGlobal('confirm', confirm)
     const user = userEvent.setup()
     renderAdminPage()
     await user.click(await screen.findByRole('button', { name: 'Instructores' }))
     await user.click(await screen.findByRole('button', { name: 'Eliminar Chen Wei' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('Dale de baja')
-    expect(confirm).not.toHaveBeenCalled()
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('se quedarán sin instructor'))
     expect(writes).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Eliminar Chen Wei' }))
+    await waitFor(() => expect(writes).toContainEqual(expect.objectContaining({ table: 'instructores', method: 'DELETE', id: '12' })))
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('confirmAssignments=true'), expect.objectContaining({ method: 'DELETE' }))
   })
 
   it('mantiene la confirmación habitual si el instructor no tiene cursos', async () => {

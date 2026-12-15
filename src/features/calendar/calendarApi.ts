@@ -58,7 +58,8 @@ export type EventNotifications = { requests: EventRequest[]; responses: EventRes
 export type CalendarEvent = {
   id_curso_agendado: EntityId
   id_curso: EntityId
-  id_instructor: EntityId
+  /** null si su instructor se ha borrado (la clase queda «sin instructor»). */
+  id_instructor: EntityId | null
   id_sala: EntityId | null
   fecha_hora: string
   fecha_hora_fin: string
@@ -164,7 +165,8 @@ export const courseVisibilityLabels: Record<CourseVisibility, string> = {
   NADIE: 'Nadie (solo título y hora)',
 }
 
-export const entityKey = (id: EntityId) => String(id)
+/** Clave de texto de un identificador; vacía si no hay (p. ej. una clase cuyo instructor se ha borrado). */
+export const entityKey = (id: EntityId | null | undefined) => (id === null || id === undefined ? '' : String(id))
 
 export function getCalendarCourses() {
   return apiRequest<CalendarCourse[]>('/api/calendar/courses')

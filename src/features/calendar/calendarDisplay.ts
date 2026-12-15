@@ -61,7 +61,7 @@ export function isMultiDay(event: Pick<CalendarEvent, 'fecha_hora' | 'fecha_hora
 
 
 export function isCurrentInstructor(event: CalendarEvent, instructorId: number | null | undefined) {
-  return instructorId !== null && instructorId !== undefined && entityKey(event.id_instructor) === entityKey(instructorId)
+  return instructorId !== null && instructorId !== undefined && event.id_instructor !== null && entityKey(event.id_instructor) === entityKey(instructorId)
 }
 
 export function eventTimeRange(event: CalendarEvent) {

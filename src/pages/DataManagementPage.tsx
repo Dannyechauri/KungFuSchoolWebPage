@@ -862,16 +862,15 @@ export function DataManagementPage() {
       const impact = table === 'instructores'
         ? await apiRequest<{ hasAssignments: boolean; hasClassHistory?: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
         : null
-      // Un instructor con historial de clases no se borra (se perdería): se propone darle de baja.
-      if (impact?.hasClassHistory) {
-        setError('Este instructor tiene historial de clases y no se puede borrar sin perderlo. Dale de baja: se conserva todo y sus clases futuras quedan sin instructor hasta que asignes a otro.')
-        return
-      }
+      // Borrar a un instructor no borra sus clases: se quedan sin instructor (con su historial) hasta que
+      // asignes a otro. Normalmente es mejor darle de baja, que se puede deshacer.
       const confirmation = table === 'alumnos'
-        ? '¿Eliminar este alumno y todos sus datos? Si es instructor con historial de clases no se podrá: en ese caso, dale de baja.'
-        : impact?.hasAssignments
-          ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
-          : '¿Eliminar este registro?'
+        ? '¿Eliminar este alumno y todos sus datos? Si es instructor, sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro. Si solo deja la escuela, mejor dale de baja: se puede deshacer.'
+        : impact?.hasClassHistory
+          ? '¿Eliminar este instructor? Sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro; lo verás en Gestión. Si solo deja de dar clases, mejor desactívalo: se puede deshacer.'
+          : impact?.hasAssignments
+            ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
+            : '¿Eliminar este registro?'
       if (!window.confirm(confirmation)) return
       const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
       await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${id}${query}`, { method: 'DELETE' })

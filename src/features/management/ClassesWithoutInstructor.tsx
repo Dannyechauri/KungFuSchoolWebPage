@@ -12,7 +12,8 @@ export type SessionWithoutInstructor = {
   curso: string
   fecha_hora: string
   fecha_hora_fin: string
-  instructor_anterior: string
+  /** null si ese instructor se ha borrado. */
+  instructor_anterior: string | null
 }
 export type RuleWithoutInstructor = {
   id_horario_recurrente: string
@@ -20,7 +21,7 @@ export type RuleWithoutInstructor = {
   dia_semana: number
   hora_inicio: string
   hora_fin: string
-  instructor_anterior: string
+  instructor_anterior: string | null
 }
 export type ClassesWithoutInstructorData = { sessions: SessionWithoutInstructor[]; rules: RuleWithoutInstructor[] }
 
@@ -29,6 +30,7 @@ export const getClassesWithoutInstructor = () => apiRequest<ClassesWithoutInstru
 const weekdays = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 const dayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
 const sessionDay = (value: string) => dayFormatter.format(new Date(`${value.slice(0, 10)}T12:00:00`))
+const formerLabel = (name: string | null) => (name ? `era de ${name}` : 'su instructor se borró')
 
 /**
  * «Clases sin instructor»: las clases futuras y los horarios habituales de instructores que se han dado
@@ -45,7 +47,7 @@ export function ClassesWithoutInstructor({ data }: { data: ClassesWithoutInstruc
   const count = data.rules.length + sessions.length
   if (!count) return null
   const expanded = count < FOLD_FROM || open
-  const formers = [...new Set([...data.rules, ...sessions].map((item) => item.instructor_anterior))]
+  const formers = [...new Set([...data.rules, ...sessions].map((item) => item.instructor_anterior ?? 'instructores borrados'))]
 
   async function openSession(session: SessionWithoutInstructor) {
     setError(null)
@@ -75,14 +77,14 @@ export function ClassesWithoutInstructor({ data }: { data: ClassesWithoutInstruc
       ) : title}
       {expanded ? (
         <>
-          <p className="m-0 text-sm text-muted">Su instructor está de baja o desactivado. Ábrelas y elige a otro; en un horario habitual, el cambio vale para todas sus clases siguientes.</p>
+          <p className="m-0 text-sm text-muted">Su instructor está de baja, desactivado o se ha borrado. Ábrelas y elige a otro; en un horario habitual, el cambio vale para todas sus clases siguientes.</p>
           {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
           <ul className="m-0 list-none divide-y divide-ink/10 p-0">
             {data.rules.map((rule) => (
               <li key={`rule-${rule.id_horario_recurrente}`} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="min-w-0 flex-1">
                   <strong className="block truncate text-sm text-ink">{rule.curso}</strong>
-                  <small className="block text-xs text-muted">Cada {weekdays[rule.dia_semana] ?? ''} · {rule.hora_inicio}–{rule.hora_fin} · era de {rule.instructor_anterior}</small>
+                  <small className="block text-xs text-muted">Cada {weekdays[rule.dia_semana] ?? ''} · {rule.hora_inicio}–{rule.hora_fin} · {formerLabel(rule.instructor_anterior)}</small>
                 </span>
                 <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Elegir instructor para ${rule.curso} de cada ${weekdays[rule.dia_semana] ?? ''}`} onClick={() => navigate('/calendario/gestionar', { state: { returnTo: '/gestion', editRuleId: rule.id_horario_recurrente } satisfies CalendarNavigationState })}>Elegir instructor</button>
               </li>
@@ -91,7 +93,7 @@ export function ClassesWithoutInstructor({ data }: { data: ClassesWithoutInstruc
               <li key={`session-${session.id_curso_agendado}`} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="min-w-0 flex-1">
                   <strong className="block truncate text-sm text-ink">{session.curso}</strong>
-                  <small className="block text-xs text-muted">{sessionDay(session.fecha_hora)} · {session.fecha_hora.slice(11, 16)} · era de {session.instructor_anterior}</small>
+                  <small className="block text-xs text-muted">{sessionDay(session.fecha_hora)} · {session.fecha_hora.slice(11, 16)} · {formerLabel(session.instructor_anterior)}</small>
                 </span>
                 <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Elegir instructor para ${session.curso} del ${sessionDay(session.fecha_hora)}`} onClick={() => void openSession(session)}>Elegir instructor</button>
               </li>
