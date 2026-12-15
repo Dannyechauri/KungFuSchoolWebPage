@@ -861,13 +861,17 @@ export function DataManagementPage() {
     try {
       const id = encodeURIComponent(rowId(row, columns))
       const impact = table === 'instructores'
-        ? await apiRequest<{ hasAssignments: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
+        ? await apiRequest<{ hasAssignments: boolean; hasClassHistory?: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
         : null
+      // Borrar a un instructor no borra sus clases: se quedan sin instructor (con su historial) hasta que
+      // asignes a otro. Normalmente es mejor darle de baja, que se puede deshacer.
       const confirmation = table === 'alumnos'
-        ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
-        : impact?.hasAssignments
-          ? 'Este instructor está asignado a uno o más cursos o tiene historial. ¿Está seguro de que desea eliminarlo? Se eliminarán sus sesiones y horarios, incluido su historial y las participaciones de otras personas, y sus participaciones futuras como instructor.'
-          : '¿Eliminar este registro?'
+        ? '¿Eliminar este alumno y todos sus datos? Si es instructor, sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro. Si solo deja la escuela, mejor dale de baja: se puede deshacer.'
+        : impact?.hasClassHistory
+          ? '¿Eliminar este instructor? Sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro; lo verás en Gestión. Si solo deja de dar clases, mejor desactívalo: se puede deshacer.'
+          : impact?.hasAssignments
+            ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
+            : '¿Eliminar este registro?'
       if (!window.confirm(t(confirmation))) return
       const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
       await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${id}${query}`, { method: 'DELETE' })
@@ -938,7 +942,7 @@ export function DataManagementPage() {
           </div>
           {isAdministratorTable ? <p className="mt-3 text-sm text-muted">Puedes crear varias cuentas ADMIN. Por seguridad, siempre debe quedar al menos una cuenta.</p> : null}
 
-      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
+      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
           {isCreating || editingRow ? (
             referenceOptionsLoading ? (

@@ -36,6 +36,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Tema oscuro: el fondo sin el brillo blanco del degradado del claro. */
+  :root[data-theme="dark"] body {
+    background:
+      radial-gradient(circle at top left, rgb(214 168 76 / 10%), transparent 32rem),
+      var(--color-canvas);
+  }
+
   /* Móvil: franja fija del color de la cabecera bajo la barra de estado (hora, batería).
      iOS ya no usa theme-color y tiñe esa zona con lo que hay pegado arriba; así queda
      oscura y continua con la cabecera, también como app instalada. */
@@ -59,6 +66,12 @@
       background:
         radial-gradient(circle at top left, rgb(201 154 58 / 16%), transparent 32rem),
         linear-gradient(135deg, rgb(255 255 255 / 45%), transparent 20rem),
+        var(--color-canvas);
+    }
+
+    :root[data-theme="dark"] #root {
+      background:
+        radial-gradient(circle at top left, rgb(214 168 76 / 10%), transparent 32rem),
         var(--color-canvas);
     }
 

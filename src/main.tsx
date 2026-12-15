@@ -4,12 +4,17 @@ import { BrowserRouter, HashRouter } from 'react-router'
 import App from './App'
 import './index.css'
 import { startTranslating } from './i18n/i18n'
+import { applyTheme, followSystemTheme } from './theme/theme'
 
 // Modo demo (npm run build:demo): web estática sin servidor, con datos inventados. Usa rutas
 // con # para funcionar en cualquier alojamiento estático (p. ej. GitHub Pages).
 const demo = import.meta.env.MODE === 'demo'
 
 function start() {
+  // Tema claro u oscuro (ya aplicado por index.html; aquí, por si se abre sin ese script) y seguir al
+  // móvil si está en «Automático».
+  applyTheme()
+  followSystemTheme()
   // Idioma: en catalán se traduce lo que se pinta (antes de que se vea); en castellano no hace nada.
   startTranslating()
   const Router = demo ? HashRouter : BrowserRouter

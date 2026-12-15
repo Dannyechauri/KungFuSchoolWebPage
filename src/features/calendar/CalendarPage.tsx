@@ -46,7 +46,7 @@ import {
   weekDateKeys,
 } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState, CalendarView } from './calendarNavigation'
-import { dayEvents, eventColor, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
+import { dayEvents, eventColor, eventInstructor, eventRoom, eventTimeRange, eventTimeRangeForDay, isCurrentInstructor } from './calendarDisplay'
 import { MobileAgenda, MobileMonth } from './MobileCalendar'
 import { SchedulePanel } from './SchedulePanel'
 import type { ScheduleDraft } from './ScheduleForm'
@@ -167,7 +167,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
             <strong lang="es" className={`mt-0.5 block [overflow-wrap:normal] hyphens-auto ${compact ? 'line-clamp-2 text-xs leading-4' : 'text-sm leading-5'} ${!event.activo ? 'line-through' : ''}`}>{event.curso_nombre}</strong>
           </>
         )}
-        {!compact && !event.restringida ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {event.instructor_nombre}</span> : null}
+        {!compact && !event.restringida ? <span className="mt-1 block text-xs opacity-80">{eventRoom(event)} · {eventInstructor(event)}</span> : null}
         {features.participation && !compact && event.activo && (event.mi_participacion || event.asistentes || event.completo) ? (
           <span className="mt-1 block truncate text-[0.68rem] font-bold">
             {[
@@ -191,7 +191,7 @@ function CalendarEventCard({ event, instructorId, onSelect, compact = false, nar
           <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker}`} aria-hidden="true" />
           <strong className="block">{event.curso_nombre}</strong>
           <span className="mt-1 block">{eventTimeRange(event)}{event.restringida ? '' : ` · ${eventRoom(event)}`}</span>
-          {event.restringida ? null : <span className="mt-1 block">{event.instructor_nombre}</span>}
+          {event.restringida ? null : <span className="mt-1 block">{eventInstructor(event)}</span>}
           {event.restringida ? null : <span className="mt-1 block text-xs text-muted">{event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.curso_tema}</span>}
         </div>,
         document.body,
@@ -1034,7 +1034,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                   <span className={`h-9 w-1 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-1' : ''}`} aria-hidden="true" />
                   <EventCardButton className="min-w-0 text-left" onSelect={() => setSelectedEvent(event)}>
                     <strong className="block truncate text-base text-ink">{event.curso_nombre}</strong>
-                    <span className="mt-0.5 block truncate text-sm text-muted"><b className="font-bold text-red-dark">{eventTimeRange(event)}</b>{event.restringida ? '' : ` · ${event.curso_tema} · ${event.instructor_nombre} · ${eventRoom(event)}`}</span>
+                    <span className="mt-0.5 block truncate text-sm text-muted"><b className="font-bold text-red-dark">{eventTimeRange(event)}</b>{event.restringida ? '' : ` · ${event.curso_tema} · ${eventInstructor(event)} · ${eventRoom(event)}`}</span>
                   </EventCardButton>
                 </li>
               ) : (
@@ -1043,7 +1043,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                     <span className="flex items-start gap-3">
                       <span className={`mt-1.5 size-3 shrink-0 rounded-full ${eventColor(event).marker} ${isCurrentInstructor(event, user?.instructorId) ? 'ring-2 ring-ink ring-offset-2' : ''}`} aria-hidden="true" />
                       <span><strong className="block text-base text-ink">{event.curso_nombre}</strong>
-                      {event.restringida ? null : <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {event.instructor_nombre} · {eventRoom(event)}</span>}
+                      {event.restringida ? null : <span className="mt-1 block text-sm text-muted">{event.curso_tema} · {eventInstructor(event)} · {eventRoom(event)}</span>}
                       </span>
                     </span>
                   </EventCardButton>
@@ -1092,7 +1092,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
                           <h3 className="m-0"><EventCardButton className="text-left" onSelect={() => { setSelectedDate(null); setSelectedEvent(event) }}><span className="block text-base font-bold text-ink">{event.curso_nombre}</span></EventCardButton></h3>
-                          {event.restringida ? null : <p className="mt-1 text-sm text-muted">{event.curso_tema} · {event.instructor_nombre}</p>}
+                          {event.restringida ? null : <p className="mt-1 text-sm text-muted">{event.curso_tema} · {eventInstructor(event)}</p>}
                           <p className="mt-1 text-sm font-bold text-red-dark">{eventTimeRange(event)}{event.restringida ? '' : ` · ${eventRoom(event)}`}</p>
                           <p className="mt-1 text-xs text-muted">{event.tipo_curso === 'HABITUAL' ? 'Clase habitual' : 'Curso especial'}{event.id_horario_recurrente ? ' · Regla semanal' : ''}{event.modificado_manualmente ? ' · Cambiada' : ''}</p>
                         </div>

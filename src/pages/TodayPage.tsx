@@ -23,7 +23,7 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
-import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
+import { eventColor, eventInstructor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
 import { ConfirmChoice } from '../components/ConfirmChoice'
 import { EventSummary } from '../features/calendar/EventSummary'
 import { InstallPrompt } from '../features/install/InstallPrompt'
@@ -476,7 +476,7 @@ export function TodayPage() {
           <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
             <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
             <span className="flex items-center justify-between gap-2 text-lg font-bold text-ink">{hero.curso_nombre}<span className="text-2xl leading-none text-muted" aria-hidden="true">›</span></span>
-            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, features.participation ? attendeeText(hero) : null].filter(Boolean).join(' · ')}</span>
+            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : eventInstructor(hero), features.participation ? attendeeText(hero) : null].filter(Boolean).join(' · ')}</span>
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {attendance(hero, false)}
@@ -507,7 +507,7 @@ export function TodayPage() {
                   <span className="text-sm font-bold text-ink tabular-nums">{timeFormatter.format(new Date(event.fecha_hora))}</span>
                   <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
-                    <small className="block truncate text-xs text-muted">{event.restringida ? '' : [event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, event.instructor_nombre].filter(Boolean).join(' · ')}</small>
+                    <small className="block truncate text-xs text-muted">{event.restringida ? '' : [event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, eventInstructor(event)].filter(Boolean).join(' · ')}</small>
                   </button>
                   <span className="justify-self-end">{attendance(event, true)}</span>
                 </li>
@@ -561,7 +561,7 @@ export function TodayPage() {
                   <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block text-xs text-muted">
-                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : event.restringida ? '' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
+                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : event.restringida ? '' : ` · ${eventInstructor(event)}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
                     </small>
                   </button>
                   {askSeriesFor === entityKey(event.id_curso_agendado) || confirmAction?.key === entityKey(event.id_curso_agendado) ? (

@@ -38,7 +38,8 @@ function installApi(
     if (impactMatch) {
       const hasAssignments = [...(rows.cursos_agendados ?? []), ...(rows.horarios_recurrentes ?? [])]
         .some((row) => String(row.id_instructor) === impactMatch[1])
-      return jsonResponse({ hasAssignments })
+      // Como el backend: tener clases u horarios propios es historial (no se puede borrar).
+      return jsonResponse({ hasAssignments, hasClassHistory: hasAssignments })
     }
     const commentsMatch = /\/api\/database\/students\/(\d+)\/comments(?:\/(\d+))?$/u.exec(url)
     if (commentsMatch) {
@@ -166,7 +167,7 @@ afterEach(() => {
 })
 
 describe('gestión amigable de datos', () => {
-  it('avisa antes de eliminar un instructor con cursos y respeta la cancelación', async () => {
+  it('avisa de que las clases de un instructor borrado quedan sin instructor y respeta la cancelación', async () => {
     const writes = installApi(
       ['instructores'],
       { instructores: [textColumn('id_instructor', true), textColumn('nombre')] },
@@ -179,7 +180,7 @@ describe('gestión amigable de datos', () => {
     await user.click(await screen.findByRole('button', { name: 'Instructores' }))
     await user.click(await screen.findByRole('button', { name: 'Eliminar Chen Wei' }))
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Se eliminarán sus sesiones y horarios'))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('se quedarán sin instructor'))
     expect(writes).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Eliminar Chen Wei' }))
     await waitFor(() => expect(writes).toContainEqual(expect.objectContaining({ table: 'instructores', method: 'DELETE', id: '12' })))
