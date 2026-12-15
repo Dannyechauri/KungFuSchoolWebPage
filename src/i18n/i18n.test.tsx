@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { catalan, catalanPatterns } from './ca'
-import { resolveLanguage, setActiveLanguage, startTranslating, systemLanguage, t } from './i18n'
+import { LANGUAGE_STORAGE_KEY, resolveLanguage, setActiveLanguage, startTranslating, systemLanguage, t } from './i18n'
+import { LanguageChoice } from '../features/settings/SettingsSheet'
 
 afterEach(() => {
   cleanup()
@@ -48,5 +49,23 @@ describe('idioma', () => {
     expect(screen.getByRole('button', { name: 'Tanca' }).textContent).toBe('Cancel·lar')
     expect(document.documentElement.lang).toBe('ca')
     stop()
+  })
+
+  it('en Ajustes, cambiar de idioma pregunta antes, porque la app se vuelve a abrir', () => {
+    window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    render(<LanguageChoice />)
+    fireEvent.click(screen.getByRole('button', { name: 'Català' }))
+    expect(screen.getByText('Para cambiar el idioma, la app se volverá a abrir. ¿Cambiar ahora?')).toBeTruthy()
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByText('Para cambiar el idioma, la app se volverá a abrir. ¿Cambiar ahora?')).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Català' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, cambiar' }))
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ca')
+    expect(reload).toHaveBeenCalledOnce()
+    window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 })

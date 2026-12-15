@@ -3,11 +3,12 @@ import { BugIcon } from '../feedback/BugIcon'
 import { bugReportUrl, screenshotMailto } from '../feedback/bugReport'
 import { RoleBadge } from '../auth/RoleBadge'
 import type { WebRole } from '../auth/authContext'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/WushuIcons'
 import { Sheet } from '../../components/Sheet'
 import { version } from '../../../package.json'
 import { PasswordChangeForm } from '../auth/PasswordChangeForm'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 import { readLanguagePreference, saveLanguagePreference, type LanguagePreference } from '../../i18n/i18n'
 
 // Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
@@ -33,9 +34,13 @@ function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: 
 // Los nombres de los idiomas se escriben en su propio idioma y no se traducen.
 const languageOptions: [LanguagePreference, string, boolean][] = [['system', 'Automático', false], ['es', 'Castellano', true], ['ca', 'Català', true]]
 
-/** Idioma de la app: «Automático» usa el del móvil; al cambiarlo, la app se recarga en el nuevo idioma. */
+/**
+ * Idioma de la app: «Automático» usa el del móvil. Cambiarlo recarga la app entera, así que antes se
+ * pregunta para que no parezca un fallo (en la pantalla de entrada se cambia directamente).
+ */
 export function LanguageChoice() {
   const preference = readLanguagePreference()
+  const [pending, setPending] = useState<LanguagePreference | null>(null)
   return (
     <div className="grid gap-2 py-3" role="group" aria-labelledby="language-choice-title">
       <span id="language-choice-title" className="text-base font-bold text-ink">Idioma</span>
@@ -43,17 +48,24 @@ export function LanguageChoice() {
         {languageOptions.map(([value, label, ownName]) => (
           <button
             key={value}
-            className={`min-h-10 rounded-full text-sm font-bold ${preference === value ? 'bg-red text-white' : 'text-muted'}`}
+            className={`min-h-10 rounded-full text-sm font-bold ${preference === value ? 'bg-red text-white' : 'text-muted'} ${pending === value ? 'ring-2 ring-gold' : ''}`}
             type="button"
             aria-pressed={preference === value}
             translate={ownName ? 'no' : undefined}
-            onClick={() => { if (preference !== value) saveLanguagePreference(value) }}
+            onClick={() => setPending(preference === value ? null : value)}
           >
             {label}
           </button>
         ))}
       </div>
-      <span className="text-xs text-muted">«Automático» usa el idioma del móvil.</span>
+      {pending ? (
+        <ConfirmChoice
+          question="Para cambiar el idioma, la app se volverá a abrir. ¿Cambiar ahora?"
+          confirmLabel="Sí, cambiar"
+          onConfirm={() => saveLanguagePreference(pending)}
+          onCancel={() => setPending(null)}
+        />
+      ) : <span className="text-xs text-muted">«Automático» usa el idioma del móvil.</span>}
     </div>
   )
 }
