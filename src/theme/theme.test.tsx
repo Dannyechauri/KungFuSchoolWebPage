@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsSheet } from '../features/settings/SettingsSheet'
@@ -38,8 +38,8 @@ describe('tema claro u oscuro', () => {
     const user = userEvent.setup()
     render(<SettingsSheet name="Marc Soler" role="USER" onClose={() => undefined} onLogout={async () => undefined} />)
     const group = screen.getByRole('group', { name: 'Tema' })
-    expect(screen.getByRole('button', { name: 'Automático' }).getAttribute('aria-pressed')).toBe('true')
-    await user.click(screen.getByRole('button', { name: 'Oscuro' }))
+    expect(within(group).getByRole('button', { name: 'Automático' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(within(group).getByRole('button', { name: 'Oscuro' }))
     expect(group.querySelector('[aria-pressed="true"]')?.textContent).toBe('Oscuro')
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
