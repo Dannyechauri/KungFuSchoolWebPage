@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useAuth } from './useAuth'
 import { forgotPasswordFormUrl, newAccountFormUrl } from './accountLinks'
+import { currentLanguage, saveLanguagePreference } from '../../i18n/i18n'
 import { PasswordInput } from '../../components/PasswordInput'
 
 // Solo en la demo estática (npm run build:demo): selector de perfil y cualquier correo vale.
@@ -63,6 +64,12 @@ export function LoginPage() {
             {newAccountFormUrl ? <a className="text-muted underline-offset-4 hover:underline" href={newAccountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a> : null}
           </nav>
         ) : null}
+        {/* Idioma antes de entrar (después, en Ajustes). Cada idioma con su propio nombre. */}
+        <div className="mt-5 flex justify-center gap-3 text-xs font-bold" translate="no" role="group" aria-label="Idioma">
+          {([['es', 'Castellano'], ['ca', 'Català']] as const).map(([value, label]) => (
+            <button key={value} className={`min-h-9 rounded-full px-3 ${currentLanguage() === value ? 'bg-ink/10 text-ink' : 'text-muted underline-offset-4 hover:underline'}`} type="button" aria-pressed={currentLanguage() === value} onClick={() => { if (currentLanguage() !== value) saveLanguagePreference(value) }}>{label}</button>
+          ))}
+        </div>
       </section>
     </main>
   )

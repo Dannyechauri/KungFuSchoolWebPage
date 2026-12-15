@@ -27,6 +27,7 @@ import { calendarErrorMessage } from './calendarErrors'
 import { dateFromKey, dateKey, formatCalendarDate, madridNowParts, startOfMonth, startOfWeek } from './calendarDate'
 import type { CalendarNavigationState, CalendarPageState } from './calendarNavigation'
 import { ScheduleForm, type ScheduleFormTarget } from './ScheduleForm'
+import { t } from '../../i18n/i18n'
 
 // Cursos y Salas viven en Gestión (ticket C2); aquí solo se programa.
 type ManagementSection = 'activities' | 'rules'
@@ -130,7 +131,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelEvent(event: CalendarEvent) {
-    if (!window.confirm(`¿Cancelar «${event.curso_nombre}» en ${event.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`)) return
+    if (!window.confirm(t(`¿Cancelar «${event.curso_nombre}» en ${event.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`))) return
     setSaving(true)
     setSaveError(null)
     try {
@@ -166,7 +167,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelRule(rule: RecurringRule) {
-    if (!window.confirm(`¿Cancelar el horario semanal de «${rule.curso_nombre}» en ${rule.sala_nombre ?? 'sin sala'}? También se cancelarán sus sesiones futuras.`)) return
+    if (!window.confirm(t(`¿Cancelar el horario semanal de «${rule.curso_nombre}» en ${rule.sala_nombre ?? 'sin sala'}? También se cancelarán sus sesiones futuras.`))) return
     setSaving(true)
     setSaveError(null)
     setNotice(null)

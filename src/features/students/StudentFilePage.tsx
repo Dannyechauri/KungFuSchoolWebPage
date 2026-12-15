@@ -39,6 +39,7 @@ import {
   removeElective,
   type ElectiveSlot,
 } from './electivesApi'
+import { currentLocale } from '../../i18n/i18n'
 
 type KnownForm = {
   id_forma: string
@@ -54,9 +55,9 @@ type KnownForm = {
 type LearningForm = { id_forma: string; porcentaje: number; fecha_actualizacion: string }
 type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
-const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
-const commentFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormatter = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
+const monthFormatter = new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' })
+const commentFormatter = new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 function formatDay(value: string | null | undefined) {

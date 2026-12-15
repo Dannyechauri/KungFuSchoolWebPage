@@ -1,0 +1,14 @@
+# Traducción al catalán
+
+La app está escrita en castellano. El catalán sale del diccionario [`ca.ts`](./ca.ts).
+
+## Cómo revisarlo
+- **`catalan`:** cada línea es `"texto en castellano": "traducció"`. Si una traducción no te convence, cambia solo el texto de la derecha.
+- **`catalanPatterns`:** frases con datos. `{0}`, `{1}`… son los datos (un nombre, un número, una fecha) y tienen que seguir apareciendo en la traducción, aunque sea en otro orden.
+- **Si falta una frase**, la app la muestra en castellano. Para añadirla, copia el texto exacto en castellano y pon su traducción.
+- **No se traducen** los datos que escribe la escuela: nombres de cursos, formas, salas o personas.
+
+## Cómo funciona
+- Por defecto, la app usa el idioma del móvil: si está en catalán, sale en catalán.
+- En **Ajustes › Idioma**, o abajo en la pantalla de entrada, se puede elegir.
+- Las fechas y horas salen con el formato del idioma.

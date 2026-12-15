@@ -32,6 +32,7 @@ import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate, madridNowParts } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
+import { currentLocale } from '../i18n/i18n'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -45,10 +46,10 @@ type LayoutContext = {
 const daysAhead = 7
 const maxUpcoming = 5
 
-const dayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
-const shortDay = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
-const weekdayAndDay = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' })
-const timeFormatter = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })
+const dayFormatter = new Intl.DateTimeFormat(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
+const shortDay = new Intl.DateTimeFormat(currentLocale(), { weekday: 'short' })
+const weekdayAndDay = new Intl.DateTimeFormat(currentLocale(), { weekday: 'long', day: 'numeric' })
+const timeFormatter = new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' })
 
 function pad(value: number) {
   return String(value).padStart(2, '0')

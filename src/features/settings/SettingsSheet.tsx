@@ -8,6 +8,7 @@ import { InstallIcon, LogoutIcon, MailIcon, PhoneIcon } from '../../components/W
 import { Sheet } from '../../components/Sheet'
 import { version } from '../../../package.json'
 import { PasswordChangeForm } from '../auth/PasswordChangeForm'
+import { readLanguagePreference, saveLanguagePreference, type LanguagePreference } from '../../i18n/i18n'
 
 // Contacto: teléfono de la escuela y correo de la app (ticket D; lo gestiona la escuela).
 export const schoolPhone = '+34 93 453 67 88'
@@ -29,12 +30,41 @@ function Row({ icon, title, detail, href, children }: { icon: ReactNode; title: 
     : <div className="flex min-h-14 items-center gap-3">{content}</div>
 }
 
+// Los nombres de los idiomas se escriben en su propio idioma y no se traducen.
+const languageOptions: [LanguagePreference, string, boolean][] = [['system', 'Automático', false], ['es', 'Castellano', true], ['ca', 'Català', true]]
+
+/** Idioma de la app: «Automático» usa el del móvil; al cambiarlo, la app se recarga en el nuevo idioma. */
+export function LanguageChoice() {
+  const preference = readLanguagePreference()
+  return (
+    <div className="grid gap-2 py-3" role="group" aria-labelledby="language-choice-title">
+      <span id="language-choice-title" className="text-base font-bold text-ink">Idioma</span>
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-canvas p-1">
+        {languageOptions.map(([value, label, ownName]) => (
+          <button
+            key={value}
+            className={`min-h-10 rounded-full text-sm font-bold ${preference === value ? 'bg-red text-white' : 'text-muted'}`}
+            type="button"
+            aria-pressed={preference === value}
+            translate={ownName ? 'no' : undefined}
+            onClick={() => { if (preference !== value) saveLanguagePreference(value) }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="text-xs text-muted">«Automático» usa el idioma del móvil.</span>
+    </div>
+  )
+}
+
 /** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
 export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
     <Sheet title="Ajustes" onClose={onClose}>
       <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
+        <LanguageChoice />
         <PasswordChangeForm onPasswordChanged={onLogout} />
         <details className="group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">

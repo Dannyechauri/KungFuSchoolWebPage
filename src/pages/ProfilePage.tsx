@@ -18,6 +18,7 @@ import {
   requestElective,
   type ElectiveSlot,
 } from '../features/students/electivesApi'
+import { currentLocale } from '../i18n/i18n'
 
 type Profile = {
   student: {
@@ -97,8 +98,8 @@ const medals: { key: Medal; label: string; className: string }[] = [
   { key: 'BRONZE', label: 'Bronce', className: 'bg-[#b8743a] text-white' },
 ]
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
-const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+const dateFormatter = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
+const monthFormatter = new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' })
 
 function formatMonth(value: string) {
   const [year, month] = value.split('-').map(Number)
