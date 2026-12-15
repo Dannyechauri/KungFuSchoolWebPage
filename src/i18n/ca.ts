@@ -309,7 +309,7 @@ export const catalan: Record<string, string> = {
   "Elige primero un estilo para poder asignar un grado.": "Tria primer un estil per poder assignar un grau.",
   "Elige un alumno": "Tria un alumne",
   "Elige un alumno de la lista para ver su ficha.": "Tria un alumne de la llista per veure'n la fitxa.",
-  "Elige un instructor (el anterior está de baja)": "Tria un instructor (l'anterior està de baixa)",
+  "Elige otro instructor": "Tria un altre instructor",
   "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».": "Tria «Instal·la l'aplicació» o «Afegeix a la pantalla d'inici».",
   "Eliminar": "Elimina",
   "Eliminar actividad": "Elimina l'activitat",
