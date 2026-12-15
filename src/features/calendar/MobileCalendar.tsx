@@ -3,7 +3,7 @@ import { features } from '../../config/features'
 import type { CalendarEvent } from './calendarApi'
 import { entityKey } from './calendarApi'
 import { addDaysToKey, dateFromKey, formatCalendarDate, madridNowParts } from './calendarDate'
-import { dayEvents, eventColor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay, joinQuestion } from './calendarDisplay'
+import { dayEvents, eventColor, eventInstructor, eventRoom, eventTimeRangeForDay, isCurrentInstructor, isMultiDay, joinQuestion } from './calendarDisplay'
 import { ConfirmChoice } from '../../components/ConfirmChoice'
 
 // Piezas del calendario pensadas para el móvil (ticket B): tarjetas con tu estado o «Apuntarme»,
@@ -74,7 +74,7 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
         </span>
         <strong className={`block truncate text-sm text-ink ${event.activo ? '' : 'line-through'}`}>{event.curso_nombre}</strong>
         <span className="block truncate text-xs text-muted">
-          {event.restringida ? '' : <>{eventRoom(event)}{teaches ? '' : ` · ${event.instructor_nombre}`}</>}
+          {event.restringida ? '' : <>{eventRoom(event)}{teaches ? '' : ` · ${eventInstructor(event)}`}</>}
           {event.activo && event.estado_instructor === 'PENDIENTE' ? ' · pendiente del instructor' : ''}
         </span>
       </button>

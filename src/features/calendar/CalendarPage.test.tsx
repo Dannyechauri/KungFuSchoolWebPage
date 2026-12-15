@@ -630,6 +630,28 @@ describe('CalendarPage', () => {
     expect(screen.getByRole('dialog', { name: 'Clase abierta' })).toBeTruthy()
   })
 
+  it('una clase cuyo instructor está de baja sale «Sin instructor» en la tarjeta y en el detalle', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/calendar/rooms') return jsonResponse([])
+      if (url === '/api/calendar/cancellation-notifications') return jsonResponse([])
+      if (url === '/api/calendar/event-notifications') return jsonResponse(noEventNotifications)
+      if (/\/api\/calendar\/events\/\d+\/participants$/u.test(url)) return jsonResponse([])
+      if (url.startsWith('/api/calendar/events?')) {
+        const day = addDaysToKey(new URL(url, 'http://localhost').searchParams.get('from')!.slice(0, 10), 1)
+        return jsonResponse([{ ...weekEvent(day, 1, 'Clase huérfana', 18, false), instructor_nombre: null, sin_instructor: true }])
+      }
+      throw new Error(`Ruta inesperada: ${url}`)
+    }))
+    const user = userEvent.setup()
+    renderCalendar('USER')
+    const card = await screen.findByRole('button', { name: /^Ver Clase huérfana/u }, { timeout: 3000 })
+    expect(card.closest('article')!.textContent).toContain('Sin instructor')
+    expect(card.closest('article')!.textContent).not.toContain('null')
+    await user.click(card)
+    expect(within(screen.getByRole('dialog', { name: 'Clase huérfana' })).getByText('Sin instructor')).toBeTruthy()
+  })
+
   it('una actividad de varios días se dibuja en las horas de cada día, con el título en cada parte', async () => {
     vi.stubGlobal('innerWidth', 1280)
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

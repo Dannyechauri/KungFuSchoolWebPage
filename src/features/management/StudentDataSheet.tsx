@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { SelectField } from '../../components/SelectField'
 import { Sheet } from '../../components/Sheet'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
-import { key, updateStudent, type GradeRow, type StudentPatch, type StudentRow, type StyleRow } from '../students/studentsApi'
+import { getInstructorLoad, instructorLoadText, key, updateStudent, type GradeRow, type StudentPatch, type StudentRow, type StyleRow } from '../students/studentsApi'
 
 const inputClass = 'min-h-11 w-full rounded-soft border border-line bg-white px-3 text-ink'
 const labelClass = 'grid min-w-0 gap-1.5 text-sm font-bold text-muted'
@@ -38,6 +38,20 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
       setError(calendarErrorMessage(saveError))
       setSaving(false)
     }
+  }
+
+  // Si es instructor, el aviso de baja dice lo que quedará «sin instructor».
+  const [leaveLoad, setLeaveLoad] = useState<string | null>(null)
+  async function askLeave() {
+    setError(null)
+    if (student.es_instructor) {
+      try {
+        setLeaveLoad(instructorLoadText(await getInstructorLoad(key(student.id_alumno))))
+      } catch {
+        setLeaveLoad(null)
+      }
+    }
+    setConfirmLeave(true)
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -77,13 +91,13 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
           {student.activo ? (
             confirmLeave ? (
               <div className="grid gap-2 rounded-soft bg-red/10 p-3" role="group" aria-label="Confirmar la baja">
-                <p className="m-0 text-sm text-ink"><strong>{student.nombre}</strong> no podrá entrar en la app y saldrá de las clases a las que estaba apuntado. Se puede reactivar cuando quieras.</p>
+                <p className="m-0 text-sm text-ink"><strong>{student.nombre}</strong> no podrá entrar en la app y saldrá de las clases a las que estaba apuntado.{leaveLoad ? ` Como instructor tiene ${leaveLoad}: quedarán sin instructor hasta que asignes a otro (lo verás en Gestión).` : ''} Se puede reactivar cuando quieras.</p>
                 <div className="flex flex-wrap gap-2">
                   <button className="min-h-10 rounded-full bg-red px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={saving} onClick={() => void send({ activo: false }, `${student.nombre} está de baja.`)}>Sí, dar de baja</button>
                   <button className="min-h-10 rounded-full px-4 text-sm font-bold text-muted" type="button" onClick={() => setConfirmLeave(false)}>Cancelar</button>
                 </div>
               </div>
-            ) : <button className="min-h-10 text-sm font-bold text-red-dark" type="button" disabled={saving} onClick={() => setConfirmLeave(true)}>Dar de baja</button>
+            ) : <button className="min-h-10 text-sm font-bold text-red-dark" type="button" disabled={saving} onClick={() => void askLeave()}>Dar de baja</button>
           ) : <button className="min-h-10 text-sm font-bold text-red-dark" type="button" disabled={saving} onClick={() => void send({ activo: true }, `${student.nombre} vuelve a estar activo.`)}>Reactivar</button>}
         </>
       )}

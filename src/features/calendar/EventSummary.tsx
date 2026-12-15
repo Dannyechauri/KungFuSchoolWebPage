@@ -4,7 +4,7 @@ import { useAuth } from '../auth/useAuth'
 import { canManageCalendar, hasOwnProfile } from '../auth/permissions'
 import type { CalendarEvent } from './calendarApi'
 import { formatCalendarDate } from './calendarDate'
-import { eventRoom, isCurrentInstructor } from './calendarDisplay'
+import { eventInstructor, eventRoom, isCurrentInstructor } from './calendarDisplay'
 import { EventParticipation } from './EventParticipation'
 
 /**
@@ -22,7 +22,7 @@ export function EventSummary({ event, now, onChanged }: { event: CalendarEvent; 
       {/* Lo principal destacado (sala e instructor) y, debajo y más discreto, cuándo se repite. */}
       <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-soft border border-line bg-line">
         <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Sala</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{eventRoom(event)}</dd></div>
-        <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{isCurrentInstructor(event, user?.instructorId) ? 'Tú' : event.instructor_nombre}</dd></div>
+        <div className="bg-paper p-3"><dt className="text-xs font-bold uppercase tracking-wide text-muted">Instructor</dt><dd className="m-0 mt-1 text-base font-bold text-ink">{isCurrentInstructor(event, user?.instructorId) ? 'Tú' : eventInstructor(event)}</dd></div>
       </dl>
       <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-muted">
         <span aria-hidden="true">↻</span>

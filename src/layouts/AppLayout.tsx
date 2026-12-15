@@ -202,7 +202,9 @@ export function AppLayout() {
                 className={({ isActive }) =>
                   `group ${item === centerItem ? 'lg:order-first' : ''} relative flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 max-lg:gap-1.5 px-0.5 py-1 text-[0.64rem] font-bold whitespace-nowrap transition-colors lg:min-h-14 lg:flex-row ${collapsed ? 'lg:justify-center lg:px-0' : 'lg:justify-start lg:gap-3 lg:px-3.5'} lg:rounded-panel lg:py-0 lg:text-base ${
                     item === centerItem ? 'max-lg:-mt-6' : ''} ${
-                    count ? 'text-gold lg:bg-gold lg:text-ink lg:hover:bg-gold/90'
+                    // En el móvil, el dorado es solo «estás aquí»; un aviso es el punto rojo. En el
+                    // ordenador, la fila con avisos va en dorado con su número.
+                    count ? `${isActive ? 'text-white' : 'text-cream-muted hover:text-white'} lg:bg-gold lg:text-ink lg:hover:bg-gold/90`
                       : isActive ? 'text-white lg:bg-white/12' : 'text-cream-muted hover:text-white lg:hover:bg-white/8'
                   }`
                 }
@@ -213,7 +215,7 @@ export function AppLayout() {
                         fondo oscuro. El central (Hoy o Inicio) solo es más grande y va elevado. Al
                         pulsar, el icono se hunde un instante. */}
                     <span className={`grid size-7 place-items-center rounded-soft text-sm font-black transition-transform duration-100 group-active:scale-90 lg:size-9 lg:text-base ${
-                      isActive || count
+                      isActive
                         ? `bg-gold text-ink max-lg:outline-2 max-lg:outline-gold/45 ${item === centerItem ? 'max-lg:outline-offset-[6px]' : 'max-lg:outline-offset-2'}`
                         : `text-cream lg:bg-gold lg:text-ink ${item === centerItem ? 'max-lg:bg-[#382c28]' : 'bg-white/10'}`} ${
                       item === centerItem ? 'max-lg:mb-1.5 max-lg:size-14 max-lg:rounded-full max-lg:shadow-[0_6px_16px_rgb(0_0_0/35%)]' : ''}`} aria-hidden="true">

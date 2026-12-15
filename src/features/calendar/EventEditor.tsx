@@ -51,9 +51,12 @@ export function EventEditor({ event, scope, canEditParticipation, onDone, onClos
           setLoadError('Esta clase ya no se repite cada semana.')
           return
         }
-        const eventInstructorMissing = !instructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(event.id_instructor))
-        const availableInstructors = eventInstructorMissing
-          ? [...instructors, { id_instructor: event.id_instructor, nombre: event.instructor_nombre, activo: false }]
+        // Si su instructor ya no está en la lista (desactivado), se añade para mostrarlo; si se borró o la
+        // clase está sin instructor, no: el formulario pide elegir a uno.
+        const eventInstructorMissing = event.id_instructor !== null && !event.sin_instructor
+          && !instructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(event.id_instructor))
+        const availableInstructors = eventInstructorMissing && event.id_instructor !== null
+          ? [...instructors, { id_instructor: event.id_instructor, nombre: event.instructor_nombre ?? '', activo: false }]
           : instructors
         setOptions({ courses, instructors: availableInstructors, rooms, rule })
       })

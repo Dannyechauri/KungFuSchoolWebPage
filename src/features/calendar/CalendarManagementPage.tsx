@@ -291,7 +291,7 @@ export function CalendarManagementPage() {
                     <div>
                       <strong className="block text-sm text-ink">{rule.curso_nombre}</strong>
                       <span className="mt-1 block text-xs text-muted">{weekdayLabel(rule.dia_semana)} · {rule.hora_inicio.slice(0, 5)}–{rule.hora_fin.slice(0, 5)}</span>
-                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sin sala'} · {rule.instructor_nombre}</span>
+                      <span className="mt-1 block text-xs text-muted">{rule.sala_nombre ?? 'Sin sala'} · {rule.sin_instructor ? 'Sin instructor' : rule.instructor_nombre}</span>
                       <span className="mt-1 block text-xs text-muted">
                         {rule.limite_participantes === null ? 'Sin límite de plazas' : `${rule.limite_participantes} plazas`} · {rule.mostrar_asistentes ? 'asistentes visibles' : 'asistentes ocultos'}
                       </span>

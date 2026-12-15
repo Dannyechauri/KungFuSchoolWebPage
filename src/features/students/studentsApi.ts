@@ -74,6 +74,20 @@ export function updateStudent(studentId: string, patch: StudentPatch) {
   return changing(['alumnos', 'instructores'], () => apiRequest<StudentRow>(`/api/database/tables/alumnos/rows/${encodeURIComponent(studentId)}`, { method: 'PUT', body: JSON.stringify(patch) }))
 }
 
+/** Lo que quedará «sin instructor» si se desactiva o se da de baja a este alumno instructor. Solo admin. */
+export const getInstructorLoad = (studentId: string) =>
+  apiRequest<{ instructorId: number | null; futureSessions: number; activeRules: number }>(`/api/database/students/${encodeURIComponent(studentId)}/instructor-load`)
+
+/** «6 clases futuras y 2 horarios habituales», o null si no tiene nada asignado. */
+export function instructorLoadText(load: { futureSessions: number; activeRules: number } | null) {
+  if (!load || (!load.futureSessions && !load.activeRules)) return null
+  const parts = [
+    load.futureSessions ? `${load.futureSessions} ${load.futureSessions === 1 ? 'clase futura' : 'clases futuras'}` : null,
+    load.activeRules ? `${load.activeRules} ${load.activeRules === 1 ? 'horario habitual' : 'horarios habituales'}` : null,
+  ].filter(Boolean)
+  return parts.join(' y ')
+}
+
 export function addInstructorStyle(instructorId: string, styleId: string) {
   return changing(['instructor_estilo'], () => apiRequest('/api/database/tables/instructor_estilo/rows', { method: 'POST', body: JSON.stringify({ id_instructor: instructorId, id_estilo: styleId }) }))
 }
