@@ -3,6 +3,7 @@ import { apiRequest } from '../../api/client'
 import { entityKey, getCalendarInstructors, updateCalendarEvent, updateRecurringRule, type CalendarInstructor } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { FOLD_FROM } from './ElectiveRequestsList'
+import { currentLocale } from '../../i18n/i18n'
 
 export type SessionWithoutInstructor = {
   id_curso_agendado: string
@@ -26,7 +27,7 @@ export type ClassesWithoutInstructorData = { sessions: SessionWithoutInstructor[
 export const getClassesWithoutInstructor = () => apiRequest<ClassesWithoutInstructorData>('/api/database/classes/without-instructor')
 
 const weekdays = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
-const dayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
+const dayFormatter = new Intl.DateTimeFormat(currentLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 const sessionDay = (value: string) => dayFormatter.format(new Date(`${value.slice(0, 10)}T12:00:00`))
 const formerLabel = (name: string | null) => (name ? `era de ${name}` : 'su instructor se borró')
 
