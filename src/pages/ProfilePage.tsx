@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router'
 import { apiRequest } from '../api/client'
 import { getMyExam } from '../features/students/studentsApi'
 import { PanelCard } from '../components/PanelCard'
+import { Sheet } from '../components/Sheet'
 import { features } from '../config/features'
 import { BeltMark } from '../features/students/BeltMark'
 import { groupByStyle } from '../features/students/groupByStyle'
@@ -122,7 +123,7 @@ function DataItem({ label, value }: { label: string; value: string }) {
 }
 
 /** Una forma del grado: nombre y estado en una línea; el avance se cambia desplegando la fila. */
-function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gradeStyle?: string; onChanged: (message: string) => void }) {
+function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { form: ProfileForm; gradeStyle?: string; onChanged: (message: string) => void; onViewDescription?: () => void }) {
   const [percent, setPercent] = useState(form.learning?.percent ?? 0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -158,7 +159,13 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
     <li className="grid gap-2 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <strong className="block text-ink">{form.name}</strong>
+          <button
+            className="m-0 block cursor-pointer text-left text-ink hover:opacity-70 transition-opacity"
+            type="button"
+            onClick={() => onViewDescription?.()}
+          >
+            <strong className="block text-ink">{form.name}</strong>
+          </button>
           {/* El estilo solo si no es el de tu grado. */}
           {form.style !== gradeStyle || (form.optional && !form.elective) ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional && !form.elective ? 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
         </div>
@@ -318,6 +325,8 @@ export function ProfilePage() {
   const [slots, setSlots] = useState<ElectiveSlot[]>([])
   const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
   const [curriculumComplete, setCurriculumComplete] = useState(false)
+  const [selectedForm, setSelectedForm] = useState<Profile['knownForms'][number] | null>(null)
+  const [selectedLearningForm, setSelectedLearningForm] = useState<ProfileForm | null>(null)
   const handleFormChanged = (message: string) => { setNotice(message); setReloadKey((key) => key + 1) }
 
   useEffect(() => {
@@ -545,13 +554,13 @@ export function ProfilePage() {
                 <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{block.title}{block.meta ? ` · ${block.meta}` : ''}</h3>
                 {block.items.length ? (
                   <ul className="m-0 grid list-none divide-y divide-line p-0" aria-label={block.title}>
-                    {block.items.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} />)}
+                    {block.items.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} onViewDescription={() => setSelectedLearningForm(form)} />)}
                   </ul>
                 ) : <p className="m-0 py-2 text-sm text-muted">{block.empty}</p>}
               </div>
             ) : null) : (
               <ul className="m-0 mt-1 grid list-none divide-y divide-line p-0">
-                {gradeFormItems.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} />)}
+                {gradeFormItems.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} onViewDescription={() => setSelectedLearningForm(form)} />)}
               </ul>
             )
           )}
@@ -573,10 +582,13 @@ export function ProfilePage() {
                   {forms.map((form) => (
                     <li key={form.id} className="flex items-center gap-3 py-2">
                       <BeltMark color={form.belt?.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
-                      <span className="min-w-0 flex-1">
+                      <button
+                        onClick={() => setSelectedForm(form)}
+                        className="min-w-0 flex-1 cursor-pointer text-left hover:opacity-70 transition-opacity"
+                      >
                         <strong className="block text-ink">{form.name}</strong>
                         {form.belt ? <span className="block text-xs text-muted">{form.belt.name} · {form.belt.kind}</span> : null}
-                      </span>
+                      </button>
                       <time className="shrink-0 text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
                     </li>
                   ))}
@@ -611,6 +623,65 @@ export function ProfilePage() {
             handleFormChanged(`Petición enviada. La escuela revisará tu optativa de ${electivePicker.name}.`)
           }}
         />
+      ) : null}
+
+      {selectedForm ? (
+        <Sheet
+          title={selectedForm.name}
+          onClose={() => setSelectedForm(null)}
+        >
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <div className="flex items-center gap-2">
+                <BeltMark color={selectedForm.belt?.beltColor} className="size-4 ring-1 ring-ink/15" />
+                <span className="text-sm font-bold text-muted">{selectedForm.style}</span>
+              </div>
+              {selectedForm.belt ? (
+                <p className="m-0 text-sm text-muted">{selectedForm.belt.name} · {selectedForm.belt.kind}</p>
+              ) : null}
+            </div>
+            {selectedForm.description ? (
+              <div className="grid gap-2">
+                <h3 className="m-0 text-sm font-bold text-ink">Descripción</h3>
+                <p className="m-0 text-sm text-ink whitespace-pre-wrap">{selectedForm.description}</p>
+              </div>
+            ) : (
+              <p className="m-0 text-sm text-muted">No hay descripción disponible.</p>
+            )}
+            <div className="text-xs text-muted">
+              Aprendida el {formatDate(selectedForm.learnedOn)}
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
+
+      {selectedLearningForm ? (
+        <Sheet
+          title={selectedLearningForm.name}
+          onClose={() => setSelectedLearningForm(null)}
+        >
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <span className="text-sm font-bold text-muted">{selectedLearningForm.style}</span>
+              {selectedLearningForm.optional ? (
+                <p className="m-0 text-xs text-muted">Opcional</p>
+              ) : null}
+            </div>
+            {selectedLearningForm.description ? (
+              <div className="grid gap-2">
+                <h3 className="m-0 text-sm font-bold text-ink">Descripción</h3>
+                <p className="m-0 text-sm text-ink whitespace-pre-wrap">{selectedLearningForm.description}</p>
+              </div>
+            ) : (
+              <p className="m-0 text-sm text-muted">No hay descripción disponible.</p>
+            )}
+            {selectedLearningForm.learning ? (
+              <div className="text-xs text-muted">
+                Avance: {selectedLearningForm.learning.percent}%
+              </div>
+            ) : null}
+          </div>
+        </Sheet>
       ) : null}
     </section>
   )

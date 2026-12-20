@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { apiRequest } from '../../api/client'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
+import { Sheet } from '../../components/Sheet'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { StudentDataSheet } from '../management/StudentDataSheet'
@@ -46,6 +47,7 @@ type KnownForm = {
   id_forma: string
   fecha_aprendida: string
   nombre: string
+  descripcion?: string | null
   id_estilo: string
   estilo: string
   /** Cinturón al que pertenece la forma (currículum marcial); null si no está en ningún currículo. */
@@ -279,6 +281,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const [editing, setEditing] = useState(false)
   const [slots, setSlots] = useState<ElectiveSlot[]>([])
   const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
+  const [selectedFormDescription, setSelectedFormDescription] = useState<KnownForm | null>(null)
   // Decisiones que un toque por error estropearía (aceptar, rechazar, quitar): se confirman en el sitio.
   const [confirming, setConfirming] = useState<{ key: string; question: string; label: string; tone: 'join' | 'leave'; run: () => Promise<unknown>; message: string } | null>(null)
 
@@ -573,7 +576,13 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                         <span className="flex min-w-0 items-center gap-2 lg:w-96">
                           <BeltMark color={form.cinturon_color} className="size-3 shrink-0 ring-1 ring-ink/15" />
                           <span className="min-w-0">
-                            <span className="block text-ink">{form.nombre}</span>
+                            {form.descripcion ? (
+                              <button className="block text-left font-medium text-red-dark hover:underline" type="button" onClick={() => setSelectedFormDescription(form)} aria-label={`Ver descripción de ${form.nombre}`}>
+                                {form.nombre}
+                              </button>
+                            ) : (
+                              <span className="block text-ink">{form.nombre}</span>
+                            )}
                             {form.cinturon_nombre ? <span className="block text-xs text-muted">{form.cinturon_nombre} · {form.cinturon_tipo}</span> : null}
                           </span>
                         </span>
@@ -655,6 +664,16 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
             setVersion((value) => value + 1)
           }}
         />
+      ) : null}
+
+      {selectedFormDescription ? (
+        <Sheet title={selectedFormDescription.nombre} onClose={() => setSelectedFormDescription(null)}>
+          {selectedFormDescription.descripcion ? (
+            <p className="whitespace-pre-wrap text-sm text-ink">{selectedFormDescription.descripcion}</p>
+          ) : (
+            <p className="text-sm text-muted">No hay descripción disponible para esta forma.</p>
+          )}
+        </Sheet>
       ) : null}
     </section>
   )
