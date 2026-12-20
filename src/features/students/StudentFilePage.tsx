@@ -293,8 +293,8 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   useEffect(() => {
     let active = true
     Promise.all([
-      apiRequest<KnownForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms`),
-      apiRequest<LearningForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms`),
+      apiRequest<KnownForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms`, { cache: 'no-store' }),
+      apiRequest<LearningForm[]>(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms`, { cache: 'no-store' }),
       // Las optativas no deben impedir ver la ficha si fallan.
       getStudentElectives(studentId).catch(() => [] as ElectiveSlot[]),
     ])
