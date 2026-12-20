@@ -10,6 +10,7 @@ import { StudentDataSheet } from '../management/StudentDataSheet'
 import { BeltMark } from './BeltMark'
 import {
   addKnownForms,
+  removeKnownForm,
   updateStudent,
   getForms,
   getGradeForms,
@@ -500,6 +501,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                   const progress = learningById.get(formId)
                   const isKnown = knownIds.has(formId)
                   const full = !isKnown && progress?.porcentaje === 100
+                  const confirmKey = `grado-forma-${formId}`
                   return (
                     <li key={formId} className={`grid gap-2 py-3 ${tableRowClass}`} style={tableColumns(FORM_COLUMNS)}>
                       <div className="flex items-center justify-between gap-3 lg:contents">
@@ -518,12 +520,17 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                             </button>
                           ) : null}
+                          {isAdmin && management ? (
+                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} del grado de ${student.nombre}`} onClick={() => setConfirming({ key: confirmKey, question: `¿Quitar ${name} de las formas del grado de ${student.nombre}?`, label: 'Sí, quitar', tone: 'leave', run: () => removeKnownForm(studentId, formId), message: `${name} ya no está en las formas del grado de ${student.nombre}.` })}>
+                              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                          ) : null}
                         </span>
                       </div>
                       <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
                         {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
                       </div>
-                      {confirming?.key === `optativa-${formId}` ? (
+                      {confirming?.key === `optativa-${formId}` || confirming?.key === confirmKey ? (
                         <div className="lg:col-span-full">
                           <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
                         </div>
@@ -558,18 +565,35 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
             <div key={styleName} className="mb-3 last:mb-0">
               <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
               <ul className="m-0 mt-1 list-none p-0 text-sm">
-                {forms.map((form) => (
-                  <li key={key(form.id_forma)} className="flex items-center justify-between gap-3 py-1 lg:justify-start lg:gap-6">
-                    <span className="flex min-w-0 items-center gap-2 lg:w-96">
-                      <BeltMark color={form.cinturon_color} className="size-3 shrink-0 ring-1 ring-ink/15" />
-                      <span className="min-w-0">
-                        <span className="block text-ink">{form.nombre}</span>
-                        {form.cinturon_nombre ? <span className="block text-xs text-muted">{form.cinturon_nombre} · {form.cinturon_tipo}</span> : null}
-                      </span>
-                    </span>
-                    <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
-                  </li>
-                ))}
+                {forms.map((form) => {
+                  const confirmKey = `curriculum-${form.id_forma}`
+                  return (
+                    <li key={key(form.id_forma)}>
+                      <div className="flex items-center justify-between gap-3 py-1 lg:justify-start lg:gap-6">
+                        <span className="flex min-w-0 items-center gap-2 lg:w-96">
+                          <BeltMark color={form.cinturon_color} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                          <span className="min-w-0">
+                            <span className="block text-ink">{form.nombre}</span>
+                            {form.cinturon_nombre ? <span className="block text-xs text-muted">{form.cinturon_nombre} · {form.cinturon_tipo}</span> : null}
+                          </span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
+                          {isAdmin && management ? (
+                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${form.nombre} del currículum de ${student.nombre}`} onClick={() => setConfirming({ key: confirmKey, question: `¿Quitar ${form.nombre} del currículum de ${student.nombre}?`, label: 'Sí, quitar', tone: 'leave', run: () => removeKnownForm(studentId, form.id_forma), message: `${form.nombre} ya no está en el currículum de ${student.nombre}.` })}>
+                              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                      {confirming?.key === confirmKey ? (
+                        <div className="mt-2">
+                          <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
+                        </div>
+                      ) : null}
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ))}
