@@ -523,7 +523,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                             </button>
                           ) : null}
-                          {isAdmin && management ? (
+                          {block.title !== 'Obligatorias' && isAdmin && management ? (
                             <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} del grado de ${student.nombre}`} onClick={() => setConfirming({ key: confirmKey, question: `¿Quitar ${name} de las formas del grado de ${student.nombre}?`, label: 'Sí, quitar', tone: 'leave', run: () => removeKnownForm(studentId, formId), message: `${name} ya no está en las formas del grado de ${student.nombre}.` })}>
                               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                             </button>
