@@ -3,6 +3,7 @@ import { bugReportUrl } from '../features/feedback/bugReport'
 import { RoleBadge } from '../features/auth/RoleBadge'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { loadSchoolTexts } from '../i18n/schoolTexts'
 import { PageVeil } from '../motion/PageVeil'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
@@ -54,6 +55,7 @@ export function AppLayout() {
       return !current
     })
   }
+  useEffect(() => { void loadSchoolTexts() }, [userId])
   const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
 

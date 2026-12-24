@@ -1,4 +1,5 @@
 import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
+import { t } from '../../i18n/i18n'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
@@ -26,6 +27,7 @@ import { Loading } from '../../motion/Loading'
 
 type Data = { styles: StyleRow[]; grades: GradeRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] }
 
+// Se puede buscar por el nombre en castellano o por el que se ve en catalán.
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const inputClass = 'min-h-11 w-full rounded-soft border border-line bg-white px-3 text-base text-ink'
 
@@ -36,7 +38,7 @@ function AddFormsSheet({ grade, forms, taken, onClose, onSaved }: { grade: Grade
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const term = normalize(query.trim())
-  const shown = forms.filter((form) => !term || normalize(form.nombre).includes(term))
+  const shown = forms.filter((form) => !term || normalize(`${form.nombre} ${t(form.nombre)}`).includes(term))
 
   async function save() {
     setSaving(true)

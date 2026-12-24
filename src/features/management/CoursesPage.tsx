@@ -1,3 +1,4 @@
+import { schoolText } from '../../i18n/i18n'
 import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { MarkdownField, markdownToPlain } from '../../components/Markdown'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -139,7 +140,7 @@ export function CoursesPage() {
                   <button className={`flex min-h-14 w-full items-center gap-3 py-2 text-left text-ink ${tableRowClass}`} style={tableColumns(COURSE_COLUMNS)} type="button" onClick={() => { setNotice(null); setEditing(course) }}>
                     <span className="min-w-0 flex-1 lg:contents">
                       <strong className="block truncate text-sm">{course.nombre}{course.visibilidad && course.visibilidad !== 'TODOS' ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">{courseVisibilityLabels[course.visibilidad]}</span> : null}</strong>
-                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(course.descripcion)}` : ''}</small>
+                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(schoolText(course.descripcion))}` : ''}</small>
                     </span>
                     <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
                   </button>

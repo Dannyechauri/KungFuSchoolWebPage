@@ -7,6 +7,7 @@ import { GradesFormsPage } from './GradesFormsPage'
 import { InstructorsPage } from './InstructorsPage'
 import { ManagementPage } from './ManagementPage'
 import { RoomsPage } from './RoomsPage'
+import { TranslationsPage } from './TranslationsPage'
 
 afterEach(() => {
   cleanup()
@@ -78,6 +79,40 @@ function renderAt(path: string) {
 }
 
 describe('Gestión por tareas (C2)', () => {
+  it('Traducciones: enseña lo pendiente, permite decir que es igual y guarda varias a la vez', async () => {
+    let texts = [
+      { section: 'cinturones', field: 'nombre', original: 'Cinturón Verde', text: 'Cinturó Verd' },
+      { section: 'formas', field: 'nombre', original: 'Lau Gar Kuen', text: null as string | null },
+      { section: 'cursos', field: 'descripcion', original: 'Trae ropa cómoda.', text: null as string | null },
+    ]
+    const calls = mockApi((url, init) => {
+      if (!url.startsWith('/api/database/translations/ca')) return undefined
+      if (init?.method !== 'PUT') return json(texts)
+      const { changes } = JSON.parse(String(init.body)) as { changes: { original: string; text: string | null }[] }
+      texts = texts.map((item) => ({ ...item, text: changes.find((change) => change.original === item.original)?.text ?? item.text }))
+      return json({ saved: changes.length })
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><TranslationsPage /></MemoryRouter>)
+
+    expect(await screen.findByRole('button', { name: 'Por traducir · 2' })).toBeTruthy()
+    expect(screen.queryByText('Cinturón Verde')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Es igual en catalán: Lau Gar Kuen' }))
+    await user.type(screen.getByLabelText('En catalán: Trae ropa cómoda.'), 'Porta roba còmoda.')
+    // Nada se guarda hasta pulsar el botón, y van juntas.
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Guardar 2 cambios' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 traducciones guardadas.'))
+    expect(calls.find((call) => call.method === 'PUT')!.body).toEqual({ changes: [
+      { original: 'Lau Gar Kuen', text: 'Lau Gar Kuen' }, { original: 'Trae ropa cómoda.', text: 'Porta roba còmoda.' },
+    ] })
+    // Sin pendientes, salen todas y se pueden corregir o vaciar.
+    expect(await screen.findByRole('button', { name: 'Por traducir · 0' })).toBeTruthy()
+    await user.clear(await screen.findByLabelText('En catalán: Cinturón Verde'))
+    await user.click(screen.getByRole('button', { name: 'Guardar 1 cambio' }))
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT').at(-1)!.body).toEqual({ changes: [{ original: 'Cinturón Verde', text: null }] }))
+  })
+
   it('muestra los listos para examen arriba, las tareas con su recuento y el modo avanzado aparte', async () => {
     mockApi()
     renderAt('/gestion')
@@ -86,7 +121,7 @@ describe('Gestión por tareas (C2)', () => {
     expect(within(tasks).getByRole('link', { name: /Instructores/u }).textContent).toContain('1 activo')
     expect(within(tasks).getByRole('link', { name: /Cursos/u }).textContent).toContain('2 habituales · 1 especial')
     expect(within(tasks).getByRole('link', { name: /Salas/u }).textContent).toContain('1 activa')
-    expect(within(tasks).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/gestion/alumnos', '/gestion/instructores', '/gestion/cursos', '/gestion/salas', '/gestion/grados'])
+    expect(within(tasks).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/gestion/alumnos', '/gestion/instructores', '/gestion/cursos', '/gestion/salas', '/gestion/grados', '/gestion/traducciones'])
     expect(screen.getByRole('link', { name: /Modo avanzado/u }).getAttribute('href')).toBe('/datos')
 
     expect(screen.getByText('Listos para examen · 1')).toBeTruthy()

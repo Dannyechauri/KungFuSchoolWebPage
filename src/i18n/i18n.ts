@@ -60,9 +60,44 @@ const patterns = [...catalanPatterns].sort(([a], [b]) => b.length - a.length).ma
 }))
 const translations = new Map<string, string>()
 
+// Lo que escribe la escuela (cinturones, estilos, formas, cursos, salas y descripciones), traducido por el
+// admin en Gestión › Traducciones. Llega del servidor (schoolTexts.ts) y se recuerda en este dispositivo,
+// para que salga bien desde el principio.
+const SCHOOL_STORAGE_KEY = 'wushu-textos-escuela'
+let schoolTexts = readSchoolTexts()
+const schoolListeners = new Set<() => void>()
+
+function readSchoolTexts(): Map<string, string> {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(SCHOOL_STORAGE_KEY) ?? '{}')
+    return new Map(Object.entries(stored as Record<string, string>).filter(([, text]) => typeof text === 'string'))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Cambia los textos de la escuela y vuelve a traducir lo que ya está en pantalla. */
+export function setSchoolTexts(texts: Record<string, string>) {
+  schoolTexts = new Map(Object.entries(texts))
+  translations.clear()
+  try { window.localStorage.setItem(SCHOOL_STORAGE_KEY, JSON.stringify(texts)) } catch { /* solo esta visita */ }
+  schoolListeners.forEach((listener) => listener())
+  if (active !== 'es') translateNode(document.body)
+}
+
+export function onSchoolTexts(listener: () => void) {
+  schoolListeners.add(listener)
+  return () => { schoolListeners.delete(listener) }
+}
+
+/** Un texto entero de la escuela en el idioma activo (p. ej. una descripción, antes de darle formato). */
+export const schoolText = (text: string) => (active === 'es' ? text : schoolTexts.get(text.trim()) ?? text)
+
 function translateCore(text: string): string | null {
   const exact = catalan[text]
   if (exact !== undefined) return exact
+  const written = schoolTexts.get(text)
+  if (written !== undefined) return written
   for (const { regex, catalanText } of patterns) {
     const match = regex.exec(text)
     if (match?.groups) return catalanText.replace(/\{(\d+)\}/gu, (_, index: string) => translatePhrase(match.groups![`p${index}`] ?? ''))
@@ -81,6 +116,8 @@ function translateCore(text: string): string | null {
     const parts = text.split(' · ')
     const translated = parts.map((part) => (/^[\d\s:–%/.,-]*$/u.test(part) ? part : translateCore(part)))
     if (translated.every((part) => part !== null)) return translated.join(' · ')
+    // Con el nombre de una persona en medio («Sala Tatami · Marta Serra»): solo lo que es de la escuela.
+    if (parts.some((part) => schoolTexts.has(part))) return parts.map((part) => schoolTexts.get(part) ?? part).join(' · ')
   }
   return null
 }

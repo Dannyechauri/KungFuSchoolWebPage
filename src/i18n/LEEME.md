@@ -6,7 +6,7 @@ La app está escrita en castellano. El catalán sale del diccionario [`ca.ts`](.
 - **`catalan`:** cada línea es `"texto en castellano": "traducció"`. Si una traducción no te convence, cambia solo el texto de la derecha.
 - **`catalanPatterns`:** frases con datos. `{0}`, `{1}`… son los datos (un nombre, un número, una fecha) y tienen que seguir apareciendo en la traducción, aunque sea en otro orden.
 - **Si falta una frase**, la app la muestra en castellano. Para añadirla, copia el texto exacto en castellano y pon su traducción.
-- **No se traducen** los datos que escribe la escuela: nombres de cursos, formas, salas o personas.
+- **Cinturones, estilos, formas y cursos** no van en este diccionario: el admin escribe su nombre en catalán al lado del castellano (en Gestión › Cursos o en Modo avanzado). Si está vacío, se ve el castellano. No se traducen salas, personas ni descripciones.
 
 ## Cómo funciona
 - Por defecto, la app usa el idioma del móvil: si está en catalán, sale en catalán.

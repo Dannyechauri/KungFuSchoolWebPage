@@ -581,7 +581,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
     return upcomingEvents.filter((event) =>
       (!instructorFilter || entityKey(event.id_instructor) === instructorFilter)
       && (!kindFilter || event.tipo_curso === kindFilter)
-      && (!term || normalize([event.curso_nombre, event.curso_tema, event.instructor_nombre, event.sala_nombre].filter(Boolean).join(' ')).includes(term)))
+      && (!term || normalize([event.curso_nombre, t(event.curso_nombre), event.curso_tema, event.instructor_nombre, event.sala_nombre].filter(Boolean).join(' ')).includes(term)))
   }, [activities, upcomingEvents, search, instructorFilter, kindFilter])
 
 

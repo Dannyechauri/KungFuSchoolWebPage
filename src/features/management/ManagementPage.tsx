@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PanelCard } from '../../components/PanelCard'
-import { BeltIcon, CoursesIcon, GateIcon, StudentsIcon, TableIcon, TeacherIcon } from '../../components/WushuIcons'
+import { BeltIcon, CoursesIcon, GateIcon, StudentsIcon, TableIcon, TeacherIcon, EncyclopediaIcon } from '../../components/WushuIcons'
 import { getCalendarCourses, getCalendarRooms, type CalendarCourse, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { getExamReady, getForms, getInstructors, getStudents, getStyles, type ExamReady, type FormRow, type InstructorRow, type StudentRow, type StyleRow } from '../students/studentsApi'
 import { getPendingElectiveRequests, type PendingElectiveRequest } from '../students/electivesApi'
 import { ClassesWithoutInstructor, getClassesWithoutInstructor, type ClassesWithoutInstructorData } from './ClassesWithoutInstructor'
 import { ElectiveRequestsList } from './ElectiveRequestsList'
+import { getSchoolTexts } from './translationsApi'
 import { ExamReadyList } from './ExamReadyList'
 
 type Task = { to: string; icon: ReactNode; label: string; detail: string }
@@ -35,6 +36,8 @@ export function ManagementPage() {
   const [ready, setReady] = useState<ExamReady[]>([])
   const [requests, setRequests] = useState<PendingElectiveRequest[]>([])
   const [withoutInstructor, setWithoutInstructor] = useState<ClassesWithoutInstructorData>({ sessions: [], rules: [] })
+  // Textos de la escuela que aún no están en catalán (null: no se sabe).
+  const [untranslated, setUntranslated] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
@@ -50,6 +53,7 @@ export function ManagementPage() {
       .catch((loadError: unknown) => { if (active) setError(calendarErrorMessage(loadError)) })
     // Las peticiones de optativas son un extra: si fallan, Gestión se ve igual.
     getPendingElectiveRequests().then((loaded) => { if (active) setRequests(Array.isArray(loaded) ? loaded : []) }).catch(() => undefined)
+    getSchoolTexts('ca').then((loaded) => { if (active && Array.isArray(loaded)) setUntranslated(loaded.filter((item) => item.text === null).length) }).catch(() => undefined)
     getClassesWithoutInstructor().then((loaded) => { if (active && Array.isArray(loaded?.sessions) && Array.isArray(loaded?.rules)) setWithoutInstructor(loaded) }).catch(() => undefined)
     return () => { active = false }
   }, [reload])
@@ -66,6 +70,7 @@ export function ManagementPage() {
     { to: '/gestion/cursos', icon: <CoursesIcon />, label: 'Cursos', detail: data ? `${plural(regular, 'habitual', 'habituales')} · ${plural(special, 'especial', 'especiales')}` : 'habituales y especiales' },
     { to: '/gestion/salas', icon: <GateIcon />, label: 'Salas', detail: data ? plural(activeRooms, 'activa', 'activas') : 'dónde se dan las clases' },
     { to: '/gestion/grados', icon: <BeltIcon />, label: 'Grados y formas', detail: data ? `${plural(data.styles.length, 'estilo', 'estilos')} · ${plural(data.forms.length, 'forma', 'formas')}` : 'formas de cada cinturón' },
+    { to: '/gestion/traducciones', icon: <EncyclopediaIcon />, label: 'Traducciones', detail: untranslated === 0 ? 'todo en catalán' : untranslated ? `${untranslated} por traducir` : 'la escuela, en catalán' },
   ]
 
   return (

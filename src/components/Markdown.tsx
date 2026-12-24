@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
+import { useSchoolText } from '../i18n/schoolTexts'
 
 // Markdown básico y seguro para las descripciones (clases y cursos): **negrita**, *cursiva*,
 // listas con «-» o «1.», títulos con «#», enlaces [texto](https://…) y direcciones sueltas.
@@ -22,7 +23,9 @@ function withBreaks(lines: string[], keyBase: string) {
   return lines.flatMap((line, index) => [...(index ? [<br key={`${keyBase}-br${index}`} />] : []), ...inline(line, `${keyBase}-${index}`)])
 }
 
-export function Markdown({ text, className = '' }: { text: string; className?: string }) {
+export function Markdown({ text: original, className = '' }: { text: string; className?: string }) {
+  // La descripción se traduce entera, antes de repartirla en párrafos y listas.
+  const text = useSchoolText(original)
   const blocks = text.replace(/\r\n?/gu, '\n').split(/\n\s*\n/u).map((block) => block.split('\n').filter((line) => line.trim() !== '')).filter((lines) => lines.length)
   return (
     <div className={`grid gap-2 leading-6 text-ink ${className}`}>

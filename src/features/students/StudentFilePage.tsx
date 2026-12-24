@@ -43,7 +43,7 @@ import {
 } from './electivesApi'
 import { ExemptedForms, ExemptionNote } from './Exemptions'
 import { FormName, FormSheet, type FormDetail } from './FormSheet'
-import { currentLocale } from '../../i18n/i18n'
+import { currentLocale, t } from '../../i18n/i18n'
 import { Loading } from '../../motion/Loading'
 
 type KnownForm = {
@@ -107,7 +107,7 @@ function FormsPicker({ forms, styles, studentStyleId, gradeFormIds, knownIds, on
   const [error, setError] = useState<string | null>(null)
   const styleName = new Map(styles.map((style) => [key(style.id_estilo), style.nombre]))
   const term = normalize(query.trim())
-  const visible = forms.filter((form) => (!styleFilter || key(form.id_estilo) === styleFilter) && (!term || normalize(form.nombre).includes(term)))
+  const visible = forms.filter((form) => (!styleFilter || key(form.id_estilo) === styleFilter) && (!term || normalize(`${form.nombre} ${t(form.nombre)}`).includes(term)))
   const groups = groupByStyle(visible, (form) => key(form.id_estilo), studentStyleId)
   const styleOptions = groupByStyle(forms, (form) => key(form.id_estilo), studentStyleId).map(([id, items]) => ({ id, count: items.length }))
 

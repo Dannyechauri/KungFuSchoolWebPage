@@ -5,6 +5,9 @@ import { setActiveLanguage, t } from './i18n'
 // traducido no asegura que la frase entera lo esté: aquí va un ejemplo real de cada una. Si añades una
 // frase de este tipo, añade también su ejemplo.
 const samples = [
+  '3 traducciones guardadas.',
+  'Guardar 3 cambios',
+  '4 por traducir',
   'Mostrar contraseña',
   'Ocultar contraseña actual',
   'Quitar filtro de sala',

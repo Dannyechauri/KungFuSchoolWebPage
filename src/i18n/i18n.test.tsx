@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { catalan, catalanPatterns } from './ca'
-import { LANGUAGE_STORAGE_KEY, resolveLanguage, setActiveLanguage, startTranslating, systemLanguage, t } from './i18n'
+import { LANGUAGE_STORAGE_KEY, resolveLanguage, setActiveLanguage, setSchoolTexts, startTranslating, systemLanguage, t } from './i18n'
 import { BEFORE_RELOAD_MS, finishLanguageSplash, MINIMUM_MS, SPLASH_STORAGE_KEY } from './languageSplash'
 import { LanguageChoice } from '../features/settings/SettingsSheet'
 
@@ -36,6 +36,27 @@ describe('idioma', () => {
     // Un texto de la escuela no se traduce a medias.
     expect(t('Trae protecciones a las clases')).toBe('Trae protecciones a las clases')
     expect(t('¿Te apuntas a Taiji, todos los dilluns a las 18:30?')).toContain('tots els dilluns')
+  })
+
+  it('los nombres de la escuela en catalán salen solos y dentro de las frases, y al llegar traducen lo que ya se ve', async () => {
+    setActiveLanguage('ca')
+    const stop = startTranslating(document.body)
+    render(<p>Cinturón Verde</p>)
+    await Promise.resolve()
+    expect(screen.getByText('Cinturón Verde')).toBeTruthy()
+    setSchoolTexts({ 'Cinturón Verde': 'Cinturó Verd', 'Shaolin Norte': 'Shaolin Nord', Lanza: 'Llança' })
+    expect(screen.getByText('Cinturó Verd')).toBeTruthy()
+    expect(t(' · Shaolin Norte')).toBe(' · Shaolin Nord')
+    expect(t('¿Eximir a Marc Soler de Lanza? La sustituta queda por elegir.')).toBe('Vols eximir Marc Soler de Llança? La substituta queda per triar.')
+    expect(t('Lanza Serpiente')).toBe('Lanza Serpiente')
+    // Con el nombre de una persona en medio, se traduce lo de la escuela y nada más.
+    expect(t('Lanza · Marta Serra')).toBe('Llança · Marta Serra')
+    expect(t('Clase diaria · mañana')).toBe('Clase diaria · mañana')
+    // En castellano no se tocan.
+    setActiveLanguage('es')
+    expect(t('Lanza')).toBe('Lanza')
+    setSchoolTexts({})
+    stop()
   })
 
   it('el diccionario no tiene huecos descolocados', () => {

@@ -15,6 +15,7 @@ import { GradesFormsPage } from './features/management/GradesFormsPage'
 import { InstructorsPage } from './features/management/InstructorsPage'
 import { ManagementPage } from './features/management/ManagementPage'
 import { RoomsPage } from './features/management/RoomsPage'
+import { TranslationsPage } from './features/management/TranslationsPage'
 import { StudentsWorkspace } from './features/students/StudentsWorkspace'
 import { PerformancePage } from './pages/PerformancePage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -79,6 +80,7 @@ function AuthenticatedApp() {
         <Route path="gestion/instructores" element={<ProtectedRoute required="ADMIN"><InstructorsPage /></ProtectedRoute>} />
         <Route path="gestion/cursos" element={<ProtectedRoute required="ADMIN"><CoursesPage /></ProtectedRoute>} />
         <Route path="gestion/grados" element={<ProtectedRoute required="ADMIN"><GradesFormsPage /></ProtectedRoute>} />
+        <Route path="gestion/traducciones" element={<ProtectedRoute required="ADMIN"><TranslationsPage /></ProtectedRoute>} />
         <Route path="gestion/salas" element={<ProtectedRoute required="ADMIN"><RoomsPage /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
