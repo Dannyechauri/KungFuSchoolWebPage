@@ -3,6 +3,8 @@ import { bugReportUrl } from '../features/feedback/bugReport'
 import { RoleBadge } from '../features/auth/RoleBadge'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { labEnabled } from '../motion/lab'
+import { MotionLab } from '../motion/MotionLab'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
 import { SettingsSheet } from '../features/settings/SettingsSheet'
@@ -274,6 +276,7 @@ export function AppLayout() {
           onPendingPromotionNoticesChange: setPendingPromotionNotices,
         }} />
       </main>
+      {labEnabled ? <MotionLab target={mainRef} /> : null}
     </div>
   )
 }

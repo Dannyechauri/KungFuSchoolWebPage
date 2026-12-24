@@ -16,6 +16,7 @@ import {
   type CourseVisibility,
 } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { Loading } from '../../motion/Loading'
 
 type Kind = CalendarCourse['tipo_curso']
 
@@ -126,7 +127,7 @@ export function CoursesPage() {
           <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => setReload((value) => value + 1)}>Reintentar</button>
         </PanelCard>
       ) : null}
-      {courses === null && !error ? <p className="m-0 text-sm text-muted">Cargando cursos…</p> : null}
+      {courses === null && !error ? <Loading className="m-0 text-sm text-muted">Cargando cursos…</Loading> : null}
 
       {courses !== null ? (
         <PanelCard className={`px-4 py-1 ${kind === 'CURSO_ESPECIAL' ? 'border-[#0e9f6e]/60! bg-[#0e9f6e]/10!' : ''}`}>

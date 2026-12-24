@@ -22,6 +22,7 @@ import {
   type GradeRow,
   type StyleRow,
 } from '../students/studentsApi'
+import { Loading } from '../../motion/Loading'
 
 type Data = { styles: StyleRow[]; grades: GradeRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] }
 
@@ -221,7 +222,7 @@ export function GradesFormsPage() {
 
       {notice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {!data && !error ? <p className="m-0 text-sm text-muted">Cargando grados…</p> : null}
+      {!data && !error ? <Loading className="m-0 text-sm text-muted">Cargando grados…</Loading> : null}
 
       {data && currentStyle ? (
         <PanelCard className="px-4 py-1">

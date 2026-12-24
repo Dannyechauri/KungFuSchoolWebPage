@@ -4,6 +4,7 @@ import { Sheet } from '../../components/Sheet'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import type { ElectiveCandidate } from './electivesApi'
 import { groupByStyle } from './groupByStyle'
+import { Loading } from '../../motion/Loading'
 
 /**
  * Hoja para elegir una optativa: primero las formas que ya sabe y después el resto agrupado por
@@ -78,7 +79,7 @@ export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, pre
     >
       <p className="m-0 text-sm text-muted">{intro}</p>
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {!candidates && !error ? <p className="m-0 text-sm text-muted">Cargando formas…</p> : null}
+      {!candidates && !error ? <Loading className="m-0 text-sm text-muted">Cargando formas…</Loading> : null}
       {candidates && !candidates.length ? <p className="m-0 text-sm text-muted">No hay formas que se puedan elegir como optativa en este cinturón.</p> : null}
       {leaveGap ? (
         <label className={`flex min-h-11 items-center gap-3 rounded-soft border px-3 py-2 text-sm ${chosen === 'gap' ? 'border-ink bg-ink/5' : 'border-line bg-white'}`}>

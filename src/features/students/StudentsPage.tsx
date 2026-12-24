@@ -17,6 +17,7 @@ import {
   type StudentRow,
   type StyleRow,
 } from './studentsApi'
+import { Loading } from '../../motion/Loading'
 
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
@@ -138,7 +139,7 @@ export function StudentsPage({ management = false, selectedId, split = false }: 
         </div>
       </div>
 
-      {students === null && !error ? <p className="m-0 text-sm text-muted">Cargando alumnos…</p> : null}
+      {students === null && !error ? <Loading className="m-0 text-sm text-muted">Cargando alumnos…</Loading> : null}
       {students !== null ? (
         <PanelCard className="px-4 py-1">
           {shown.length === 0 ? <p className="m-0 py-3 text-sm text-muted">{former && !formerCount ? 'No hay alumnos dados de baja.' : 'No hay alumnos con ese nombre o estilo.'}</p> : (

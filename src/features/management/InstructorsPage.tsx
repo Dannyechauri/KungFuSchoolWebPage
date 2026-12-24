@@ -22,6 +22,7 @@ import {
   type StudentRow,
   type StyleRow,
 } from '../students/studentsApi'
+import { Loading } from '../../motion/Loading'
 
 type Data = { instructors: InstructorRow[]; links: InstructorStyleRow[]; styles: StyleRow[]; students: StudentRow[] }
 
@@ -244,7 +245,7 @@ export function InstructorsPage() {
           <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => setReload((value) => value + 1)}>Reintentar</button>
         </PanelCard>
       ) : null}
-      {!data && !error ? <p className="m-0 text-sm text-muted">Cargando instructores…</p> : null}
+      {!data && !error ? <Loading className="m-0 text-sm text-muted">Cargando instructores…</Loading> : null}
 
       {data ? (
         <PanelCard className="px-4 py-1">

@@ -22,6 +22,7 @@ import {
   type ElectiveSlot,
 } from '../features/students/electivesApi'
 import { currentLocale } from '../i18n/i18n'
+import { Loading } from '../motion/Loading'
 
 type Profile = {
   student: {
@@ -267,7 +268,7 @@ function AchievementsDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           {error ? <p className="mt-5 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-          {!error && !achievements ? <p className="mt-5 text-muted">Cargando tus logros…</p> : null}
+          {!error && !achievements ? <Loading className="mt-5 text-muted">Cargando tus logros…</Loading> : null}
           {achievements ? (
             <>
               <dl className="mt-5 grid grid-cols-3 gap-3">
@@ -369,7 +370,7 @@ export function ProfilePage() {
     )
   }
 
-  if (!profile) return <p className="text-muted">Cargando tu ficha…</p>
+  if (!profile) return <Loading className="text-muted">Cargando tu ficha…</Loading>
 
   const { student, grade, gradeForms, instructor } = profile
   // El currículum marcial (cinturón y formas) es solo para usuarios wushu; el resto ve sus datos.

@@ -1,0 +1,70 @@
+/* Animaciones de carga, de cambio y de toque. Solo estilos y dibujos propios: no piden nada al servidor. */
+.mo-loader { --mo-ink: var(--color-ink, #251915); --mo-red: var(--color-red, #9b1f22); --mo-gold: var(--color-gold, #c99a3a); --mo-paper: var(--color-paper, #fffaf2); display: block; width: 100%; height: 100%; overflow: visible; }
+.mo-loader * { transform-origin: 0 0; }
+
+/* Bagua: los trigramas se encienden en rueda y el taiji gira despacio. */
+.mo-tri { stroke: var(--mo-ink); opacity: 0.16; animation: mo-tri 1.6s linear infinite; animation-delay: calc(var(--i) * 0.2s - 1.6s); }
+@keyframes mo-tri { 0% { opacity: 1; stroke: var(--mo-red); } 45% { opacity: 0.45; } 90%, 100% { opacity: 0.16; } }
+.mo-taiji { animation: mo-turn 4.8s linear infinite; }
+@keyframes mo-turn { to { transform: rotate(1turn); } }
+
+/* Abanico: se abre, se mantiene y se cierra. */
+.mo-blade { transform: rotate(var(--a)); animation: mo-fan 1.8s cubic-bezier(0.6, 0, 0.25, 1) infinite; }
+@keyframes mo-fan { 0%, 100% { transform: rotate(calc(var(--a) * 0.06)); } 42%, 66% { transform: rotate(var(--a)); } }
+
+/* Cinturones: los colores de los grados pasan por el cinturón, del blanco al negro. */
+.mo-belts { animation: mo-belts 4.2s linear infinite; }
+@keyframes mo-belts { to { transform: translateX(-280px); } }
+
+/* Pincel: un trazo de tinta en círculo que acaba con un sello rojo. */
+.mo-brush { stroke-dasharray: 100; stroke-dashoffset: 7; animation: mo-brush 1.9s cubic-bezier(0.55, 0.1, 0.3, 1) infinite; }
+@keyframes mo-brush { 0% { stroke-dashoffset: 100; } 62%, 100% { stroke-dashoffset: 7; } }
+.mo-ring { animation: mo-fade 1.9s ease-in infinite; }
+@keyframes mo-fade { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+.mo-seal { animation: mo-seal 1.9s ease-out infinite; }
+@keyframes mo-seal { 0%, 58% { opacity: 0; transform: scale(1.9); } 68%, 86% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+
+/* Farol: se balancea y su luz respira. */
+.mo-swing { animation: mo-swing 2.2s ease-in-out infinite alternate; }
+@keyframes mo-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.mo-glow { animation: mo-glow 1.1s ease-in-out infinite alternate; }
+@keyframes mo-glow { from { opacity: 0.1; } to { opacity: 0.38; } }
+
+/* Siluetas: la forma de lo que va a salir, con un brillo que pasa. */
+.mo-shapes { display: grid; gap: 14px; width: 100%; }
+.mo-shapes i { display: block; height: 92px; border: 1px solid var(--color-line, #e1d2c4); border-radius: 18px; background: linear-gradient(100deg, transparent 35%, rgb(201 154 58 / 22%) 50%, transparent 65%) 100% 0 / 260% 100% var(--color-paper, #fffaf2); animation: mo-shine 1.3s linear infinite; }
+.mo-shapes i:first-child { height: 26px; width: 55%; border-radius: 9px; }
+@keyframes mo-shine { to { background-position: -40% 0; } }
+
+/* Cambio de contenido. */
+.mo-change-suave { animation: mo-suave 0.35s ease-out; }
+@keyframes mo-suave { from { opacity: 0; transform: translateY(8px); } }
+.mo-change-tinta { animation: mo-tinta 0.6s cubic-bezier(0.4, 0, 0.3, 1); }
+@keyframes mo-tinta { from { opacity: 0.2; clip-path: circle(0 at 18% 12%); } to { opacity: 1; clip-path: circle(150% at 18% 12%); } }
+.mo-change-biombo { animation: mo-biombo 0.5s cubic-bezier(0.5, 0, 0.2, 1); }
+@keyframes mo-biombo { from { opacity: 0.3; clip-path: inset(0 50%); } to { opacity: 1; clip-path: inset(0 0); } }
+
+/* Toque: una capa encima de lo tocado, con su misma forma. */
+.mo-tap { position: fixed; z-index: 2000; overflow: hidden; pointer-events: none; }
+.mo-tap b { position: absolute; display: block; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); }
+.mo-tap .onda { border-radius: 50%; background: var(--mo-tone); animation: mo-onda 0.6s ease-out forwards; }
+@keyframes mo-onda { from { opacity: 0.34; transform: scale(0); } 60% { opacity: 0.22; } to { opacity: 0; transform: scale(1); } }
+.mo-tap .tinta { border-radius: 58% 42% 55% 45% / 48% 57% 43% 52%; background: radial-gradient(circle, var(--mo-tone) 35%, transparent 71%); animation: mo-gota 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes mo-gota { from { opacity: 0.6; transform: scale(0.04) rotate(0); } to { opacity: 0; transform: scale(1) rotate(40deg); } }
+.mo-tap.free { overflow: visible; }
+.mo-tap .sello { width: 64px; height: 64px; margin: -32px 0 0 -32px; animation: mo-sello 0.55s ease-out forwards; }
+@keyframes mo-sello { from { opacity: 1; transform: scale(0.25) rotate(-22deg); } to { opacity: 0; transform: scale(1.25) rotate(0); } }
+.mo-tap .candado { width: 40px; height: 40px; margin: -58px 0 0 -20px; animation: mo-candado 0.95s ease-out forwards; }
+@keyframes mo-candado { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 18%, 72% { opacity: 1; transform: none; } 30% { transform: rotate(-9deg); } 40% { transform: rotate(9deg); } 50% { transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+
+/* Velo de la página mientras carga. */
+.mo-veil { position: fixed; z-index: 20; display: grid; place-items: center; background: var(--color-canvas, #f3eadf); opacity: 1; transition: opacity 0.22s ease-in; }
+.mo-veil[data-out] { opacity: 0; pointer-events: none; }
+.mo-veil > * { width: 116px; height: 116px; }
+.mo-veil[data-kind='siluetas'] { place-items: start stretch; padding: 20px 16px; }
+.mo-veil[data-kind='siluetas'] > * { width: 100%; height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-loader *, .mo-shapes i, .mo-change-suave, .mo-change-tinta, .mo-change-biombo { animation: none; }
+  .mo-tri { opacity: 1; }
+}

@@ -51,6 +51,7 @@ import { MobileAgenda, MobileMonth } from './MobileCalendar'
 import { SchedulePanel } from './SchedulePanel'
 import type { ScheduleDraft } from './ScheduleForm'
 import { t } from '../../i18n/i18n'
+import { Loading } from '../../motion/Loading'
 
 type PositionedEvent = { event: CalendarEvent; start: number; end: number; lane: number; laneCount: number; timeLabel?: string }
 
@@ -701,7 +702,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
   }
 
   if (metadataLoading && eventsLoading) {
-    return <section className="w-full text-muted">Cargando agenda y salas…</section>
+    return <Loading className="w-full text-muted">Cargando agenda y salas…</Loading>
   }
 
   async function answerRequest(request: EventRequest, decision: 'ACEPTADO' | 'RECHAZADO') {
@@ -946,7 +947,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
       <div className="min-w-0">
       {mobile ? (
         <div className="mt-4">
-          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando clases…</p> : view === 'month' ? (
+          {eventsLoading && !events.length ? <Loading className="text-sm text-muted">Cargando clases…</Loading> : view === 'month' ? (
             <MobileMonth
               events={events}
               monthKeys={monthKeys}
@@ -975,7 +976,7 @@ export function CalendarPage({ mode = 'calendar' }: { mode?: 'calendar' | 'activ
       ) : view === 'week' ? (
         <PanelCard className="mt-4 p-3">
           <h2 className="sr-only">Semana</h2>
-          {eventsLoading && !events.length ? <p className="text-sm text-muted">Cargando actividades…</p> : <WeekSchedule mobile={mobile} draft={schedulePanel ? draft : null} events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
+          {eventsLoading && !events.length ? <Loading className="text-sm text-muted">Cargando actividades…</Loading> : <WeekSchedule mobile={mobile} draft={schedulePanel ? draft : null} events={events} weekKeys={weekKeys} instructorId={user?.instructorId} onSelectDay={setSelectedDate} onSelectEvent={setSelectedEvent} onCreateEvent={canManage ? (day, time) => openManagement(undefined, `${day}T${time}`) : undefined} />}
         </PanelCard>
       ) : view === 'month' ? (
         <PanelCard className="mt-5 w-full overflow-x-auto overflow-y-clip p-4 md:p-5">

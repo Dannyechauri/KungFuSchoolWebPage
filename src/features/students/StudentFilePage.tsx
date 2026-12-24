@@ -44,6 +44,7 @@ import {
 import { ExemptedForms, ExemptionNote } from './Exemptions'
 import { FormName, FormSheet, type FormDetail } from './FormSheet'
 import { currentLocale } from '../../i18n/i18n'
+import { Loading } from '../../motion/Loading'
 
 type KnownForm = {
   id_forma: string
@@ -243,7 +244,7 @@ function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string
         <button className="min-h-10 w-fit rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={saving || !text.trim()}>{saving ? 'Guardando…' : 'Añadir nota'}</button>
       </form>
       {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {comments === null ? <p className="m-0 text-sm text-muted">Cargando notas…</p> : comments.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay notas.</p> : (
+      {comments === null ? <Loading className="m-0 text-sm text-muted">Cargando notas…</Loading> : comments.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay notas.</p> : (
         <ul className="m-0 list-none divide-y divide-line p-0">
           {comments.map((entry) => (
             <li key={entry.id} className="py-3">
@@ -423,7 +424,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const backButton = embedded ? null : <BackLink to={base} label="Volver a Alumnos" />
 
   if (error && !data) return <p className="text-sm font-bold text-red-dark" role="alert">{error}</p>
-  if (!data) return <p className="text-muted">Cargando ficha…</p>
+  if (!data) return <Loading className="text-muted">Cargando ficha…</Loading>
   if (!student) return <section className="grid gap-3"><p className="m-0 text-muted">No se encontró este alumno.</p>{backButton}</section>
 
   const knownGroups = groupByStyle(known, (form) => form.estilo, styleById.get(studentStyleId))

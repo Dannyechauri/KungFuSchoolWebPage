@@ -67,7 +67,7 @@ export function MobileEventCard({ event, day, instructorId, onOpen, onJoin, busy
     // Los cursos especiales de un día van con el recuadro en verde suave para distinguirlos.
     <article className={`relative flex flex-wrap items-center gap-3 overflow-hidden rounded-soft border py-2.5 pr-3 pl-4 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `${color.surface} ${color.border}` : 'border-line bg-paper'}`}>
       <span className={`absolute inset-y-0 left-0 w-1.5 ${color.marker} ${event.activo ? '' : 'opacity-40'}`} aria-hidden="true" />
-      <button className="min-w-0 flex-1 text-left" type="button" onClick={() => onOpen(event)} aria-label={`Ver ${event.curso_nombre}, ${eventTimeRangeForDay(event, shownDay)}`}>
+      <button className="min-w-0 flex-1 text-left" type="button" data-blocked={event.restringida || undefined} onClick={() => onOpen(event)} aria-label={`Ver ${event.curso_nombre}, ${eventTimeRangeForDay(event, shownDay)}`}>
         <span className="flex items-center gap-2 text-xs font-black text-muted tabular-nums">
           {eventTimeRangeForDay(event, shownDay)}
           {multiDayLabel(event, shownDay) ? <span className={`rounded-full px-1.5 py-px text-[0.65rem] font-black ${color.text} bg-white/70`}>{multiDayLabel(event, shownDay)}</span> : null}

@@ -33,6 +33,8 @@ import { formatCalendarDate, madridNowParts } from '../features/calendar/calenda
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
 import { currentLocale } from '../i18n/i18n'
+import { Loading } from '../motion/Loading'
+import { useChangeClass } from '../motion/lab'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -211,6 +213,7 @@ export function TodayPage() {
 
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
+  const changeClass = useChangeClass()
   const navigate = useNavigate()
   // Tocar una clase abre su detalle sin salir de Hoy (así el menú sigue marcando Hoy): en el ordenador,
   // en un panel a la derecha; en el móvil, encima, entre la cabecera y el menú, con «‹ Atrás».
@@ -415,7 +418,7 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
       {actionError ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{actionError}</p> : null}
-      {loading ? <p className="m-0 text-sm text-muted">Cargando tu día…</p> : null}
+      {loading ? <Loading className="m-0 text-sm text-muted">Cargando tu día…</Loading> : null}
 
       {/* Aviso de examen: una frase y «Entendido». Se recuerda en este móvil por grado; sigue en Mi ficha. */}
       {examGrade && examSeen !== examGrade ? (
@@ -464,7 +467,7 @@ export function TodayPage() {
       {!loading && hero ? (
         // Si lo próximo es un curso especial, la tarjeta va en verde suave y lo dice.
         // Con «key», al cambiar de clase la tarjeta entra con suavidad en lugar de saltar.
-        <article key={entityKey(hero.id_curso_agendado)} className={`appear relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
+        <article key={entityKey(hero.id_curso_agendado)} className={`${changeClass} relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
           <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {heroLabel(hero, dayLabel(new Date(hero.fecha_hora), now))}
@@ -501,7 +504,7 @@ export function TodayPage() {
                 <li key={entityKey(event.id_curso_agendado)} className={`grid grid-cols-[0.25rem_3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `-mx-2 rounded-soft px-2 ${eventColor(event).surface}` : ''}`}>
                   <span className={`h-9 w-1 rounded-full ${eventColor(event).marker}`} aria-hidden="true" />
                   <span className="text-sm font-bold text-ink tabular-nums">{timeFormatter.format(new Date(event.fecha_hora))}</span>
-                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                  <button className="min-w-0 text-left" type="button" data-blocked={event.restringida || undefined} onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block truncate text-xs text-muted">{event.restringida ? '' : [event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, eventInstructor(event)].filter(Boolean).join(' · ')}</small>
                   </button>
@@ -554,7 +557,7 @@ export function TodayPage() {
                     {shortDay.format(date).replace('.', '')}
                     <b className="block text-lg text-ink">{date.getDate()}</b>
                   </span>
-                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                  <button className="min-w-0 text-left" type="button" data-blocked={event.restringida || undefined} onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block text-xs text-muted">
                       {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : event.restringida ? '' : ` · ${eventInstructor(event)}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}

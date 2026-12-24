@@ -6,6 +6,7 @@ import { PanelCard } from '../../components/PanelCard'
 import { Sheet } from '../../components/Sheet'
 import { createCalendarRoom, entityKey, getCalendarRooms, updateCalendarRoom, type CalendarRoom } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { Loading } from '../../motion/Loading'
 
 /** Al desactivar, un 409 significa que la sala aún tiene clases futuras. */
 function toggleError(error: unknown, fallback: string) {
@@ -89,7 +90,7 @@ export function RoomsPage() {
       <p className="m-0 text-sm text-muted">Una sala desactivada no sale al programar clases. Para desactivarla, antes hay que mover o cancelar sus clases futuras.</p>
 
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {rooms === null && !error ? <p className="m-0 text-sm text-muted">Cargando salas…</p> : null}
+      {rooms === null && !error ? <Loading className="m-0 text-sm text-muted">Cargando salas…</Loading> : null}
 
       {rooms !== null ? (
         <PanelCard className="px-4 py-1">
