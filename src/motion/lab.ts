@@ -4,7 +4,7 @@ import { defaultChoice, type MotionChoice } from './motion'
 // Probador de animaciones: solo existe con VITE_ANIMATION_LAB=true (la app de pruebas en local). Guarda
 // lo elegido en este dispositivo. Cuando se elija, se deja lo ganador fijo y esto se borra.
 export const labEnabled = import.meta.env.VITE_ANIMATION_LAB === 'true'
-const KEY = 'wushu-motion-lab'
+const KEY = 'wushu-motion-lab-2'
 const listeners = new Set<() => void>()
 
 function read(): MotionChoice {
