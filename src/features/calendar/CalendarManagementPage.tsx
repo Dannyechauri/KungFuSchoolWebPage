@@ -131,7 +131,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelEvent(event: CalendarEvent) {
-    if (!window.confirm(t(`¿Cancelar «${event.curso_nombre}» en ${event.sala_nombre ?? 'sin sala'}? La actividad quedará visible como cancelada.`))) return
+    if (!window.confirm(t(`¿Cancelar «${event.curso_nombre}»${event.sala_nombre ? ` en ${event.sala_nombre}` : ''}? La actividad quedará visible como cancelada.`))) return
     setSaving(true)
     setSaveError(null)
     try {
@@ -167,7 +167,7 @@ export function CalendarManagementPage() {
   }
 
   async function cancelRule(rule: RecurringRule) {
-    if (!window.confirm(t(`¿Cancelar el horario semanal de «${rule.curso_nombre}» en ${rule.sala_nombre ?? 'sin sala'}? También se cancelarán sus sesiones futuras.`))) return
+    if (!window.confirm(t(`¿Cancelar el horario semanal de «${rule.curso_nombre}»${rule.sala_nombre ? ` en ${rule.sala_nombre}` : ''}? También se cancelarán sus sesiones futuras.`))) return
     setSaving(true)
     setSaveError(null)
     setNotice(null)

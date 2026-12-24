@@ -54,7 +54,8 @@ export function saveLanguagePreference(preference: LanguagePreference) {
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 // Las frases más largas primero, para que «Ver ficha {0}» gane a «Ver {0}».
 const patterns = [...catalanPatterns].sort(([a], [b]) => b.length - a.length).map(([spanish, catalanText]) => ({
-  regex: new RegExp(`^${escape(spanish).replace(/\\\{(\d+)\\\}/gu, '(?<p$1>.+?)')}$`, 'u'),
+  // {0:hora} solo admite una hora y {0:num}, un número: para frases cortas que, si no, encajarían con textos de la escuela.
+  regex: new RegExp(`^${escape(spanish).replace(/\\\{(\d+):hora\\\}/gu, '(?<p$1>\\d{1,2}:\\d{2})').replace(/\\\{(\d+):num\\\}/gu, '(?<p$1>\\d+)').replace(/\\\{(\d+)\\\}/gu, '(?<p$1>.+?)')}$`, 'u'),
   catalanText,
 }))
 const translations = new Map<string, string>()

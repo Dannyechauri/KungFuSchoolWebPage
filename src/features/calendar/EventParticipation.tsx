@@ -99,7 +99,7 @@ export function EventParticipation({ event, canParticipate, canChooseInstructorR
       const result = await joinCalendarEvent(event.id_curso_agendado, recurring ? scope : 'occurrence', role)
       const skipped = result.skipped.map((date) => formatCalendarDate(date, { day: 'numeric', month: 'short' }))
       const text = scope === 'series' && recurring
-        ? `Te has apuntado a ${plural(result.joined.length, 'fecha', 'fechas')} de la serie.${skipped.length ? ` Sin plaza: ${skipped.join(', ')}.` : ''}`
+        ? `Te has apuntado a ${plural(result.joined.length, 'fecha', 'fechas')} de la serie.${skipped.length ? ` Sin plaza: ${skipped.join(', ').replace(/\.$/u, '')}.` : ''}`
         : `Te has apuntado como ${roleLabels[role]}.`
       setMessage({ tone: 'ok', text })
       onChanged()

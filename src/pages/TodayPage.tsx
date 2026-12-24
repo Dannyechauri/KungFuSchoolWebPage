@@ -72,6 +72,11 @@ function dayLabel(date: Date, now: Date) {
   return weekdayAndDay.format(date).replace(',', '')
 }
 
+/** «de hoy», «de mañana», «del jueves 24»: para decir de qué día es una clase dentro de una frase. */
+function ofDay(label: string) {
+  return label === 'hoy' || label === 'mañana' ? `de ${label}` : `del ${label}`
+}
+
 function timeRange(event: CalendarEvent) {
   return `${timeFormatter.format(new Date(event.fecha_hora))} – ${timeFormatter.format(new Date(event.fecha_hora_fin))}`
 }
@@ -435,7 +440,7 @@ export function TodayPage() {
           {isInstructor ? requests.map((request) => (
             <div key={`req-${entityKey(request.id_curso_agendado)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Te han asignado una clase</p>
-              <p className="m-0 text-sm text-ink"><strong>{request.curso_nombre}</strong> · {dayLabel(new Date(request.fecha_hora), now)} a las {timeFormatter.format(new Date(request.fecha_hora))}{request.sala_nombre ? ` · ${request.sala_nombre}` : ''}</p>
+              <p className="m-0 text-sm text-ink"><strong>{request.curso_nombre}</strong>{` · ${dayLabel(new Date(request.fecha_hora), now)} a las ${timeFormatter.format(new Date(request.fecha_hora))}`}{request.sala_nombre ? ` · ${request.sala_nombre}` : ''}</p>
               <div className="flex flex-wrap gap-2">
                 <button className="min-h-10 rounded-full bg-red px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'ACEPTADO')}>Aceptar</button>
                 <button className="min-h-10 rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'RECHAZADO')}>Rechazar</button>
@@ -452,14 +457,14 @@ export function TodayPage() {
           {cancellations.map((notice) => (
             <div key={`cancel-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Clase cancelada</p>
-              <p className="m-0 text-sm text-ink">Se ha cancelado <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)} a las {timeFormatter.format(new Date(notice.fecha_hora))}.</p>
+              <p className="m-0 text-sm text-ink">Se ha cancelado <strong>{notice.curso_nombre}</strong>{` ${ofDay(dayLabel(new Date(notice.fecha_hora), now))} a las ${timeFormatter.format(new Date(notice.fecha_hora))}.`}</p>
               <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissCancellation(notice)}>Entendido</button>
             </div>
           ))}
           {responses.map((notice) => (
             <div key={`resp-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">{notice.decision === 'ACEPTADO' ? 'Clase aceptada' : 'Clase rechazada'}</p>
-              <p className="m-0 text-sm text-ink"><strong>{notice.instructor_nombre}</strong> ha {notice.decision === 'ACEPTADO' ? 'aceptado' : 'rechazado'} <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)}.</p>
+              <p className="m-0 text-sm text-ink"><strong>{notice.instructor_nombre}</strong> ha {notice.decision === 'ACEPTADO' ? 'aceptado' : 'rechazado'} <strong>{notice.curso_nombre}</strong>{` ${ofDay(dayLabel(new Date(notice.fecha_hora), now))}.`}</p>
               <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissResponse(notice)}>Entendido</button>
             </div>
           ))}
@@ -477,7 +482,7 @@ export function TodayPage() {
           <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
             <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
             <span className="flex items-center justify-between gap-2 text-lg font-bold text-ink">{hero.curso_nombre}<span className="text-2xl leading-none text-muted" aria-hidden="true">›</span></span>
-            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : eventInstructor(hero), features.participation ? attendeeText(hero) : null].filter(Boolean).join(' · ')}</span>
+            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : eventInstructor(hero)].filter(Boolean).join(' · ')}{features.participation && attendeeText(hero) ? ` · ${attendeeText(hero)}` : null}</span>
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {attendance(hero, false)}

@@ -12,3 +12,8 @@ La app está escrita en castellano. El catalán sale del diccionario [`ca.ts`](.
 - Por defecto, la app usa el idioma del móvil: si está en catalán, sale en catalán.
 - En **Ajustes › Idioma**, o abajo en la pantalla de entrada, se puede elegir.
 - Las fechas y horas salen con el formato del idioma.
+
+## Si añades textos a la app
+- Pon su traducción en `ca.ts`. Los mensajes de error del servidor también se traducen aquí.
+- Si la frase se monta juntando trozos, añade un ejemplo en `frases-montadas.test.ts`.
+- `{0:hora}` y `{0:num}` son huecos que solo admiten una hora o un número. Úsalos en frases cortas, para que no encajen por error con un texto de la escuela.

@@ -29,11 +29,18 @@ describe('idioma', () => {
     expect(t('Te faltan 3 optativas por indicar')).toBe('Et falten 3 optatives per indicar')
     expect(t('3 formas · 1 opcional')).toBe('3 formes · 1 opcional')
     expect(t('Marta Serra')).toBe('Marta Serra')
+    // Avisos de Hoy: el día y la hora dentro de la frase.
+    expect(t(' de hoy a las 18:30.')).toBe(" d'avui a les 18:30.")
+    expect(t(' del dijous 24 a las 18:30.')).toBe(' de dijous 24 a les 18:30.')
+    expect(t(' · mañana a las 9:30')).toBe(' · demà a les 9:30')
+    // Un texto de la escuela no se traduce a medias.
+    expect(t('Trae protecciones a las clases')).toBe('Trae protecciones a las clases')
+    expect(t('¿Te apuntas a Taiji, todos los dilluns a las 18:30?')).toContain('tots els dilluns')
   })
 
   it('el diccionario no tiene huecos descolocados', () => {
     for (const [spanish, catalanText] of catalanPatterns) {
-      expect(catalanText.match(/\{\d+\}/gu)?.sort()).toEqual(spanish.match(/\{\d+\}/gu)?.sort())
+      expect(catalanText.match(/\{\d+\}/gu)?.sort()).toEqual(spanish.replace(/:(?:hora|num)\}/gu, '}').match(/\{\d+\}/gu)?.sort())
     }
     expect(Object.values(catalan).every((value) => value.trim().length > 0)).toBe(true)
   })
