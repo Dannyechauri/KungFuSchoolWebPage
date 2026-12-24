@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { catalan, catalanPatterns } from './ca'
 import { LANGUAGE_STORAGE_KEY, resolveLanguage, setActiveLanguage, startTranslating, systemLanguage, t } from './i18n'
+import { BEFORE_RELOAD_MS, finishLanguageSplash, MINIMUM_MS, SPLASH_STORAGE_KEY } from './languageSplash'
 import { LanguageChoice } from '../features/settings/SettingsSheet'
 
 afterEach(() => {
@@ -53,6 +54,7 @@ describe('idioma', () => {
 
   it('en Ajustes, cambiar de idioma pregunta antes, porque la app se vuelve a abrir', () => {
     window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+    vi.useFakeTimers()
     const reload = vi.fn()
     vi.stubGlobal('location', { ...window.location, reload })
     render(<LanguageChoice />)
@@ -65,7 +67,20 @@ describe('idioma', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Català' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sí, cambiar' }))
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ca')
+    // Primero se ve la pantalla de carga; después se recarga, y al volver sigue puesta.
+    expect(document.documentElement.dataset.languageSplash).toBe('in')
+    expect(reload).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(BEFORE_RELOAD_MS)
     expect(reload).toHaveBeenCalledOnce()
+    expect(JSON.parse(window.sessionStorage.getItem(SPLASH_STORAGE_KEY)!)).toMatchObject({ text: 'Canviant a català…' })
+    window.__languageSplashAt = Date.now() - BEFORE_RELOAD_MS
+    finishLanguageSplash()
+    vi.advanceTimersByTime(600)
+    expect(document.documentElement.dataset.languageSplash).toBe('in')
+    vi.advanceTimersByTime(MINIMUM_MS)
+    expect(document.documentElement.dataset.languageSplash).toBeUndefined()
+    vi.useRealTimers()
+    window.sessionStorage.removeItem(SPLASH_STORAGE_KEY)
     window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 

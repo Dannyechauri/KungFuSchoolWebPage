@@ -58,8 +58,8 @@ function ThemeChoice() {
   )
 }
 
-// Los nombres de los idiomas se escriben en su propio idioma y no se traducen.
-const languageOptions: [LanguagePreference, string, boolean][] = [['system', 'Automático', false], ['es', 'Castellano', true], ['ca', 'Català', true]]
+// Los nombres de los idiomas se escriben en su propio idioma y no se traducen. El catalán, primero.
+const languageOptions: [LanguagePreference, string, boolean][] = [['ca', 'Català', true], ['es', 'Castellano', true], ['system', 'Automático', false]]
 
 /**
  * Idioma de la app: «Automático» usa el del móvil. Cambiarlo recarga la app entera, así que antes se

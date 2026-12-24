@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router'
 import App from './App'
 import './index.css'
 import { startTranslating } from './i18n/i18n'
+import { finishLanguageSplash } from './i18n/languageSplash'
 import { applyTheme, followSystemTheme } from './theme/theme'
 
 // Modo demo (npm run build:demo): web estática sin servidor, con datos inventados. Usa rutas
@@ -27,6 +28,7 @@ function start() {
       </Router>
     </StrictMode>,
   )
+  finishLanguageSplash()
 }
 
 if (demo) {

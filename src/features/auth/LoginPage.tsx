@@ -64,9 +64,9 @@ export function LoginPage() {
             {newAccountFormUrl ? <a className="text-muted underline-offset-4 hover:underline" href={newAccountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a> : null}
           </nav>
         ) : null}
-        {/* Idioma antes de entrar (después, en Ajustes). Cada idioma con su propio nombre. */}
+        {/* Idioma antes de entrar (después, en Ajustes). Cada idioma con su propio nombre; el catalán, primero. */}
         <div className="mt-5 flex justify-center gap-3 text-xs font-bold" translate="no" role="group" aria-label="Idioma">
-          {([['es', 'Castellano'], ['ca', 'Català']] as const).map(([value, label]) => (
+          {([['ca', 'Català'], ['es', 'Castellano']] as const).map(([value, label]) => (
             <button key={value} className={`min-h-9 rounded-full px-3 ${currentLanguage() === value ? 'bg-ink/10 text-ink' : 'text-muted underline-offset-4 hover:underline'}`} type="button" aria-pressed={currentLanguage() === value} onClick={() => { if (currentLanguage() !== value) saveLanguagePreference(value) }}>{label}</button>
           ))}
         </div>

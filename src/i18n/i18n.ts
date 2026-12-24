@@ -1,4 +1,5 @@
 import { catalan, catalanPatterns } from './ca'
+import { reloadWithSplash } from './languageSplash'
 
 // Idioma de la app (ticket #33): castellano o catalán. Por defecto, el del móvil (si está en catalán, la
 // app sale en catalán); en Ajustes se puede fijar. El código está escrito en castellano y el diccionario
@@ -39,7 +40,7 @@ export function setActiveLanguage(language: Language) {
   translations.clear()
 }
 
-/** Guarda el idioma elegido y recarga la app, para que todo (también fechas) salga en el nuevo idioma. */
+/** Guarda el idioma elegido y recarga la app (con una pantalla de carga), para que todo (también fechas) salga en el nuevo idioma. */
 export function saveLanguagePreference(preference: LanguagePreference) {
   try {
     if (preference === 'system') window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
@@ -47,7 +48,7 @@ export function saveLanguagePreference(preference: LanguagePreference) {
   } catch {
     // Sin almacenamiento: vale para esta visita.
   }
-  window.location.reload()
+  reloadWithSplash(resolveLanguage(preference))
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
