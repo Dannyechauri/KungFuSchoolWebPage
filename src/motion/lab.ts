@@ -18,9 +18,18 @@ function read(): MotionChoice {
 let current = labEnabled ? read() : defaultChoice
 export const motionChoice = () => current
 
+// Deja la elección en el registro del servidor local de pruebas (la ruta no existe: solo se lee la dirección).
+function report() {
+  if (!labEnabled) return
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(current).map(([key, value]) => [key, String(value)])), pantalla: `${window.screen.width}x${window.screen.height}`, guardada: String(window.localStorage.getItem(KEY) !== null) })
+  void fetch(`/api/eleccion-animaciones?${query}`).catch(() => undefined)
+}
+report()
+
 export function changeMotion(patch: Partial<MotionChoice>) {
   current = { ...current, ...patch }
   try { window.localStorage.setItem(KEY, JSON.stringify(current)) } catch { /* vale para esta visita */ }
+  report()
   listeners.forEach((listener) => listener())
 }
 
