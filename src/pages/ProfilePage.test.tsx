@@ -171,6 +171,26 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Petición enviada. La escuela revisará tu optativa de Cinta Blanca.')).toBeTruthy()
   })
 
+  it('una obligatoria eximida se ve en su cinturón, y el hueco de uno superado se puede indicar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })
+      if (url.endsWith('/api/me/electives')) {
+        return new Response(JSON.stringify([
+          { gradeId: 2, name: 'Cinta Blanca', beltColor: 'Blanco', order: 1, current: false, required: 1, electives: [], exemptions: [{ formId: 50, name: 'Puño largo', style: 'Shaolin' }] },
+          { gradeId: 4, name: 'Cinta Naranja', beltColor: 'Naranja', order: 3, current: true, required: 1, electives: [], exemptions: [{ formId: 51, name: 'Bastón', style: 'Shaolin' }] },
+        ]), { status: 200 })
+      }
+      return new Response(JSON.stringify(profile(null)), { status: 200 })
+    }))
+    render(<ProfilePage />)
+    expect(within(await screen.findByRole('list', { name: 'Obligatorias eximidas' })).getByText('Bastón')).toBeTruthy()
+    expect(screen.getByText('Incluye 1 más en lugar de Bastón.')).toBeTruthy()
+    const pending = screen.getByRole('region', { name: 'Te falta 1 optativa por indicar' })
+    expect(within(pending).getByText('Incluye 1 más en lugar de Puño largo.')).toBeTruthy()
+    expect(within(pending).getByRole('button', { name: 'Indicar optativa de Cinta Blanca' })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Eximidas en cinturones anteriores' })).getByText('Puño largo')).toBeTruthy()
+  })
+
   it('con el currículum de cinturones anteriores completo, el recuadro de pendientes no sale', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/api/me/promotions')) return new Response(JSON.stringify([]), { status: 200 })

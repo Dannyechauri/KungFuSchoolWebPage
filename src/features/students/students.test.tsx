@@ -260,6 +260,50 @@ describe('Alumnos y Gestión', () => {
     expect(screen.queryByRole('button', { name: 'Aceptar' })).toBeNull()
   })
 
+  it('eximir de una obligatoria: solo el admin, con sustituta o dejando el hueco, y se ve en el cinturón', async () => {
+    electiveSlots = [
+      { gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [], exemptions: [{ formId: 90, name: 'Forma básica', style: 'Hung Gar' }] },
+      { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 1, electives: [], exemptions: [{ formId: 101, name: 'Fu Pao', style: 'Hung Gar' }] },
+    ]
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+
+    // La eximida no cuenta como obligatoria; el cinturón pide una optativa más y dice por qué.
+    expect(await screen.findByRole('heading', { name: 'Obligatorias · 1 de 1' })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Obligatorias eximidas' })).getByText('Fu Pao')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Optativas · 0 de 1' })).toBeTruthy()
+    expect(screen.getByText('Incluye 1 más en lugar de Fu Pao.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Listo para examen' })).toBeNull()
+    // El hueco de un cinturón superado, en los pendientes y en el currículum.
+    expect(within(screen.getByRole('region', { name: 'Optativas de cinturones anteriores por completar' })).getByText('Incluye 1 más en lugar de Forma básica.')).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Eximidas en cinturones anteriores', hidden: true })).getByText('Cinturón blanco')).toBeTruthy()
+
+    // Con sustituta, y con confirmación antes de guardar.
+    await user.click(screen.getByRole('button', { name: 'Eximir a Marc Soler de Mui Fah' }))
+    const sheet = screen.getByRole('dialog', { name: 'Eximir de Mui Fah' })
+    await user.click(await within(sheet).findByRole('radio', { name: /Lanza/u }))
+    await user.click(within(sheet).getByRole('button', { name: 'Eximir' }))
+    expect(within(sheet).getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Eximir a Marc Soler de Mui Fah y poner Lanza en su lugar?')
+    const posts = () => calls.filter((call) => call.init?.method === 'POST').map((call) => [call.url, JSON.parse(String(call.init?.body))])
+    expect(posts()).toEqual([])
+    // Cambia de idea: deja el hueco.
+    await user.click(within(sheet).getByRole('radio', { name: /Elegir la sustituta más tarde/u }))
+    await user.click(within(sheet).getByRole('button', { name: 'Eximir' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Sí, eximir' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Exención guardada: Mui Fah.'))
+    expect(posts()).toEqual([['/api/database/students/10/exemptions', { gradeId: 1, formId: 100, substituteFormId: null }]])
+    // Tocar el nombre de una forma abre su ficha.
+    await user.click(screen.getAllByRole('button', { name: 'Ver descripción de Mui Fah' })[0]!)
+    expect(within(screen.getByRole('dialog', { name: 'Mui Fah' })).getByText('Esta forma todavía no tiene descripción.')).toBeTruthy()
+    cleanup()
+
+    mockApi()
+    renderAt(instructor, '/alumnos/10')
+    expect(await screen.findByRole('list', { name: 'Obligatorias eximidas' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Eximir/u })).toBeNull()
+  })
+
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {
     vi.stubGlobal('innerWidth', 1280)
     mockApi()

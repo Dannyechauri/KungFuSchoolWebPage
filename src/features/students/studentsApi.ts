@@ -126,11 +126,6 @@ export function addKnownForms(studentId: string, formIds: string[], learnedOn: s
   })
 }
 
-/** Remueve una forma del currículum conocido de un alumno. Solo admin. */
-export function removeKnownForm(studentId: string, formId: string) {
-  return changing(['alumno_forma'], () => apiRequest(`/api/database/tables/alumno_forma/rows/${encodeURIComponent(`${studentId},${formId}`)}`, { method: 'DELETE' }))
-}
-
 export const key = (value: string | number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
 /** Fecha de hoy (Madrid) en formato AAAA-MM-DD. */

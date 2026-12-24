@@ -17,6 +17,9 @@ export type Elective = {
   reviewedOn: string | null
 }
 
+/** Obligatoria de la que el admin ha eximido al alumno: su cinturón le pide una optativa más. */
+export type Exemption = { formId: number; name: string; style: string }
+
 /** Un cinturón del alumno (los superados y el actual) con cuántas optativas pide y las suyas. */
 export type ElectiveSlot = {
   gradeId: number
@@ -24,8 +27,11 @@ export type ElectiveSlot = {
   beltColor: string
   order: number
   current: boolean
+  /** Las optativas del cinturón más una por cada obligatoria eximida. */
   required: number
   electives: Elective[]
+  /** Falta si el backend aún no lo envía. */
+  exemptions?: Exemption[]
 }
 
 export type ElectiveCandidate = { formId: number; name: string; style: string; known: boolean }
@@ -64,10 +70,15 @@ export const approveElective = (studentId: string, formId: number) =>
 /** Rechaza una petición o quita una optativa: el hueco queda libre y lo ya sabido se conserva. */
 export const removeElective = (studentId: string, formId: number) =>
   apiRequest(`${studentPath(studentId)}/${formId}`, { method: 'DELETE' })
+/** Exime de una obligatoria del cinturón actual o de uno superado; sin sustituta, queda el hueco. */
+export const exemptForm = (studentId: string, gradeId: number, formId: number, substituteFormId: number | null) =>
+  apiRequest(`/api/database/students/${encodeURIComponent(studentId)}/exemptions`, { method: 'POST', body: JSON.stringify({ gradeId, formId, substituteFormId }) })
 export const getPendingElectiveRequests = () => apiRequest<PendingElectiveRequest[]>('/api/database/electives/pending')
 
 /** Cinturones superados que piden alguna optativa (los que forman el currículum de cinturones anteriores). */
 export const pastSlotsWithElectives = (slots: ElectiveSlot[]) => slots.filter((slot) => !slot.current && slot.required > 0)
+/** Exenciones de los cinturones ya superados, con el nombre del cinturón. */
+export const pastExemptions = (slots: ElectiveSlot[]) => slots.filter((slot) => !slot.current).flatMap((slot) => (slot.exemptions ?? []).map((item) => ({ ...item, belt: slot.name })))
 export const currentSlot = (slots: ElectiveSlot[]) => slots.find((slot) => slot.current)
 export const approvedCount = (slot: ElectiveSlot) => slot.electives.filter((elective) => elective.status === 'APROBADA').length
 export const pendingCount = (slots: ElectiveSlot[]) => slots.reduce((total, slot) => total + slot.electives.filter((elective) => elective.status === 'PENDIENTE').length, 0)

@@ -9,7 +9,7 @@ import { groupByStyle } from './groupByStyle'
  * Hoja para elegir una optativa: primero las formas que ya sabe y después el resto agrupado por
  * estilo (el suyo primero). Solo salen las que el backend admite para ese cinturón.
  */
-export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, preferredStyle, knownLabel, loadCandidates, onPick, onClose }: {
+export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, preferredStyle, knownLabel, loadCandidates, leaveGap, onPick, onClose }: {
   title: string
   intro: string
   actionLabel: string
@@ -18,11 +18,13 @@ export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, pre
   preferredStyle?: string
   knownLabel: string
   loadCandidates: () => Promise<ElectiveCandidate[]>
+  /** Permite no elegir ninguna y dejar el hueco (al eximir de una obligatoria). */
+  leaveGap?: { label: string; hint: string; confirmQuestion: string; onPick: () => Promise<void> }
   onPick: (formId: number) => Promise<void>
   onClose: () => void
 }) {
   const [candidates, setCandidates] = useState<ElectiveCandidate[] | null>(null)
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number | 'gap' | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -51,7 +53,8 @@ export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, pre
     setSaving(true)
     setError(null)
     try {
-      await onPick(chosen)
+      if (chosen === 'gap') await leaveGap?.onPick()
+      else await onPick(chosen)
     } catch (saveError) {
       setError(calendarErrorMessage(saveError))
       setSaving(false)
@@ -65,7 +68,7 @@ export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, pre
       onClose={onClose}
       footer={confirming && chosen !== null ? (
         <ConfirmChoice
-          question={confirmQuestion(candidates?.find((form) => form.formId === chosen)?.name ?? 'esta forma')}
+          question={chosen === 'gap' && leaveGap ? leaveGap.confirmQuestion : confirmQuestion(candidates?.find((form) => form.formId === chosen)?.name ?? 'esta forma')}
           confirmLabel={saving ? 'Guardando…' : `Sí, ${actionLabel.toLocaleLowerCase('es')}`}
           busy={saving}
           onConfirm={() => void save()}
@@ -77,6 +80,15 @@ export function ElectivePicker({ title, intro, actionLabel, confirmQuestion, pre
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
       {!candidates && !error ? <p className="m-0 text-sm text-muted">Cargando formas…</p> : null}
       {candidates && !candidates.length ? <p className="m-0 text-sm text-muted">No hay formas que se puedan elegir como optativa en este cinturón.</p> : null}
+      {leaveGap ? (
+        <label className={`flex min-h-11 items-center gap-3 rounded-soft border px-3 py-2 text-sm ${chosen === 'gap' ? 'border-ink bg-ink/5' : 'border-line bg-white'}`}>
+          <input className="size-4 shrink-0 accent-red" type="radio" name="elective" value="gap" checked={chosen === 'gap'} onChange={() => { setChosen('gap'); setConfirming(false) }} />
+          <span className="min-w-0 flex-1">
+            <strong className="block text-ink">{leaveGap.label}</strong>
+            <span className="block text-xs text-muted">{leaveGap.hint}</span>
+          </span>
+        </label>
+      ) : null}
       {groups.map(([groupName, forms]) => (
         <fieldset key={groupName} className="m-0 grid gap-1 border-0 p-0">
           <legend className="mb-1 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{groupName}</legend>
