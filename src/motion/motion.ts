@@ -19,12 +19,12 @@ const trigram = (lines: string) => [...lines].map((line, index) => {
   const half = 3.5 + index * 1.05
   return line === '1' ? `M${-half} ${y}H${half}` : `M${-half} ${y}H-1.1M1.1 ${y}H${half}`
 }).join('')
-const bagua = svg('-20 -20 40 40', ['111', '011', '010', '001', '000', '100', '101', '110']
+const bagua = svg('-18.6 -18.6 37.2 37.2', ['111', '011', '010', '001', '000', '100', '101', '110']
   .map((lines, index) => `<g transform="rotate(${index * 45})"><path class="mo-tri" style="--i:${index}" d="${trigram(lines)}" stroke-width="1.5" stroke-linecap="round"/></g>`).join('')
   + '<g class="mo-taiji"><circle r="7.15" fill="var(--mo-ink)"/><circle r="6.85" fill="var(--mo-paper)"/><path fill="var(--mo-ink)" fill-rule="evenodd" d="M0-6.86A6.86 6.86 0 0 1 0 6.86A3.43 3.43 0 0 1 0 0A3.43 3.43 0 0 0 0-6.86ZM0 2.38a1.05 1.05 0 1 0 .001 0Z"/><circle cy="-3.43" r="1.05" fill="var(--mo-ink)"/></g>')
 
 // Abanico: las varillas de bambú se cruzan en la cabeza y las une un remache pequeño, como en los de verdad.
-const abanico = svg('-32 -32 64 48', range(11)
+const abanico = svg('-29.5 -32 59 48', range(11)
   .map((index) => {
     const guard = index === 0 || index === 10
     return `<g class="mo-blade" style="--a:${(index - 5) * 14}deg"><path d="M-1.5-10L-3.9-28.6Q0-30.4 3.9-28.6L1.5-10Q0-10.8-1.5-10Z" fill="var(--mo-red)" fill-opacity="${index % 2 ? 1 : 0.8}"/><path d="M-3.6-26.4Q0-28.2 3.6-26.4" stroke="var(--mo-gold)" stroke-width="1"/><path d="${guard ? 'M-1-28.4L-1.15 2.4Q-1.1 4.4 0 4.4Q1.1 4.4 1.15 2.4L1-28.4Z' : 'M-.42-27.5L-.85 2.2Q-.8 3.8 0 3.8Q.8 3.8 .85 2.2L.42-27.5Z'}" fill="${guard ? '#8a5327' : '#d9ac57'}" stroke="#5e3413" stroke-opacity=".55" stroke-width=".22"/></g>`
@@ -54,7 +54,7 @@ const cinturones = () => {
   }
   const seam = 'fill="none" stroke-width=".35" stroke-linecap="round"'
   const seams = (d: string) => `<path d="${d}" ${seam} stroke="#000" stroke-opacity=".28"/><path d="${d}" ${seam} stroke="#fff" stroke-opacity=".34" transform="translate(0 .4)"/>`
-  return svg('-26 -13 52 42', `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${total}" y2="0" spreadMethod="repeat">${stops}</linearGradient>
+  return svg('-26.4 -9 52.8 36', `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${total}" y2="0" spreadMethod="repeat">${stops}</linearGradient>
 <g class="mo-tail" style="--s:-4deg">${cloth('M-3.4 3.6C-6.2 8.4-7.4 12.6-11.8 17.4C-13 18.9-13.6 20.2-14 21.6C-11.8 22-9.4 23-7.7 24.4C-6.6 21.4-4.8 19.4-3.4 15.8C-2 12.2-.9 8.6 1.4 5Z')}${seams('M-2.2 5.2C-5 10-6.4 14.4-10.4 19.2M-.6 5.6C-3.2 10.8-4.6 15.6-8.6 21.4')}<path d="M-3.4 3.6C-5 6.4-6 8.6-7 10.8C-4.6 9.4-1.6 7.6 1.4 5Z" fill="#000" fill-opacity=".24"/></g>
 <g class="mo-tail" style="--s:5deg">${cloth('M2.4 3.8C5 8 6.4 11 9.4 14.6C11.2 16.8 13.4 18 14.6 19.4C13.4 21.2 11.4 23.4 9.2 24.6C7.2 21.8 4.8 20.2 3 16.6C1.2 13 .4 9-1.4 5.4Z')}${seams('M1.6 5.4C4 10 5.6 13.4 11.8 20.2M.2 5.8C2.2 10.6 3.4 15.4 9.4 22')}<path d="M2.4 3.8C3.8 6.4 5 8.2 6.2 10.2C3.4 9.6.8 8-1.4 5.4Z" fill="#000" fill-opacity=".24"/></g>
 ${cloth('M-25-3.7C-19-5.5-12-5-4.4-4.2C-3.6-1.6-3.6 1.8-4.4 4.2C-12 4.9-18 3.5-24.8 4.9C-25.7 2-25.7-1-25-3.7Z')}${seams('M-24.6-1.9C-18-3.5-11.6-3-4.4-2.4M-24.9 1C-18-.6-11.6.3-4.4 0M-24.6 3.1C-18 1.7-11.6 2.8-4.4 2.4')}
@@ -169,6 +169,9 @@ export function sectionLoader(path: string): LoaderId {
   if (path.startsWith('/mi-ficha') || path.startsWith('/alumnos')) return 'cinturones'
   return 'bagua'
 }
+
+/** Tres gotas de tinta que se encienden por turno: el «cargando» común a todas las animaciones. */
+export const loadingDots = '<svg class="mo-dots" viewBox="0 0 44 12" aria-hidden="true"><path d="M3 6.4C2.8 3.9 4.6 2.3 6.8 2.6C9 2.8 10 4.6 9.6 6.6C9.2 8.8 7.6 9.8 5.7 9.5C4 9.2 3.1 8.1 3 6.4Z"/><path d="M18.8 5.6C19 3.3 21 2.2 23 2.6C25.1 3 25.8 5 25.3 7C24.8 8.9 23 9.8 21.2 9.3C19.5 8.9 18.7 7.3 18.8 5.6Z"/><path d="M34.5 6.2C34.4 4 36 2.4 38.1 2.6C40.4 2.7 41.4 4.4 41.1 6.5C40.8 8.6 39.1 9.7 37.2 9.4C35.5 9.2 34.6 7.9 34.5 6.2Z"/></svg>'
 
 /** El dibujo de una carga, como HTML (texto fijo de este fichero, sin datos de nadie). */
 export function loaderMarkup(id: LoaderId): string {

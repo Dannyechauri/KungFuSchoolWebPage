@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigationType } from 'react-router'
 import { connectionLostSince } from '../api/connection'
 import { motionChoice, useMotionChoice } from './lab'
-import { Loader } from './Loading'
+import { Loader, LoadingDots } from './Loading'
 import { mainPages, sectionLoader } from './motion'
 import { slowAfterMs } from './waiting'
 import { WaitNotice } from './WaitNotice'
@@ -83,6 +83,7 @@ export function PageVeil({ target, onRetry }: { target: RefObject<HTMLElement | 
   return createPortal(
     <div ref={veil} className="mo-veil" data-kind={loader} data-wait={wait ?? undefined}>
       <Loader key={`${pathname}-${replay}`} id={loader} className="mo-drawing" />
+      <LoadingDots />
       {wait ? <WaitNotice state={wait} onRetry={() => { onRetry(); setAttempt((count) => count + 1) }} /> : null}
     </div>,
     document.body,

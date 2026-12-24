@@ -83,16 +83,19 @@
 @keyframes mo-candado { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 18%, 72% { opacity: 1; transform: none; } 30% { transform: rotate(-9deg); } 40% { transform: rotate(9deg); } 50% { transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 
 /* Velo de la página mientras carga. */
-.mo-veil { position: fixed; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: 1rem; background: var(--color-canvas, #f3eadf); opacity: 1; transition: opacity 0.22s ease-in; }
+.mo-veil { position: fixed; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 1.1rem; padding: 1rem; background: var(--color-canvas, #f3eadf); opacity: 1; transition: opacity 0.22s ease-in; }
 .mo-veil[data-out] { opacity: 0; pointer-events: none; }
-.mo-veil > :first-child { width: 124px; height: 124px; }
-.mo-veil[data-kind='pincel'] > :first-child { width: 178px; height: 219px; }
-.mo-veil[data-kind='abaco'] > :first-child { width: 172px; height: 130px; }
-.mo-veil[data-kind='cinturones'] > :first-child { width: 156px; height: 126px; }
-.mo-veil[data-kind='farol'] > :first-child { width: 144px; height: 144px; }
+.mo-veil > :first-child { width: 184px; height: 184px; }
 /* Sin conexión, el dibujo se para donde esté y se apaga un poco. */
 [data-wait='down'] .mo-loader { opacity: 0.45; }
 [data-wait='down'] .mo-loader * { animation-play-state: paused !important; }
+/* Las tres gotas de tinta, iguales bajo todos los dibujos. Con el aviso de que no hay red, no salen. */
+.mo-dots { display: block; width: 52px; height: 14px; fill: var(--color-red, #9b1f22); }
+.mo-dots path { opacity: 0.2; animation: mo-dot 1.05s ease-in-out infinite; }
+.mo-dots path:nth-child(2) { animation-delay: 0.18s; }
+.mo-dots path:nth-child(3) { animation-delay: 0.36s; }
+@keyframes mo-dot { 0%, 70%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+[data-wait='down'] .mo-dots { display: none; }
 /* Páginas de dentro: el dibujo solo aparece si la espera se nota. */
 .mo-veil[data-quick='true'] > :first-child { animation: mo-pop 0.2s 0.35s ease-out both; }
 .mo-veil[data-quick='true'] { transition-duration: 0.12s; }
@@ -100,8 +103,8 @@
 .mo-veil[data-kind='siluetas'] > :first-child { width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mo-loader *, .mo-loader .mo-bead, .mo-shapes i, .mo-change-suave, .mo-change-tinta, .mo-change-biombo { animation: none !important; }
-  .mo-tri { opacity: 1; }
+  .mo-loader *, .mo-loader .mo-bead, .mo-dots path, .mo-shapes i, .mo-change-suave, .mo-change-tinta, .mo-change-biombo { animation: none !important; }
+  .mo-tri, .mo-dots path { opacity: 1; }
   .mo-write { stroke-dashoffset: 0; }
   .mo-fold, .mo-brush-tip { opacity: 0; }
 }
