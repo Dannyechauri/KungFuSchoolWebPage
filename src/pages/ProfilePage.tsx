@@ -375,7 +375,8 @@ export function ProfilePage() {
   // El currículum marcial (cinturón y formas) es solo para usuarios wushu; el resto ve sus datos.
   const wushu = student.wushu !== false
   const requiredGradeForms = gradeForms.filter((form) => !form.optional)
-  const knownRequired = requiredGradeForms.filter((form) => form.known).length
+  // Cuentan las sabidas y las que están al 100 %, igual que para «listo para el examen».
+  const knownRequired = requiredGradeForms.filter((form) => form.known || form.learning?.percent === 100).length
   // Optativas: los bloques solo aparecen si algún cinturón pide alguna; si no, la ficha se ve como siempre.
   const current = currentSlot(slots)
   const currentRequired = current?.required ?? 0

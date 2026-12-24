@@ -204,14 +204,10 @@ export function TodayPage() {
   // si no va a ninguna, la próxima de la escuela a la que pueda apuntarse (no una restringida).
   // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
-  const chosenHero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
+  // Al apuntarse o desapuntarse se actualiza sola.
+  const hero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
     ?? upcoming.find((event) => features.participation && event.mi_participacion)
     ?? upcoming.find((event) => !event.restringida)
-  // La tarjeta grande no salta al apuntarse o desapuntarse: se queda la misma mientras se está en Hoy
-  // (si sigue en la lista); solo cambia al volver a entrar o si esa clase ya no está.
-  const [heroKey, setHeroKey] = useState<string | null>(null)
-  const kept = heroKey ? upcoming.find((event) => entityKey(event.id_curso_agendado) === heroKey) : undefined
-  const hero = kept ?? chosenHero
 
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
@@ -247,14 +243,13 @@ export function TodayPage() {
   }
 
   async function act(key: string, action: () => Promise<unknown>) {
-    // Se fija la tarjeta grande antes de apuntarse o desapuntarse, para que no salte (ticket B2).
-    if (hero) setHeroKey(entityKey(hero.id_curso_agendado))
     setBusy(key)
     setActionError(null)
     setConfirmAction(null)
     try {
       await action()
       setAskSeriesFor(null)
+      setParticipants(null)
       setVersion((current) => current + 1)
     } catch (actionFailure) {
       setActionError(calendarErrorMessage(actionFailure))
@@ -468,7 +463,8 @@ export function TodayPage() {
 
       {!loading && hero ? (
         // Si lo próximo es un curso especial, la tarjeta va en verde suave y lo dice.
-        <article className={`relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
+        // Con «key», al cambiar de clase la tarjeta entra con suavidad en lugar de saltar.
+        <article key={entityKey(hero.id_curso_agendado)} className={`appear relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
           <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {heroLabel(hero, dayLabel(new Date(hero.fecha_hora), now))}

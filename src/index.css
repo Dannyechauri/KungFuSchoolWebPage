@@ -124,3 +124,8 @@
     outline-offset: 2px;
   }
 }
+
+/* Contenido que cambia en su sitio (p. ej. la tarjeta grande de Hoy): entra con suavidad. */
+@keyframes appear { from { opacity: 0; transform: translateY(0.5rem); } }
+.appear { animation: appear 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .appear { animation: none; } }

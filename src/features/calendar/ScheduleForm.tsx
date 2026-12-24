@@ -287,7 +287,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
                 Sin límite de participantes
               </label>
               <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? true} />
+                <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? false} />
                 Mostrar a los alumnos cuántos asisten
               </label>
             </div>

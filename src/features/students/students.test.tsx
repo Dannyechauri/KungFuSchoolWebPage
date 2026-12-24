@@ -280,7 +280,10 @@ describe('Alumnos y Gestión', () => {
     expect(within(screen.getByRole('list', { name: 'Eximidas en cinturones anteriores', hidden: true })).getByText('Cinturón blanco')).toBeTruthy()
 
     // Con sustituta, y con confirmación antes de guardar.
-    await user.click(screen.getByRole('button', { name: 'Eximir a Marc Soler de Mui Fah' }))
+    // Se hace desde la ficha de la forma, que explica lo que implica.
+    await user.click(screen.getAllByRole('button', { name: 'Ver descripción de Mui Fah' })[0]!)
+    expect(within(screen.getByRole('dialog', { name: 'Mui Fah' })).getByText('Si no la va a hacer en este cinturón. A cambio se le pide una optativa más.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Eximir de esta forma' }))
     const sheet = screen.getByRole('dialog', { name: 'Eximir de Mui Fah' })
     await user.click(await within(sheet).findByRole('radio', { name: /Lanza/u }))
     await user.click(within(sheet).getByRole('button', { name: 'Eximir' }))
@@ -301,7 +304,28 @@ describe('Alumnos y Gestión', () => {
     mockApi()
     renderAt(instructor, '/alumnos/10')
     expect(await screen.findByRole('list', { name: 'Obligatorias eximidas' })).toBeTruthy()
+    await userEvent.setup().click(screen.getAllByRole('button', { name: 'Ver descripción de Mui Fah' })[0]!)
     expect(screen.queryByRole('button', { name: /^Eximir/u })).toBeNull()
+  })
+
+  it('quitar una optativa se hace desde la ficha de la forma, con confirmación; al 100 % cuenta como hecha', async () => {
+    electiveSlots = [
+      { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 1, electives: [
+        { formId: 200, name: 'Lanza', style: 'Shaolin Norte', status: 'APROBADA', known: false, requestedOn: '2026-12-01', reviewedOn: '2026-12-01' },
+      ] },
+    ]
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+    // Una sabida y otra al 100 %.
+    expect(await screen.findByRole('heading', { name: 'Obligatorias · 2 de 2' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Ver descripción de Lanza' }))
+    await user.click(screen.getByRole('button', { name: 'Quitar de sus optativas' }))
+    expect(calls.some((call) => call.init?.method === 'DELETE')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Lanza ya no es optativa de Marc Soler.'))
+    expect(calls.find((call) => call.init?.method === 'DELETE')!.url).toBe('/api/database/students/10/electives/200')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {

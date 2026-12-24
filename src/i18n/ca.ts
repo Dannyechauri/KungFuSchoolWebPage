@@ -1004,9 +1004,15 @@ export const catalan: Record<string, string> = {
   "Elegir la sustituta más tarde": "Tria la substituta més tard",
   "El hueco queda a la vista en su cinturón.": "El buit queda a la vista al seu cinturó.",
   "Esta forma todavía no tiene descripción.": "Aquesta forma encara no té descripció.",
+  "Eximir de esta forma": "Eximeix d'aquesta forma",
+  "Quitar de sus optativas": "Treu de les seves optatives",
+  "Si no la va a hacer en este cinturón. A cambio se le pide una optativa más.": "Si no la farà en aquest cinturó. A canvi se li demana una optativa més.",
+  "Si no la aprendió en ese cinturón. Dejará de constar como sabida y se le pedirá una optativa más.": "Si no la va aprendre en aquell cinturó. Deixarà de constar com a sabuda i se li demanarà una optativa més.",
+  "Deja el hueco libre para elegir otra. Si ya la sabía, la sigue sabiendo.": "Deixa el buit lliure per triar-ne una altra. Si ja la sabia, la continua sabent.",
 }
 
 export const catalanPatterns: [string, string][] = [
+  ["¿Quitar {0} de las optativas de {1}?", "Vols treure {0} de les optatives de {1}?"],
   ["Eximir de {0}", "Eximeix de {0}"],
   ["Eximir a {0} de {1}", "Eximeix {0} de {1}"],
   ["Ver descripción de {0}", "Mira la descripció de {0}"],

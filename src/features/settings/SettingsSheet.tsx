@@ -100,7 +100,16 @@ export function LanguageChoice() {
 /** Ajustes (ticket C3): en el móvil, con la rueda de arriba; en el ordenador, con la tarjeta de abajo del menú. */
 export function SettingsSheet({ name, role, onClose, onLogout }: { name: string; role?: WebRole; onClose: () => void; onLogout: () => Promise<void> }) {
   return (
-    <Sheet title="Ajustes" onClose={onClose}>
+    <Sheet
+      title="Ajustes"
+      onClose={onClose}
+      // Fijo abajo: en un móvil pequeño quedaba escondido al final de la lista.
+      footer={(
+        <button className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white text-base font-bold text-red-dark" type="button" onClick={() => void onLogout()}>
+          <LogoutIcon className="size-5" />Cerrar sesión
+        </button>
+      )}
+    >
       <p className="m-0 flex items-center gap-2 text-sm text-muted">{name}<RoleBadge role={role} /></p>
       <div className="grid divide-y divide-line">
         <ThemeChoice />
@@ -128,10 +137,6 @@ export function SettingsSheet({ name, role, onClose, onLogout }: { name: string;
           </a>
           <a className="mb-2 pl-12 text-sm font-bold text-red-dark underline" href={screenshotMailto()}>¿Tienes una captura? Envíala por correo</a>
         </div>
-        <button className="flex min-h-14 items-center gap-3 text-left" type="button" onClick={() => void onLogout()}>
-          <span className="grid size-9 shrink-0 place-items-center rounded-soft bg-canvas text-red" aria-hidden="true"><LogoutIcon className="size-5" /></span>
-          <span className="text-base font-bold text-ink">Cerrar sesión</span>
-        </button>
       </div>
       <p className="m-0 pb-2 text-center text-xs text-muted">Versión {version} · Instituto de Wushu de Barcelona</p>
     </Sheet>

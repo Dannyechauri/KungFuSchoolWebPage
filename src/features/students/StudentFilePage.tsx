@@ -267,12 +267,13 @@ function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string
 /** Columnas de las formas en el ordenador: forma, estilo, estado, avance y cambiar avance. */
 const FORM_COLUMNS = 'minmax(12rem,1.5fr) minmax(8rem,1fr) 6.5rem minmax(7rem,10rem) minmax(8rem,auto)'
 
-/** ✕ de una obligatoria: abre la hoja para eximir y elegir la sustituta. */
-function ExemptButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+/** Lo que el admin puede hacer con una forma del alumno, con su explicación, al final de la ficha de la forma. */
+function FormAction({ label, hint, disabled, onClick }: { label: string; hint: string; disabled: boolean; onClick: () => void }) {
   return (
-    <button className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" title="Eximir" aria-label={label} disabled={disabled} onClick={onClick}>
-      <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-    </button>
+    <div className="mt-1 grid gap-2 border-t border-line pt-3">
+      <p className="m-0 text-sm text-muted">{hint}</p>
+      <button className="min-h-11 rounded-full border border-red px-4 text-sm font-bold text-red-dark disabled:opacity-50" type="button" disabled={disabled} onClick={onClick}>{label}</button>
+    </div>
   )
 }
 
@@ -293,7 +294,8 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const [editing, setEditing] = useState(false)
   const [slots, setSlots] = useState<ElectiveSlot[]>([])
   const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
-  const [shownForm, setShownForm] = useState<FormDetail | null>(null)
+  // La forma abierta y, si se puede cambiar, qué es para el alumno en qué cinturón (solo admin, en Gestión).
+  const [shownForm, setShownForm] = useState<{ detail: FormDetail; formId: string; slot?: ElectiveSlot; kind?: 'obligatoria' | 'optativa' } | null>(null)
   // Eximir de una obligatoria del cinturón actual o de uno superado (solo admin).
   const [exempting, setExempting] = useState<{ slot: ElectiveSlot; formId: number; name: string } | null>(null)
   // Decisiones que un toque por error estropearía (aceptar, rechazar, quitar): se confirman en el sitio.
@@ -332,10 +334,10 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const current = currentSlot(slots)
   const exemptedIds = new Set((current?.exemptions ?? []).map((item) => String(item.formId)))
   const required = gradeFormRows.filter((row) => !row.es_opcional && !exemptedIds.has(key(row.id_forma)))
-  const knownRequired = required.filter((row) => knownIds.has(key(row.id_forma))).length
 
   // Listo para examen: todas las obligatorias de su grado sabidas o al 100 %, y hay un grado siguiente.
   const done = (formId: string) => knownIds.has(formId) || learningById.get(formId)?.porcentaje === 100
+  const doneRequired = required.filter((row) => done(key(row.id_forma))).length
   const nextGrade = grade ? (data?.grades ?? [])
     .filter((row) => key(row.id_estilo) === key(grade.id_estilo) && (row.orden_grado ?? 0) > (grade.orden_grado ?? 0))
     .sort((x, y) => (x.orden_grado ?? 0) - (y.orden_grado ?? 0))[0] : undefined
@@ -397,6 +399,11 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     } finally {
       setBusyForm(null)
     }
+  }
+
+  function closeForm() {
+    setShownForm(null)
+    setConfirming(null)
   }
 
   function startExempting(slot: ElectiveSlot, formId: number, name: string) {
@@ -508,14 +515,14 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
       <PanelCard className="px-4 pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3 lg:justify-start">
           <h2 className="m-0 text-lg font-bold text-ink">Formas de su grado</h2>
-          {required.length ? <span className="text-sm font-bold text-muted">{knownRequired} de {required.length} obligatorias</span> : null}
+          {required.length ? <span className="text-sm font-bold text-muted">{doneRequired} de {required.length} obligatorias</span> : null}
         </div>
-        {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((knownRequired / required.length) * 100)}%` }} /></div> : null}
+        {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((doneRequired / required.length) * 100)}%` }} /></div> : null}
         {gradeFormRows.length || currentElectives.length ? <TableHead className="mt-4" columns={['Forma', 'Estilo', 'Estado', 'Avance', '']} template={FORM_COLUMNS} /> : null}
         {gradeFormRows.length === 0 && currentRequired === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : null}
         {/* Tres bloques: obligatorias, optativas (si el cinturón pide alguna) y opcionales. */}
         {[
-          { title: 'Obligatorias', meta: required.length ? `${knownRequired} de ${required.length}` : '', rows: required.map((row) => ({ formId: key(row.id_forma), elective: false })) },
+          { title: 'Obligatorias', meta: required.length ? `${doneRequired} de ${required.length}` : '', rows: required.map((row) => ({ formId: key(row.id_forma), elective: false })) },
           { title: 'Optativas', meta: currentRequired ? `${currentElectives.length} de ${currentRequired}` : '', rows: currentElectives.map((elective) => ({ formId: String(elective.formId), elective: true })) },
           { title: 'Opcionales', meta: '', rows: gradeFormRows.filter((row) => row.es_opcional).map((row) => ({ formId: key(row.id_forma), elective: false })) },
         ].map((block) => {
@@ -538,7 +545,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                     <li key={formId} className={`grid gap-2 py-3 ${tableRowClass}`} style={tableColumns(FORM_COLUMNS)}>
                       <div className="flex items-center justify-between gap-3 lg:contents">
                         <div className="min-w-0">
-                          <FormName name={name} onOpen={() => setShownForm({ name, style: styleName, description: form?.descripcion })} />
+                          <FormName name={name} onOpen={() => setShownForm({ detail: { name, style: styleName, description: form?.descripcion }, formId, slot: current, kind: elective ? 'optativa' : block.title === 'Obligatorias' ? 'obligatoria' : undefined })} />
                           {styleName && styleName !== styleById.get(studentStyleId) ? <span className="block text-xs text-muted lg:hidden">{styleName}</span> : null}
                         </div>
                         <span className="hidden text-sm text-muted lg:block">{styleName}</span>
@@ -547,24 +554,11 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                             : full ? <span className="rounded-full bg-gold/25 px-2.5 py-1 text-xs font-bold text-ink tabular-nums">100%</span>
                               : progress ? <span className="rounded-full bg-red/10 px-2.5 py-1 text-xs font-bold text-red-dark tabular-nums">{progress.porcentaje}%</span>
                                 : <span className="text-xs font-bold text-muted">Pendiente</span>}
-                          {elective && isAdmin && management ? (
-                            <button className="grid size-8 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busyForm !== null} aria-label={`Quitar ${name} de sus optativas`} onClick={() => setConfirming({ key: `optativa-${formId}`, question: `¿Quitar ${name} de las optativas de ${student.nombre}? El hueco queda libre; si ya la sabía, la sigue sabiendo.`, label: 'Sí, quitar', tone: 'leave', run: () => removeElective(studentId, Number(formId)), message: `${name} ya no es optativa de ${student.nombre}.` })}>
-                              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                            </button>
-                          ) : null}
-                          {block.title === 'Obligatorias' && current && isAdmin && management ? (
-                            <ExemptButton label={`Eximir a ${student.nombre} de ${name}`} disabled={busyForm !== null} onClick={() => startExempting(current, Number(formId), name)} />
-                          ) : null}
                         </span>
                       </div>
                       <div className={progress && !isKnown ? '' : 'hidden lg:block'}>
                         {progress && !isKnown ? <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${progress.porcentaje}%` }} /></div> : null}
                       </div>
-                      {confirming?.key === `optativa-${formId}` ? (
-                        <div className="lg:col-span-full">
-                          <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} compact busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message)} onCancel={() => setConfirming(null)} />
-                        </div>
-                      ) : null}
                       {isKnown ? <span className="hidden lg:block" /> : (
                         <details className="text-sm">
                           <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar avance ›</summary>
@@ -596,8 +590,9 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
               <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
               <ul className="m-0 mt-1 list-none p-0 text-sm">
                 {forms.map((form) => {
-                  // Solo las obligatorias de sus cinturones (el actual y los superados) se pueden eximir.
-                  const slot = form.cinturon_tipo === 'obligatoria' ? slots.find((item) => String(item.gradeId) === key(form.cinturon_id)) : undefined
+                  // Obligatorias y optativas de sus cinturones (el actual y los superados): se pueden cambiar.
+                  const kind = form.cinturon_tipo === 'opcional' ? undefined : form.cinturon_tipo ?? undefined
+                  const slot = kind ? slots.find((item) => String(item.gradeId) === key(form.cinturon_id)) : undefined
                   return (
                     <li key={key(form.id_forma)} className="flex items-center justify-between gap-3 py-1 lg:justify-start lg:gap-6">
                       <span className="flex min-w-0 items-center gap-2 lg:w-96">
@@ -605,22 +600,22 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                         <FormName
                           name={form.nombre}
                           onOpen={() => setShownForm({
-                            name: form.nombre,
-                            style: form.estilo,
-                            description: form.descripcion,
-                            belt: form.cinturon_nombre ? { name: form.cinturon_nombre, color: form.cinturon_color, kind: form.cinturon_tipo } : null,
-                            note: `Aprendida el ${formatDay(form.fecha_aprendida)}`,
+                            detail: {
+                              name: form.nombre,
+                              style: form.estilo,
+                              description: form.descripcion,
+                              belt: form.cinturon_nombre ? { name: form.cinturon_nombre, color: form.cinturon_color, kind: form.cinturon_tipo } : null,
+                              note: `Aprendida el ${formatDay(form.fecha_aprendida)}`,
+                            },
+                            formId: key(form.id_forma),
+                            slot,
+                            kind,
                           })}
                         >
                           {form.cinturon_nombre ? <span className="block text-xs text-muted">{form.cinturon_nombre} · {form.cinturon_tipo}</span> : null}
                         </FormName>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        <time className="text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
-                        {slot && isAdmin && management ? (
-                          <ExemptButton label={`Eximir a ${student.nombre} de ${form.nombre}`} disabled={busyForm !== null} onClick={() => startExempting(slot, Number(form.id_forma), form.nombre)} />
-                        ) : null}
-                      </span>
+                      <time className="shrink-0 text-xs text-muted" dateTime={form.fecha_aprendida}>{formatDay(form.fecha_aprendida)}</time>
                     </li>
                   )
                 })}
@@ -710,7 +705,31 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
         />
       ) : null}
 
-      {shownForm ? <FormSheet form={shownForm} onClose={() => setShownForm(null)} /> : null}
+      {shownForm ? (
+        <FormSheet form={shownForm.detail} onClose={closeForm}>
+          {shownForm.slot && shownForm.kind && isAdmin && management ? (
+            confirming?.key === `optativa-${shownForm.formId}` ? (
+              <ConfirmChoice question={confirming.question} confirmLabel={confirming.label} tone={confirming.tone} busy={busyForm !== null} onConfirm={() => void electiveAction(confirming.key, confirming.run, confirming.message).then(() => setShownForm(null))} onCancel={() => setConfirming(null)} />
+            ) : shownForm.kind === 'obligatoria' ? (
+              <FormAction
+                label="Eximir de esta forma"
+                hint={shownForm.slot.current
+                  ? 'Si no la va a hacer en este cinturón. A cambio se le pide una optativa más.'
+                  : 'Si no la aprendió en ese cinturón. Dejará de constar como sabida y se le pedirá una optativa más.'}
+                disabled={busyForm !== null}
+                onClick={() => { startExempting(shownForm.slot!, Number(shownForm.formId), shownForm.detail.name); setShownForm(null) }}
+              />
+            ) : (
+              <FormAction
+                label="Quitar de sus optativas"
+                hint="Deja el hueco libre para elegir otra. Si ya la sabía, la sigue sabiendo."
+                disabled={busyForm !== null}
+                onClick={() => setConfirming({ key: `optativa-${shownForm.formId}`, question: `¿Quitar ${shownForm.detail.name} de las optativas de ${student.nombre}?`, label: 'Sí, quitar', tone: 'leave', run: () => removeElective(studentId, Number(shownForm.formId)), message: `${shownForm.detail.name} ya no es optativa de ${student.nombre}.` })}
+              />
+            )
+          ) : null}
+        </FormSheet>
+      ) : null}
     </section>
   )
 }

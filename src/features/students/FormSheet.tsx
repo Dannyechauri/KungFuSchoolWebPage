@@ -22,8 +22,8 @@ export function FormName({ name, onOpen, children }: { name: string; onOpen: () 
   )
 }
 
-/** La ficha de una forma: estilo, cinturón y descripción. */
-export function FormSheet({ form, onClose }: { form: FormDetail; onClose: () => void }) {
+/** La ficha de una forma: estilo, cinturón y descripción; en Gestión, también lo que se puede hacer con ella. */
+export function FormSheet({ form, onClose, children }: { form: FormDetail; onClose: () => void; children?: ReactNode }) {
   return (
     <Sheet title={form.name} onClose={onClose}>
       <div className="flex items-center gap-2 text-sm text-muted">
@@ -37,6 +37,7 @@ export function FormSheet({ form, onClose }: { form: FormDetail; onClose: () => 
         ? <p className="m-0 whitespace-pre-wrap text-sm text-ink">{form.description}</p>
         : <p className="m-0 text-sm text-muted">Esta forma todavía no tiene descripción.</p>}
       {form.note ? <p className="m-0 text-xs text-muted">{form.note}</p> : null}
+      {children}
     </Sheet>
   )
 }
