@@ -108,6 +108,23 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
   })
 
+  it('no destaca ni ofrece apuntarse a una clase que no puede ver completa', async () => {
+    const hidden = { restringida: true, instructor_nombre: null, id_instructor: null, sala_nombre: null, asistentes: null } as unknown as Partial<CalendarEvent>
+    mockApi([event(1, 1, { ...hidden, curso_nombre: 'Clase reservada' }), event(2, 2, { curso_nombre: 'Clase abierta' })])
+    renderToday(student)
+    expect((await screen.findByRole('button', { name: 'Ver Clase abierta' })).closest('li')).toBeNull()
+    // La reservada sigue en la lista, para saber que ese horario está ocupado.
+    expect(screen.getByText('Clase reservada').closest('li')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Apuntarme/u })).toHaveLength(1)
+    cleanup()
+
+    mockApi([event(1, 1, { ...hidden, curso_nombre: 'Clase reservada' })])
+    renderToday(student)
+    expect(await screen.findByText('Clase reservada')).toBeTruthy()
+    expect(screen.queryByText(/No hay clases en los próximos/u)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Apuntarme/u })).toBeNull()
+  })
+
   it('con apuntarse oculto (v1) solo se ven las clases: sin «Apuntarme», «No puedo ir», plazas ni contadores', async () => {
     features.participation = false
     mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])

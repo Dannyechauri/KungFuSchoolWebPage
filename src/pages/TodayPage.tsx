@@ -201,12 +201,12 @@ export function TodayPage() {
   }, [visible, longCourses])
 
   // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
-  // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
+  // si no va a ninguna, la próxima de la escuela a la que pueda apuntarse (no una restringida).
   // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
   const chosenHero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
     ?? upcoming.find((event) => features.participation && event.mi_participacion)
-    ?? upcoming[0]
+    ?? upcoming.find((event) => !event.restringida)
   // La tarjeta grande no salta al apuntarse o desapuntarse: se queda la misma mientras se está en Hoy
   // (si sigue en la lista); solo cambia al volver a entrar o si esa clase ya no está.
   const [heroKey, setHeroKey] = useState<string | null>(null)
@@ -310,7 +310,7 @@ export function TodayPage() {
 
   function attendance(event: CalendarEvent, compact: boolean) {
     // Apuntarse está oculto en la v1 (features.participation): ni botones ni contadores.
-    if (!features.participation) return null
+    if (!features.participation || event.restringida) return null
     const key = entityKey(event.id_curso_agendado)
     const button = compact ? 'min-h-9 px-3 text-xs' : 'min-h-10 px-4 text-sm'
     if (teaches(event)) return null
@@ -517,7 +517,7 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
-      {!loading && !error && !isAdmin && !hero ? (
+      {!loading && !error && !isAdmin && !hero && !rest.length ? (
         <PanelCard className="p-5">
           <p className="m-0 text-sm text-muted">No hay clases en los próximos {daysAhead} días.</p>
           <Link className="mt-2 inline-block text-sm font-bold text-red" to="/calendario">Ver el calendario</Link>

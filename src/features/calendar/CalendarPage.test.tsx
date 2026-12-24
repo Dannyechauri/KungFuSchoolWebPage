@@ -621,7 +621,7 @@ describe('CalendarPage', () => {
     const reservedCard = reserved.closest('article')!
     expect(reservedCard.textContent).toContain('Clase reservada')
     expect(reservedCard.textContent).toContain('19:00')
-    expect(reservedCard.textContent).not.toMatch(/Instructor|null|Sin sala/u)
+    expect(reservedCard.textContent).not.toMatch(/Instructor|null|Sin sala|Apuntarme/u)
     expect(screen.getByRole('button', { name: /^Ver Clase abierta/u }).closest('article')!.textContent).toContain('Instructor 2')
 
     await user.click(reserved)
