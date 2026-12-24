@@ -41,7 +41,11 @@ const cinturones = () => {
   const id = `mo-belt-${ids += 1}`
   const total = beltSpan * beltColors.length
   const first = Math.floor(Math.random() * beltColors.length)
-  const stops = beltColors.flatMap((color, index) => [0.1, 0.84].map((edge) => `<stop offset="${((index + edge) / beltColors.length).toFixed(4)}" stop-color="${color}"/>`)).join('')
+  // Cada color es liso alrededor de su centro y se funde con el siguiente. La serie empieza y acaba en
+  // mitad del blanco, así que del negro al blanco también hay fundido al repetirse.
+  const stops = [...beltColors, beltColors[0]!].flatMap((color, index) => [index - 0.37, index + 0.37]
+    .filter((place) => place > 0 && place < beltColors.length)
+    .map((place) => `<stop offset="${(place / beltColors.length).toFixed(4)}" stop-color="${color}"/>`)).join('')
   // La tela de una pieza: su forma recorta una banda de colores que pasa por detrás.
   let pieces = 0
   const cloth = (d: string) => {
@@ -50,7 +54,7 @@ const cinturones = () => {
   }
   const seam = 'fill="none" stroke-width=".35" stroke-linecap="round"'
   const seams = (d: string) => `<path d="${d}" ${seam} stroke="#000" stroke-opacity=".28"/><path d="${d}" ${seam} stroke="#fff" stroke-opacity=".34" transform="translate(0 .4)"/>`
-  return svg('-26 -13 52 42', `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-34" y1="0" x2="${total - 34}" y2="0" spreadMethod="repeat">${stops}</linearGradient>
+  return svg('-26 -13 52 42', `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${total}" y2="0" spreadMethod="repeat">${stops}</linearGradient>
 <g class="mo-tail" style="--s:-4deg">${cloth('M-3.4 3.6C-6.2 8.4-7.4 12.6-11.8 17.4C-13 18.9-13.6 20.2-14 21.6C-11.8 22-9.4 23-7.7 24.4C-6.6 21.4-4.8 19.4-3.4 15.8C-2 12.2-.9 8.6 1.4 5Z')}${seams('M-2.2 5.2C-5 10-6.4 14.4-10.4 19.2M-.6 5.6C-3.2 10.8-4.6 15.6-8.6 21.4')}<path d="M-3.4 3.6C-5 6.4-6 8.6-7 10.8C-4.6 9.4-1.6 7.6 1.4 5Z" fill="#000" fill-opacity=".24"/></g>
 <g class="mo-tail" style="--s:5deg">${cloth('M2.4 3.8C5 8 6.4 11 9.4 14.6C11.2 16.8 13.4 18 14.6 19.4C13.4 21.2 11.4 23.4 9.2 24.6C7.2 21.8 4.8 20.2 3 16.6C1.2 13 .4 9-1.4 5.4Z')}${seams('M1.6 5.4C4 10 5.6 13.4 11.8 20.2M.2 5.8C2.2 10.6 3.4 15.4 9.4 22')}<path d="M2.4 3.8C3.8 6.4 5 8.2 6.2 10.2C3.4 9.6.8 8-1.4 5.4Z" fill="#000" fill-opacity=".24"/></g>
 ${cloth('M-25-3.7C-19-5.5-12-5-4.4-4.2C-3.6-1.6-3.6 1.8-4.4 4.2C-12 4.9-18 3.5-24.8 4.9C-25.7 2-25.7-1-25-3.7Z')}${seams('M-24.6-1.9C-18-3.5-11.6-3-4.4-2.4M-24.9 1C-18-.6-11.6.3-4.4 0M-24.6 3.1C-18 1.7-11.6 2.8-4.4 2.4')}
