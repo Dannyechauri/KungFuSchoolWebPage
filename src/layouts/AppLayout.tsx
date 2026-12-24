@@ -3,8 +3,6 @@ import { bugReportUrl } from '../features/feedback/bugReport'
 import { RoleBadge } from '../features/auth/RoleBadge'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
-import { labEnabled } from '../motion/lab'
-import { MotionLab } from '../motion/MotionLab'
 import { PageVeil } from '../motion/PageVeil'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
@@ -279,7 +277,7 @@ export function AppLayout() {
           onPendingPromotionNoticesChange: setPendingPromotionNotices,
         }} />
       </main>
-      {labEnabled ? <><PageVeil target={mainRef} onRetry={() => setContentKey((count) => count + 1)} /><MotionLab /></> : null}
+      <PageVeil target={mainRef} onRetry={() => setContentKey((count) => count + 1)} />
     </div>
   )
 }

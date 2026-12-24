@@ -10,7 +10,7 @@ export const BEFORE_RELOAD_MS = 350
 export const MINIMUM_MS = 1500
 const FADE_MS = 250
 
-const texts: Record<Language, string> = { es: 'Cambiando a castellano…', ca: 'Canviant a català…' }
+const texts: Record<Language, string> = { es: 'Cambiando a castellano', ca: 'Canviant a català' }
 
 declare global {
   interface Window { __languageSplashAt?: number }

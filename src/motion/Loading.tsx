@@ -1,5 +1,4 @@
 import { useMemo, type ReactNode } from 'react'
-import { labEnabled } from './lab'
 import { loaderMarkup, loadingDots, type LoaderId } from './motion'
 
 export function Loader({ id, className }: { id: LoaderId; className?: string }) {
@@ -14,7 +13,6 @@ export const LoadingDots = () => <span dangerouslySetInnerHTML={dots} />
 
 /** «Cargando…» dentro de una página. La marca data-loading le dice al velo que aún no puede irse. */
 export function Loading({ children, className = '' }: { children: ReactNode; className?: string }) {
-  if (!labEnabled) return <p className={className} data-loading>{children}</p>
   return (
     <div className={`${className} grid justify-items-center gap-2 py-4`} data-loading role="status">
       {/* En pequeño, siempre el bagua: es el que se entiende a este tamaño. */}

@@ -1,14 +1,10 @@
-import { character, glyphs, luck, verse } from './calligraphy'
+import { character, glyphs, luck, verse } from './calligraphy.ts'
 
-// Dibujos y efectos de las animaciones, sin depender de React (los usa también la página de comparación).
-export type LoaderId = 'bagua' | 'abanico' | 'cinturones' | 'pincel' | 'farol' | 'abaco' | 'siluetas'
-export type ChangeId = 'suave' | 'tinta' | 'biombo'
-export type TapId = 'onda' | 'tinta' | 'sello' | 'hundir'
-export type BlockedId = 'candado' | 'negar' | 'igual'
-export type MotionChoice = { loader: LoaderId | 'seccion'; change: ChangeId; tap: TapId; blocked: BlockedId; minimum: number }
+// Dibujos de las cargas, sin depender de React ni del navegador (los usan también index.html y la página de comparación).
+export type LoaderId = 'bagua' | 'abanico' | 'cinturones' | 'pincel' | 'farol' | 'abaco'
 
-/** Lo elegido por Adrià. El mínimo (en milisegundos) solo se aplica al entrar en una sección del menú. */
-export const defaultChoice: MotionChoice = { loader: 'seccion', change: 'suave', tap: 'hundir', blocked: 'candado', minimum: 1050 }
+/** Lo que dura como mínimo la animación (en milisegundos) al entrar en una sección del menú. */
+export const minimumMs = 1050
 
 const svg = (viewBox: string, body: string) => `<svg class="mo-loader" viewBox="${viewBox}" fill="none" aria-hidden="true">${body}</svg>`
 const range = (count: number) => Array.from({ length: count }, (_, index) => index)
@@ -81,10 +77,11 @@ const pincel = () => {
 <g fill="url(#${id}-w)"><rect x="6" y="4.4" width="128" height="8.4" rx="3.6"/><rect x="6" y="159.2" width="128" height="8.4" rx="3.6"/></g><g fill="#c99a3a"><rect x="2" y="3.4" width="6" height="10.4" rx="2.4"/><rect x="132" y="3.4" width="6" height="10.4" rx="2.4"/><rect x="2" y="158.2" width="6" height="10.4" rx="2.4"/><rect x="132" y="158.2" width="6" height="10.4" rx="2.4"/></g>`)
 }
 
-// La borla del farol: cada hilo son tres tramos que van llegando tarde uno detrás de otro, por la inercia.
+// La borla del farol: cada hilo son tres tramos que acompañan al farol y llegan un poco tarde, cada uno más
+// que el de arriba. Así se comporta algo que cuelga de un péndulo: nunca va a la contra.
 const thread = (index: number): string => {
-  const lag = (0.3 + index * 0.05).toFixed(2)
-  const part = (depth: number, inner: string) => `<g class="mo-strand" style="--k:${7 + depth * 4}deg;--l:${(Number(lag) + depth * 0.16).toFixed(2)}s"><path d="M0 0Q${(index % 2 ? 0.25 : -0.25).toFixed(2)} 1.7 0 3.4"/>${inner}</g>`
+  const lag = (0.45 + index * 0.04).toFixed(2)
+  const part = (depth: number, inner: string) => `<g class="mo-strand" style="--k:${3.2 + depth * 1.1}deg;--l:${(Number(lag) + depth * 0.17).toFixed(2)}s"><path d="M0 0Q${(index % 2 ? 0.25 : -0.25).toFixed(2)} 1.7 0 3.4"/>${inner}</g>`
   const link = (inner: string) => `<g transform="translate(0 3.4)">${inner}</g>`
   return `<g transform="translate(${(index - 2) * 0.62} 3.6) rotate(${(index - 2) * -3})">${part(0, link(part(1, link(part(2, '')))))}</g>`
 }
@@ -94,7 +91,7 @@ const tassel = `<g stroke="var(--mo-red)" stroke-width=".72" stroke-linecap="rou
 const farol = () => {
   const id = `mo-fu-${ids += 1}`
   return svg('-22 -3 48 48', `<mask id="${id}" maskUnits="userSpaceOnUse" x="-14" y="-14" width="28" height="28"><rect class="mo-paste" x="-14" y="-14" width="28" height="28" fill="#fff"/></mask>
-<g class="mo-swing"><path d="M0-3V6" stroke="var(--mo-ink)" stroke-width="1" stroke-linecap="round"/><circle class="mo-glow" cy="17.5" r="17" fill="var(--mo-gold)"/><path d="M-4.6 8C-15 9.6-15 25.4-4.6 27H4.6C15 25.4 15 9.6 4.6 8Z" fill="var(--mo-red)"/><path d="M0 8V27M-2.6 8C-7.4 12.5-7.4 22.5-2.6 27M2.6 8C7.4 12.5 7.4 22.5 2.6 27" stroke="var(--mo-gold)" stroke-width=".7"/><path d="M-5.4 5.8H5.4V8.4H-5.4ZM-5.4 26.6H5.4V29.2H-5.4Z" fill="var(--mo-gold)"/><g transform="translate(0 29.2)"><g class="mo-strand" style="--k:5deg;--l:.18s"><path d="M0 0V2.4" stroke="var(--mo-red)" stroke-width=".8"/>${tassel}<ellipse cy="3" rx="1.7" ry="1.25" fill="var(--mo-gold)"/></g></g></g>
+<g class="mo-swing"><path d="M0-3V6" stroke="var(--mo-ink)" stroke-width="1" stroke-linecap="round"/><circle class="mo-glow" cy="17.5" r="17" fill="var(--mo-gold)"/><path d="M-4.6 8C-15 9.6-15 25.4-4.6 27H4.6C15 25.4 15 9.6 4.6 8Z" fill="var(--mo-red)"/><path d="M0 8V27M-2.6 8C-7.4 12.5-7.4 22.5-2.6 27M2.6 8C7.4 12.5 7.4 22.5 2.6 27" stroke="var(--mo-gold)" stroke-width=".7"/><path d="M-5.4 5.8H5.4V8.4H-5.4ZM-5.4 26.6H5.4V29.2H-5.4Z" fill="var(--mo-gold)"/><g transform="translate(0 29.2)"><g class="mo-strand" style="--k:2.4deg;--l:.36s"><path d="M0 0V2.4" stroke="var(--mo-red)" stroke-width=".8"/>${tassel}<ellipse cy="3" rx="1.7" ry="1.25" fill="var(--mo-gold)"/></g></g></g>
 <g transform="translate(14.4 31.6)"><g class="mo-press"><g mask="url(#${id})"><path d="M0-11.2L11.2 0L0 11.2L-11.2 0Z" fill="#251915" fill-opacity=".22" transform="translate(.7 .9)"/><path d="M0-11.2L11.2 0L0 11.2L-11.2 0Z" fill="#c4201f"/><path d="M0-9.6L9.6 0L0 9.6L-9.6 0Z" fill="none" stroke="#f0c65a" stroke-width=".6"/><g transform="translate(-5.3 -5.4) scale(.106)" fill="#f5d06a">${character(luck)}</g></g><path class="mo-fold" d="M-11.4 0Q0 2.6 11.4 0L10 3Q0 6-10 3Z" fill="#e9b9a4"/></g></g>`)
 }
 
@@ -175,55 +172,7 @@ export const loadingDots = '<svg class="mo-dots" viewBox="0 0 44 12" aria-hidden
 
 /** El dibujo de una carga, como HTML (texto fijo de este fichero, sin datos de nadie). */
 export function loaderMarkup(id: LoaderId): string {
-  if (id === 'siluetas') return '<div class="mo-shapes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
   if (id === 'bagua') return bagua
   if (id === 'abanico') return abanico
   return { cinturones, pincel, farol, abaco }[id]()
-}
-
-const octagon = '<svg viewBox="-20 -20 40 40" fill="none" stroke="var(--mo-line)" stroke-width="2.6"><path d="M-7-17H7L17-7V7L7 17H-7L-17 7V-7Z"/><path d="M-4.4-10.6H4.4L10.6-4.4V4.4L4.4 10.6H-4.4L-10.6 4.4V-4.4Z" stroke-opacity=".6"/></svg>'
-const lock = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#251915"/><path d="M14.5 18v-3.4a5.5 5.5 0 0 1 11 0V18" fill="none" stroke="#c99a3a" stroke-width="2.4"/><rect x="11.5" y="18" width="17" height="11.5" rx="2.4" fill="#c99a3a"/><path d="M20 22.2v3.2" stroke="#251915" stroke-width="2.2" stroke-linecap="round"/></svg>'
-const touchable = 'button, a[href], summary, select, label:has(input), [role="button"], [data-blocked]'
-
-/**
- * Respuesta al toque en toda la página, con un solo oyente. Pinta una capa encima de lo tocado, así
- * que no cambia ningún botón. Lo marcado con data-blocked (no se puede abrir) responde distinto.
- * Devuelve cómo quitarlo.
- */
-export function listenTaps(root: Document | HTMLElement, choice: () => Pick<MotionChoice, 'tap' | 'blocked'>) {
-  const onDown = (event: Event) => {
-    const { clientX, clientY, target, button } = event as PointerEvent
-    const element = target instanceof Element ? target.closest<HTMLElement>(touchable) : null
-    if (!element || button > 0 || element.closest('[data-no-tap]')) return
-    const blocked = element.closest('[data-blocked]')
-    const { tap, blocked: answer } = choice()
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (blocked && answer === 'negar' && !calm) element.animate({ transform: ['none', 'translateX(-5px)', 'translateX(5px)', 'translateX(-3px)', 'none'] }, { duration: 260 })
-    if (tap === 'hundir' && !blocked && !calm) element.animate({ transform: ['none', 'scale(0.955)', 'none'] }, { duration: 230, easing: 'ease-out' })
-    const kind = blocked && answer === 'candado' ? 'candado' : tap === 'hundir' ? (blocked ? 'onda' : null) : tap
-    if (!kind) return
-    const box = element.getBoundingClientRect()
-    const style = window.getComputedStyle(element)
-    const layer = document.createElement('span')
-    const mark = document.createElement('b')
-    const free = kind === 'sello' || kind === 'candado'
-    layer.className = free ? 'mo-tap free' : 'mo-tap'
-    Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, borderRadius: style.borderRadius === '0px' ? '12px' : style.borderRadius })
-    // Sobre un botón de color, la onda es clara; sobre fondo claro, roja; si no se puede abrir, gris.
-    const light = (style.color.match(/\d+(\.\d+)?/gu) ?? ['0']).slice(0, 3).reduce((sum, value) => sum + Number(value), 0) > 560
-    layer.style.setProperty('--mo-tone', blocked ? 'var(--color-muted, #7b6b61)' : light ? '#fff' : 'var(--color-red, #9b1f22)')
-    layer.style.setProperty('--mo-line', light ? 'var(--color-gold, #c99a3a)' : 'var(--color-red, #9b1f22)')
-    const x = clientX - box.left
-    const y = clientY - box.top
-    mark.style.setProperty('--d', `${2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))}px`)
-    Object.assign(mark.style, { left: `${x}px`, top: `${y}px` })
-    mark.className = kind
-    if (kind === 'sello') mark.innerHTML = octagon
-    if (kind === 'candado') mark.innerHTML = lock
-    layer.append(mark)
-    document.body.append(layer)
-    window.setTimeout(() => layer.remove(), 1000)
-  }
-  root.addEventListener('pointerdown', onDown, { passive: true })
-  return () => root.removeEventListener('pointerdown', onDown)
 }

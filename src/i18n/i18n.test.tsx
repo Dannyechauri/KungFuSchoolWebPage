@@ -72,7 +72,7 @@ describe('idioma', () => {
     expect(reload).not.toHaveBeenCalled()
     vi.advanceTimersByTime(BEFORE_RELOAD_MS)
     expect(reload).toHaveBeenCalledOnce()
-    expect(JSON.parse(window.sessionStorage.getItem(SPLASH_STORAGE_KEY)!)).toMatchObject({ text: 'Canviant a català…' })
+    expect(JSON.parse(window.sessionStorage.getItem(SPLASH_STORAGE_KEY)!)).toMatchObject({ text: 'Canviant a català' })
     window.__languageSplashAt = Date.now() - BEFORE_RELOAD_MS
     finishLanguageSplash()
     vi.advanceTimersByTime(600)

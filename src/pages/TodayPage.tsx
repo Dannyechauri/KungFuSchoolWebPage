@@ -34,7 +34,6 @@ import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
 import { currentLocale } from '../i18n/i18n'
 import { Loading } from '../motion/Loading'
-import { useChangeClass } from '../motion/lab'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -217,7 +216,6 @@ export function TodayPage() {
 
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
-  const changeClass = useChangeClass()
   const navigate = useNavigate()
   // Tocar una clase abre su detalle sin salir de Hoy (así el menú sigue marcando Hoy): en el ordenador,
   // en un panel a la derecha; en el móvil, encima, entre la cabecera y el menú, con «‹ Atrás».
@@ -471,7 +469,7 @@ export function TodayPage() {
       {!loading && hero ? (
         // Si lo próximo es un curso especial, la tarjeta va en verde suave y lo dice.
         // Con «key», al cambiar de clase la tarjeta entra con suavidad en lugar de saltar.
-        <article key={entityKey(hero.id_curso_agendado)} className={`${changeClass} relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
+        <article key={entityKey(hero.id_curso_agendado)} className={`appear relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
           <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {heroLabel(hero, dayLabel(new Date(hero.fecha_hora), now))}

@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router'
 import App from './App'
 import './index.css'
 import './motion/motion.css'
+import { listenTaps } from './motion/taps'
 import { startTranslating } from './i18n/i18n'
 import { finishLanguageSplash } from './i18n/languageSplash'
 import { applyTheme, followSystemTheme } from './theme/theme'
@@ -30,6 +31,7 @@ function start() {
     </StrictMode>,
   )
   finishLanguageSplash()
+  listenTaps(document)
 }
 
 if (demo) {
