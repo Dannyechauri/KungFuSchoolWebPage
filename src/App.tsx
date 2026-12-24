@@ -6,6 +6,7 @@ import { CalendarManagementPage } from './features/calendar/CalendarManagementPa
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { useAuth } from './features/auth/useAuth'
 import { AppLayout } from './layouts/AppLayout'
+import { OpeningScreen } from './motion/OpeningScreen'
 import { features } from './config/features'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { EncyclopediaPage } from './pages/EncyclopediaPage'
@@ -20,10 +21,10 @@ import { ProfilePage } from './pages/ProfilePage'
 import { TodayPage } from './pages/TodayPage'
 
 function AuthenticatedApp() {
-  const { user, isCheckingSession } = useAuth()
+  const { user, isCheckingSession, connectionLost = false, retryConnection } = useAuth()
 
   if (isCheckingSession) {
-    return <main className="grid min-h-screen place-items-center text-muted">Cargando…</main>
+    return <OpeningScreen lost={connectionLost} onRetry={() => retryConnection?.()} />
   }
 
   if (!user) {

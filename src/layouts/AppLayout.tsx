@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { labEnabled } from '../motion/lab'
 import { MotionLab } from '../motion/MotionLab'
+import { PageVeil } from '../motion/PageVeil'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
 import { SettingsSheet } from '../features/settings/SettingsSheet'
@@ -42,6 +43,8 @@ export function AppLayout() {
   const userId = user?.userId
   // Ajustes: en el móvil, la rueda de arriba a la derecha; en el ordenador, la tarjeta de abajo del menú.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Al reintentar tras un corte de conexión, la página se vuelve a montar y pide sus datos otra vez.
+  const [contentKey, setContentKey] = useState(0)
   // Ordenador: el menú lateral se puede plegar a una barra de iconos para ganar ancho; se recuerda en
   // este navegador (si no se puede guardar, sale abierto).
   const [collapsed, setCollapsed] = useState(() => {
@@ -269,14 +272,14 @@ export function AppLayout() {
       </aside>
 
       <main ref={mainRef} data-scroll-container className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:overflow-visible lg:p-9">
-        <Outlet context={{
+        <Outlet key={contentKey} context={{
           onPendingConfirmationsChange: setPendingConfirmations,
           onPendingCancellationNoticesChange: setPendingCancellationNotices,
           onPendingEventNoticesChange: setPendingEventNotices,
           onPendingPromotionNoticesChange: setPendingPromotionNotices,
         }} />
       </main>
-      {labEnabled ? <MotionLab target={mainRef} /> : null}
+      {labEnabled ? <><PageVeil target={mainRef} onRetry={() => setContentKey((count) => count + 1)} /><MotionLab /></> : null}
     </div>
   )
 }

@@ -14,6 +14,9 @@ export type WebRole = AuthUser['role']
 export type AuthContextValue = {
   user: AuthUser | null
   isCheckingSession: boolean
+  /** Al abrir la app no se ha podido llegar al servidor (no se sabe si hay sesión). */
+  connectionLost?: boolean
+  retryConnection?: () => void
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
 }

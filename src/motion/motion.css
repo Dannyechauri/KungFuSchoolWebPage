@@ -21,9 +21,16 @@
 .mo-tail { animation: mo-tail 1.5s ease-in-out infinite alternate; }
 @keyframes mo-tail { from { transform: rotate(calc(var(--s) * -0.4)); } to { transform: rotate(var(--s)); } }
 
-/* Pergamino: cada trazo aparece a su turno, como escrito; al final se estampa el sello. Una sola vez. */
-.mo-write { fill: none; stroke: inherit; stroke-linecap: butt; stroke-dasharray: 1.02 2; stroke-dashoffset: 1.03; animation: mo-write 0.1s linear forwards; }
-.mo-white { stroke: #fff; }
+/* Pergamino: el pincel baja por cada columna y deja el texto; al final se estampa el sello. Una sola vez. */
+.mo-write { fill: none; stroke-linecap: butt; stroke-dasharray: 1.02 2; stroke-dashoffset: 1.03; animation: mo-write 0.1s linear forwards; }
+.mo-brush-tip { animation: mo-brush-tip 0.86s 0.12s linear both; }
+@keyframes mo-brush-tip {
+  0% { transform: translate(113px, 64px); } 21% { transform: translate(113px, 135px); }
+  22.5% { transform: translate(91.5px, 64px); } 43.5% { transform: translate(91.5px, 135px); }
+  45% { transform: translate(70px, 64px); } 66% { transform: translate(70px, 152px); }
+  67.5% { transform: translate(48.5px, 64px); opacity: 1; } 88% { transform: translate(48.5px, 135px); opacity: 1; }
+  100% { transform: translate(60px, 128px); opacity: 0; }
+}
 @keyframes mo-write { to { stroke-dashoffset: 0; } }
 .mo-pop { animation: mo-pop 0.25s ease-out both; }
 @keyframes mo-pop { from { opacity: 0; } }
@@ -35,6 +42,10 @@
 @keyframes mo-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .mo-glow { animation: mo-glow 1.1s ease-in-out infinite alternate; }
 @keyframes mo-glow { from { opacity: 0.1; } to { opacity: 0.38; } }
+
+/* Los hilos de la borla se quedan atrás y luego se pasan de largo: cada tramo, un poco más tarde. */
+.mo-strand { animation: mo-strand 2.2s ease-in-out infinite alternate; animation-delay: calc(var(--l) - 4.4s); }
+@keyframes mo-strand { from { transform: rotate(var(--k)); } to { transform: rotate(calc(var(--k) * -1)); } }
 
 /* El 福 se pega de arriba abajo: el papel se alisa con un pliegue que baja y, al final, se aprieta. */
 .mo-paste { animation: mo-paste 0.55s 0.25s cubic-bezier(0.45, 0, 0.35, 1) both; }
@@ -72,22 +83,25 @@
 @keyframes mo-candado { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 18%, 72% { opacity: 1; transform: none; } 30% { transform: rotate(-9deg); } 40% { transform: rotate(9deg); } 50% { transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 
 /* Velo de la página mientras carga. */
-.mo-veil { position: fixed; z-index: 20; display: grid; place-items: center; background: var(--color-canvas, #f3eadf); opacity: 1; transition: opacity 0.22s ease-in; }
+.mo-veil { position: fixed; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: 1rem; background: var(--color-canvas, #f3eadf); opacity: 1; transition: opacity 0.22s ease-in; }
 .mo-veil[data-out] { opacity: 0; pointer-events: none; }
-.mo-veil > * { width: 124px; height: 124px; }
-.mo-veil[data-kind='pincel'] > * { width: 158px; height: 204px; }
-.mo-veil[data-kind='abaco'] > * { width: 172px; height: 130px; }
-.mo-veil[data-kind='cinturones'] > * { width: 156px; height: 126px; }
-.mo-veil[data-kind='farol'] > * { width: 144px; height: 144px; }
+.mo-veil > :first-child { width: 124px; height: 124px; }
+.mo-veil[data-kind='pincel'] > :first-child { width: 178px; height: 219px; }
+.mo-veil[data-kind='abaco'] > :first-child { width: 172px; height: 130px; }
+.mo-veil[data-kind='cinturones'] > :first-child { width: 156px; height: 126px; }
+.mo-veil[data-kind='farol'] > :first-child { width: 144px; height: 144px; }
+/* Sin conexión, el dibujo se para donde esté y se apaga un poco. */
+[data-wait='down'] .mo-loader { opacity: 0.45; }
+[data-wait='down'] .mo-loader * { animation-play-state: paused !important; }
 /* Páginas de dentro: el dibujo solo aparece si la espera se nota. */
-.mo-veil[data-quick='true'] > * { animation: mo-pop 0.2s 0.35s ease-out both; }
+.mo-veil[data-quick='true'] > :first-child { animation: mo-pop 0.2s 0.35s ease-out both; }
 .mo-veil[data-quick='true'] { transition-duration: 0.12s; }
-.mo-veil[data-kind='siluetas'] { place-items: start stretch; padding: 20px 16px; }
-.mo-veil[data-kind='siluetas'] > * { width: 100%; height: auto; }
+.mo-veil[data-kind='siluetas'] { place-content: start stretch; justify-items: stretch; padding: 20px 16px; }
+.mo-veil[data-kind='siluetas'] > :first-child { width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .mo-loader *, .mo-loader .mo-bead, .mo-shapes i, .mo-change-suave, .mo-change-tinta, .mo-change-biombo { animation: none !important; }
   .mo-tri { opacity: 1; }
   .mo-write { stroke-dashoffset: 0; }
-  .mo-fold { opacity: 0; }
+  .mo-fold, .mo-brush-tip { opacity: 0; }
 }

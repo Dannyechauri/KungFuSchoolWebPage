@@ -1009,6 +1009,10 @@ export const catalan: Record<string, string> = {
   "Si no la va a hacer en este cinturón. A cambio se le pide una optativa más.": "Si no la farà en aquest cinturó. A canvi se li demana una optativa més.",
   "Si no la aprendió en ese cinturón. Dejará de constar como sabida y se le pedirá una optativa más.": "Si no la va aprendre en aquell cinturó. Deixarà de constar com a sabuda i se li demanarà una optativa més.",
   "Deja el hueco libre para elegir otra. Si ya la sabía, la sigue sabiendo.": "Deixa el buit lliure per triar-ne una altra. Si ja la sabia, la continua sabent.",
+  "Está tardando más de lo normal…": "Està trigant més del normal…",
+  "No podemos conectar": "No ens podem connectar",
+  "Comprueba la cobertura o el wifi. En cuanto vuelva la conexión, seguimos solos.": "Comprova la cobertura o el wifi. Quan torni la connexió, continuem sols.",
+  "Volver a intentar": "Torna-ho a provar",
 }
 
 export const catalanPatterns: [string, string][] = [

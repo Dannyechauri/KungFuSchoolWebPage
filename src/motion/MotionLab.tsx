@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigationType } from 'react-router'
 import { Sheet } from '../components/Sheet'
 import { changeMotion, motionChoice, useMotionChoice } from './lab'
-import { Loader } from './Loading'
-import { listenTaps, mainPages, sectionLoader, type MotionChoice } from './motion'
+import { replayEvent } from './PageVeil'
+import { listenTaps, type MotionChoice } from './motion'
 
 type Choices = Omit<MotionChoice, 'minimum'>
 const options: { [Key in keyof Choices]: [Choices[Key], string][] } = {
@@ -15,77 +14,14 @@ const options: { [Key in keyof Choices]: [Choices[Key], string][] } = {
 }
 const titles: { [Key in keyof Choices]: string } = { loader: 'Al entrar en una sección', change: 'Al aparecer el contenido', tap: 'Al tocar', blocked: 'Al tocar algo que no se puede abrir' }
 
-const replayEvent = 'wushu:repetir-carga'
-
-/**
- * Velo al cambiar de página. Al entrar en una sección del menú, la animación dura al menos lo elegido.
- * En el resto (una ficha, volver atrás…) no se alarga nada: tapa lo justo hasta que hay contenido, y el
- * dibujo solo sale si tarda.
- */
-function PageVeil({ target }: { target: RefObject<HTMLElement | null> }) {
-  const { pathname } = useLocation()
-  const navigation = useNavigationType()
-  const { loader: chosen } = useMotionChoice()
-  const loader = chosen === 'seccion' ? sectionLoader(pathname) : chosen
-  const veil = useRef<HTMLDivElement>(null)
-  const previous = useRef<string | null>(null)
-  const [replay, setReplay] = useState(0)
-  useEffect(() => {
-    const again = () => setReplay((count) => count + 1)
-    window.addEventListener(replayEvent, again)
-    return () => window.removeEventListener(replayEvent, again)
-  }, [])
-
-  useLayoutEffect(() => {
-    const main = target.current
-    const layer = veil.current
-    if (!main || !layer) return
-    const from = previous.current
-    previous.current = pathname
-    // Primera apertura, repetición desde el probador o entrar en una sección: entera. Volver atrás, no.
-    const full = from === null || from === pathname || (mainPages.includes(pathname) && navigation !== 'POP')
-    // En el ordenador, elegir a un alumno solo cambia la ficha de al lado: la lista no se tapa.
-    const section = (path: string) => /^\/(gestion\/)?alumnos/u.exec(path)?.[0]
-    if (!full && window.innerWidth >= 1024 && from && section(from) && section(from) === section(pathname)) return
-    const box = main.getBoundingClientRect()
-    const top = Math.max(0, box.top)
-    Object.assign(layer.style, { display: '', left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${window.innerHeight - top}px` })
-    delete layer.dataset.out
-    layer.dataset.quick = String(!full)
-    const start = performance.now()
-    let frame = 0
-    let timer = 0
-    const check = () => {
-      const elapsed = performance.now() - start
-      const ready = elapsed >= (full ? motionChoice().minimum : 60) && (!main.querySelector('[data-loading]') || elapsed > 8000)
-      if (!ready) { frame = requestAnimationFrame(check); return }
-      layer.dataset.out = ''
-      const name = `mo-change-${motionChoice().change}`
-      for (const child of main.children) {
-        child.classList.add(name)
-        child.addEventListener('animationend', () => child.classList.remove(name), { once: true })
-      }
-      timer = window.setTimeout(() => { layer.style.display = 'none' }, 240)
-    }
-    frame = requestAnimationFrame(check)
-    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer) }
-    // El tipo de navegación cambia a la vez que la página: no hace falta volver a lanzarlo por él.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, target, replay])
-
-  // Con «key», el dibujo empieza de cero en cada página (el pergamino se escribe otra vez).
-  return createPortal(<div ref={veil} className="mo-veil" data-kind={loader} role="status" aria-label="Cargando…"><Loader key={`${pathname}-${replay}`} id={loader} /></div>, document.body)
-}
-
 /** Botón flotante y hoja para probar combinaciones de animaciones en la app de verdad. */
-export function MotionLab({ target }: { target: RefObject<HTMLElement | null> }) {
+export function MotionLab() {
   const choice = useMotionChoice()
   const [open, setOpen] = useState(false)
   useEffect(() => listenTaps(document, motionChoice), [])
 
   return (
     <>
-      <PageVeil target={target} />
       {createPortal(
         <button className="fixed top-[calc(env(safe-area-inset-top)+0.8rem)] right-20 z-40 min-h-10 rounded-full bg-gold px-3.5 text-sm font-bold text-[#251915] shadow-lg lg:right-6" type="button" translate="no" onClick={() => setOpen(true)}>Animaciones</button>,
         document.body,
