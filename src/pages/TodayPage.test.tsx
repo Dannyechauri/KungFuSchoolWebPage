@@ -108,6 +108,23 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
   })
 
+  it('si lo próximo a lo que vas es un curso especial de varios días, lo destaca antes que la clase más cercana', async () => {
+    const special = { tipo_curso: 'CURSO_ESPECIAL' as const, id_horario_recurrente: null, curso_nombre: 'Taller de sable', id_curso: 9 }
+    mockApi([
+      event(1, 1, { id_instructor: 3, curso_nombre: 'Clase de otra' }),
+      event(2, 2, { ...special, id_instructor: 3, mi_participacion: { rol: 'ALUMNO', serie: false } }),
+      event(3, 3, { ...special, id_instructor: 3 }),
+    ])
+    const user = userEvent.setup()
+    renderToday(instructor)
+    expect(await screen.findByText(/Tu curso especial/u)).toBeTruthy()
+    expect(screen.getByText('Clase de otra').closest('li')).toBeTruthy()
+    // Lo da otra persona: puede ver su detalle, pero no se le ofrece editarlo.
+    await user.click(screen.getByRole('button', { name: 'Ver Clase de otra' }))
+    expect(screen.getByRole('heading', { name: 'Clase de otra' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Editar en el calendario' })).toBeNull()
+  })
+
   it('no destaca ni ofrece apuntarse a una clase que no puede ver completa', async () => {
     const hidden = { restringida: true, instructor_nombre: null, id_instructor: null, sala_nombre: null, asistentes: null } as unknown as Partial<CalendarEvent>
     mockApi([event(1, 1, { ...hidden, curso_nombre: 'Clase reservada' }), event(2, 2, { curso_nombre: 'Clase abierta' })])

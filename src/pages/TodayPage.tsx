@@ -208,8 +208,12 @@ export function TodayPage() {
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
   // Al apuntarse o desapuntarse se actualiza sola.
   const hero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
-    ?? upcoming.find((event) => features.participation && event.mi_participacion)
+    // Cuenta también un curso especial de varios días, que si no solo saldría en su franja.
+    ?? visible.find((event) => features.participation && event.mi_participacion)
     ?? upcoming.find((event) => !event.restringida)
+
+  // Si la tarjeta grande ya es ese curso entero (un solo bloque), su franja no lo repite.
+  const strips = longCourses.filter((course) => !(course.sessions.length === 1 && course.sessions[0] === hero))
 
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
@@ -523,9 +527,9 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
-      {!loading && longCourses.length ? (
+      {!loading && strips.length ? (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label="Cursos especiales">
-          {longCourses.map(({ sessions, from: fromDay, to: toDay }) => {
+          {strips.map(({ sessions, from: fromDay, to: toDay }) => {
             const event = sessions[0]!
             const color = eventColor(event)
             const from = formatCalendarDate(fromDay, { weekday: 'short', day: 'numeric' })
@@ -594,7 +598,7 @@ export function TodayPage() {
               </div>
               <div className="mt-5 grid gap-3 text-sm">
                 <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
-                {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
+                {canManageCalendar(user?.role) && shownDetail.puede_modificar ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
               </div>
             </PanelCard>
           </aside>
