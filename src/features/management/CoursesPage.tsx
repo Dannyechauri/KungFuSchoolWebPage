@@ -68,7 +68,7 @@ function CourseSheet({ course, kind, onClose, onSaved }: { course: CalendarCours
           <SelectField name="visibilidad" defaultValue={course?.visibilidad ?? 'TODOS'}>
             {(Object.keys(courseVisibilityLabels) as CourseVisibility[]).map((value) => <option key={value} value={value}>{courseVisibilityLabels[value]}</option>)}
           </SelectField>
-          <small className="font-normal text-muted">La clase siempre sale en el calendario; quien no puede verla completa solo ve el título y la hora. El instructor que la da la ve entera.</small>
+          <small className="font-normal text-muted">Los instructores ven todos los cursos, menos los de «Nadie». La clase siempre sale en el calendario: quien no puede verla completa solo ve el título y la hora. El instructor que la da la ve entera.</small>
         </label>
         <label className={labelClass}>Descripción<MarkdownField label="Descripción" className={`${inputClass} min-h-24 py-3`} name="descripcion" defaultValue={course?.descripcion ?? ''} maxLength={255} rows={3} /></label>
         {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}

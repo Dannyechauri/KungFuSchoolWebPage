@@ -503,7 +503,7 @@ export const catalan: Record<string, string> = {
   "La administración": "L'administració",
   "La asistencia debe identificar a una sola persona.": "L'assistència ha d'identificar una sola persona.",
   "La asistencia solo puede pertenecer a la sesión actual.": "L'assistència només pot pertànyer a la sessió actual.",
-  "La clase siempre sale en el calendario; quien no puede verla completa solo ve el título y la hora. El instructor que la da la ve entera.": "La classe sempre surt al calendari; qui no la pot veure completa només en veu el títol i l'hora. L'instructor que la fa la veu sencera.",
+  "Los instructores ven todos los cursos, menos los de «Nadie». La clase siempre sale en el calendario: quien no puede verla completa solo ve el título y la hora. El instructor que la da la ve entera.": "Els instructors veuen tots els cursos, menys els de «Ningú». La classe sempre surt al calendari: qui no la pot veure completa només en veu el títol i l'hora. L'instructor que la fa la veu sencera.",
   "La clase ya ha empezado; no se puede cambiar la asistencia.": "La classe ja ha començat; no es pot canviar l'assistència.",
   "La contraseña actual no es correcta.": "La contrasenya actual no és correcta.",
   "La cuenta tiene roles duplicados. Contacta con el equipo de desarrollo.": "El compte té rols duplicats. Contacta amb l'equip de desenvolupament.",
