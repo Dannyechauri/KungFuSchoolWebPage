@@ -4,7 +4,7 @@ import { character, glyphs, luck, verse } from './calligraphy.ts'
 export type LoaderId = 'bagua' | 'abanico' | 'cinturones' | 'pincel' | 'farol' | 'abaco'
 
 /** Lo que dura como mínimo la animación (en milisegundos) al entrar en una sección del menú. */
-export const minimumMs = 1050
+export const minimumMs = 1100
 
 const svg = (viewBox: string, body: string) => `<svg class="mo-loader" viewBox="${viewBox}" fill="none" aria-hidden="true">${body}</svg>`
 const range = (count: number) => Array.from({ length: count }, (_, index) => index)
