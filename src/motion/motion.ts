@@ -1,11 +1,11 @@
 // Dibujos y efectos de las animaciones, sin depender de React (los usa también la página de comparación).
-export type LoaderId = 'bagua' | 'abanico' | 'cinturones' | 'pincel' | 'farol' | 'siluetas'
+export type LoaderId = 'bagua' | 'abanico' | 'cinturones' | 'pincel' | 'farol' | 'abaco' | 'siluetas'
 export type ChangeId = 'suave' | 'tinta' | 'biombo'
 export type TapId = 'onda' | 'tinta' | 'sello' | 'hundir'
 export type BlockedId = 'candado' | 'negar' | 'igual'
-export type MotionChoice = { loader: LoaderId; change: ChangeId; tap: TapId; blocked: BlockedId; minimum: number }
+export type MotionChoice = { loader: LoaderId | 'seccion'; change: ChangeId; tap: TapId; blocked: BlockedId; minimum: number }
 
-export const defaultChoice: MotionChoice = { loader: 'bagua', change: 'suave', tap: 'onda', blocked: 'candado', minimum: 800 }
+export const defaultChoice: MotionChoice = { loader: 'seccion', change: 'suave', tap: 'onda', blocked: 'candado', minimum: 800 }
 
 const svg = (viewBox: string, body: string) => `<svg class="mo-loader" viewBox="${viewBox}" fill="none" aria-hidden="true">${body}</svg>`
 const range = (count: number) => Array.from({ length: count }, (_, index) => index)
@@ -39,12 +39,26 @@ const pincel = () => {
 
 const farol = svg('-20 -3 40 46', '<g class="mo-swing"><path d="M0-3V6" stroke="var(--mo-ink)" stroke-width="1" stroke-linecap="round"/><circle class="mo-glow" cy="17.5" r="17" fill="var(--mo-gold)"/><path d="M-4.6 8C-15 9.6-15 25.4-4.6 27H4.6C15 25.4 15 9.6 4.6 8Z" fill="var(--mo-red)"/><path d="M0 8V27M-2.6 8C-7.4 12.5-7.4 22.5-2.6 27M2.6 8C7.4 12.5 7.4 22.5 2.6 27" stroke="var(--mo-gold)" stroke-width=".7"/><path d="M-5.4 5.8H5.4V8.4H-5.4ZM-5.4 26.6H5.4V29.2H-5.4Z" fill="var(--mo-gold)"/><path d="M0 29.2V33M-2 33h4M-1.8 33.5V40M0 33.5V41.5M1.8 33.5V40" stroke="var(--mo-red)" stroke-width=".9" stroke-linecap="round"/></g>')
 
+// Ábaco: el del icono de Gestión; las cuentas suben y bajan por sus varillas.
+const abaco = svg('-22 -18 44 36', '<rect x="-19" y="-15" width="38" height="30" rx="3" stroke="var(--mo-ink)" stroke-width="2"/><path d="M-19-5H19" stroke="var(--mo-ink)" stroke-width="1.6"/>'
+  + [-12, -4, 4, 12].map((x, index) => `<path d="M${x}-15V15" stroke="var(--mo-gold)" stroke-width="1"/><g class="mo-bead" style="--i:${index};--y:3.4px"><ellipse cx="${x}" cy="-12" rx="3.3" ry="2" fill="var(--mo-gold)"/></g><g class="mo-bead" style="--i:${index};--y:-6px"><ellipse cx="${x}" cy="4" rx="3.3" ry="2" fill="var(--mo-red)"/><ellipse cx="${x}" cy="8.2" rx="3.3" ry="2" fill="var(--mo-red)"/></g><ellipse cx="${x}" cy="12.4" rx="3.3" ry="2" fill="var(--mo-red)"/>`).join(''))
+
+/** Una carga por sección, a juego con su icono del menú. Lo que no esté aquí (abrir la app, Hoy) es el bagua. */
+export function sectionLoader(path: string): LoaderId {
+  if (path.startsWith('/calendario/gestionar') || path.startsWith('/gestion') || path.startsWith('/datos')) return 'abaco'
+  if (path.startsWith('/calendario')) return 'farol'
+  if (path.startsWith('/actividades')) return 'abanico'
+  if (path.startsWith('/enciclopedia')) return 'pincel'
+  if (path.startsWith('/mi-ficha') || path.startsWith('/alumnos')) return 'cinturones'
+  return 'bagua'
+}
+
 /** El dibujo de una carga, como HTML (texto fijo de este fichero, sin datos de nadie). */
 export function loaderMarkup(id: LoaderId): string {
   if (id === 'siluetas') return '<div class="mo-shapes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
   if (id === 'cinturones') return cinturones()
   if (id === 'pincel') return pincel()
-  return { bagua, abanico, farol }[id]
+  return { bagua, abanico, farol, abaco }[id]
 }
 
 const octagon = '<svg viewBox="-20 -20 40 40" fill="none" stroke="var(--mo-line)" stroke-width="2.6"><path d="M-7-17H7L17-7V7L7 17H-7L-17 7V-7Z"/><path d="M-4.4-10.6H4.4L10.6-4.4V4.4L4.4 10.6H-4.4L-10.6 4.4V-4.4Z" stroke-opacity=".6"/></svg>'

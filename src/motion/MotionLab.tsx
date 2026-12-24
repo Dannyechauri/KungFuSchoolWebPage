@@ -4,10 +4,10 @@ import { useLocation } from 'react-router'
 import { Sheet } from '../components/Sheet'
 import { changeMotion, motionChoice, useMotionChoice } from './lab'
 import { Loader } from './Loading'
-import { listenTaps, type MotionChoice } from './motion'
+import { listenTaps, sectionLoader, type MotionChoice } from './motion'
 
 const options: { [Key in keyof MotionChoice]: [MotionChoice[Key], string][] } = {
-  loader: [['bagua', 'Bagua'], ['abanico', 'Abanico'], ['cinturones', 'Cinturones'], ['pincel', 'Pincel'], ['farol', 'Farol'], ['siluetas', 'Siluetas']],
+  loader: [['seccion', 'Una por sección'], ['bagua', 'Bagua'], ['abanico', 'Abanico'], ['cinturones', 'Cinturones'], ['pincel', 'Pincel'], ['farol', 'Farol'], ['abaco', 'Ábaco'], ['siluetas', 'Siluetas']],
   minimum: [[400, '0,4 s'], [800, '0,8 s'], [1200, '1,2 s'], [1800, '1,8 s']],
   change: [['suave', 'Suave'], ['tinta', 'Tinta'], ['biombo', 'Biombo']],
   tap: [['onda', 'Onda'], ['tinta', 'Tinta'], ['sello', 'Sello'], ['hundir', 'Hundir']],
@@ -18,7 +18,8 @@ const titles: { [Key in keyof MotionChoice]: string } = { loader: 'Al cambiar de
 /** Velo con la animación al entrar en una página: dura el mínimo elegido y hasta que no quede nada cargando. */
 function PageVeil({ target }: { target: RefObject<HTMLElement | null> }) {
   const { pathname } = useLocation()
-  const { loader } = useMotionChoice()
+  const { loader: chosen } = useMotionChoice()
+  const loader = chosen === 'seccion' ? sectionLoader(pathname) : chosen
   const veil = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {

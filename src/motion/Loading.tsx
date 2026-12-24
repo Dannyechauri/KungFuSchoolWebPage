@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { labEnabled, useMotionChoice } from './lab'
-import { loaderMarkup, type LoaderId } from './motion'
+import { loaderMarkup, sectionLoader, type LoaderId } from './motion'
 
 export function Loader({ id, className }: { id: LoaderId; className?: string }) {
   // Dibujo fijo de motion.ts: no lleva ningún dato.
@@ -10,7 +10,8 @@ export function Loader({ id, className }: { id: LoaderId; className?: string }) 
 
 /** «Cargando…» dentro de una página. La marca data-loading le dice al velo que aún no puede irse. */
 export function Loading({ children, className = '' }: { children: ReactNode; className?: string }) {
-  const { loader } = useMotionChoice()
+  const { loader: chosen } = useMotionChoice()
+  const loader = chosen === 'seccion' ? sectionLoader(window.location.pathname) : chosen
   if (!labEnabled) return <p className={className} data-loading>{children}</p>
   return (
     <div className={`${className} grid justify-items-center gap-2 py-4`} data-loading role="status">
