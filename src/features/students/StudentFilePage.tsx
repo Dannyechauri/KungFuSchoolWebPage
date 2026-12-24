@@ -525,7 +525,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           return (
             <div key={block.title}>
               <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{block.title}{block.meta ? ` · ${block.meta}` : ''}</h3>
-              <ul className="m-0 list-none divide-y divide-line border-b border-line p-0 last:border-b-0 lg:border-b" aria-label={`${block.title} de su grado`}>
+              {block.rows.length ? <ul className="m-0 list-none divide-y divide-line border-b border-line p-0 last:border-b-0 lg:border-b" aria-label={`${block.title} de su grado`}>
                 {block.rows.map(({ formId, elective }) => {
                   const form = formById.get(formId)
                   const electiveInfo = elective ? currentElectives.find((item) => String(item.formId) === formId) : undefined
@@ -578,7 +578,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                     </li>
                   )
                 })}
-              </ul>
+              </ul> : null}
               <ExemptedForms items={exempted} label="Obligatorias eximidas" />
               {isElectives ? <ExemptionNote slot={current} /> : null}
               {isElectives && !block.rows.length ? <p className="m-0 py-2 text-sm text-muted">Todavía no tiene optativas elegidas.</p> : null}
