@@ -11,7 +11,7 @@ export function OpeningScreen({ lost, onRetry }: { lost: boolean; onRetry: () =>
     return () => window.clearTimeout(timer)
   }, [])
   return (
-    <main className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6" data-wait={lost ? 'down' : undefined} aria-busy={!lost}>
+    <main className="grid min-h-(--app-height) place-content-center justify-items-center gap-4 p-6" data-wait={lost ? 'down' : undefined} aria-busy={!lost}>
       <Loader id="bagua" className="size-46" />
       <LoadingDots />
       <span className="sr-only">Cargando…</span>

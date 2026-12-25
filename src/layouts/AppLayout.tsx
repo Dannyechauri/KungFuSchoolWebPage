@@ -152,7 +152,7 @@ export function AppLayout() {
   // Ordenador (lg): la barra lateral de siempre y se desplaza la página. Es un único menú que cambia
   // de forma con CSS.
   return (
-    <div className={`flex h-dvh flex-col overflow-hidden lg:grid lg:h-auto lg:min-h-dvh lg:overflow-visible ${collapsed ? 'lg:grid-cols-[5.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.25rem_minmax(0,1fr)]'}`}>
+    <div className={`flex h-(--app-height) flex-col overflow-hidden lg:grid lg:h-auto lg:min-h-dvh lg:overflow-visible ${collapsed ? 'lg:grid-cols-[5.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[18.25rem_minmax(0,1fr)]'}`}>
       <aside
         ref={headerRef}
         className={`sticky top-0 z-30 flex min-w-0 shrink-0 flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-cream lg:h-dvh lg:self-start lg:overflow-y-auto lg:py-7 ${collapsed ? 'lg:px-3' : 'lg:px-6'}`}

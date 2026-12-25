@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 
+/* Alto de la app en el móvil. En el navegador, 100dvh: lo visible, sin contar sus barras. Instalada no hay
+   barras y tiene que ser 100vh: al abrirla, iOS da un 100dvh corto (sin la barra de estado) y solo lo corrige
+   si la página pasa de esa medida; con 100dvh se queda corto y el menú de abajo parece el doble de alto. */
+:root { --app-height: 100dvh; }
+@media (display-mode: standalone) {
+  :root { --app-height: 100vh; }
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -58,11 +66,11 @@
     /* En el móvil, la página mide justo lo visible (100vh en Safari es más alto y la dejaba moverse):
        solo se desplaza la zona del contenido. */
     body {
-      min-height: 100dvh;
+      min-height: var(--app-height);
     }
 
     #root {
-      min-height: 100dvh;
+      min-height: var(--app-height);
       background:
         radial-gradient(circle at top left, rgb(201 154 58 / 16%), transparent 32rem),
         linear-gradient(135deg, rgb(255 255 255 / 45%), transparent 20rem),
