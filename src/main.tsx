@@ -4,7 +4,6 @@ import { BrowserRouter, HashRouter } from 'react-router'
 import App from './App'
 import './index.css'
 import './motion/motion.css'
-import { keepFullHeight } from './layouts/fullHeight'
 import { listenTaps } from './motion/taps'
 import { startTranslating } from './i18n/i18n'
 import { finishLanguageSplash } from './i18n/languageSplash'
@@ -15,8 +14,6 @@ import { applyTheme, followSystemTheme } from './theme/theme'
 const demo = import.meta.env.MODE === 'demo'
 
 function start() {
-  // iPhone con la app instalada: que la pantalla mida lo que mide antes de pintar nada.
-  keepFullHeight()
   // Tema claro u oscuro (ya aplicado por index.html; aquí, por si se abre sin ese script) y seguir al
   // móvil si está en «Automático».
   applyTheme()
