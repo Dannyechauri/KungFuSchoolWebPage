@@ -26,11 +26,13 @@ export function deviceSummary(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints
 
 /** Enlace al formulario con el dispositivo ya puesto (qué pasó y dónde lo explica quien escribe). */
 export function bugReportUrl() {
+  if (import.meta.env.MODE === 'demo') return './formularios/avisar-de-un-fallo.html'
   const params = new URLSearchParams({ usp: 'pp_url', [ENTRY_DEVICE]: deviceSummary() })
   return `${bugReportFormUrl}?${params.toString()}`
 }
 
 /** Correo a la escuela para mandar una captura de pantalla. */
 export function screenshotMailto() {
+  if (import.meta.env.MODE === 'demo') return './formularios/enviar-captura.html'
   return `mailto:${schoolEmail}?subject=${encodeURIComponent('Captura de un fallo')}`
 }

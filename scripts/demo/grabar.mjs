@@ -7,6 +7,7 @@
 //
 //   DEMO_API=http://127.0.0.1:8081 \
 //   DEMO_USER_EMAIL=… DEMO_USER_PASSWORD=… \
+//   DEMO_NOWUSHU_EMAIL=… DEMO_NOWUSHU_PASSWORD=… \
 //   DEMO_INSTRUCTOR_EMAIL=… DEMO_INSTRUCTOR_PASSWORD=… \
 //   DEMO_ADMIN_EMAIL=… DEMO_ADMIN_PASSWORD=… \
 //   node scripts/demo/grabar.mjs
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const api = process.env.DEMO_API ?? 'http://127.0.0.1:8081'
 const outDir = join(dirname(fileURLToPath(import.meta.url)), '../../src/demo/fixtures')
-const roles = ['USER', 'INSTRUCTOR', 'ADMIN']
+const roles = ['USER', 'NOWUSHU', 'INSTRUCTOR', 'ADMIN']
 
 const pad = (value) => String(value).padStart(2, '0')
 const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -57,8 +58,12 @@ for (const role of roles) {
     '/api/auth/me', '/api/calendar/rooms', '/api/calendar/courses', '/api/calendar/instructors',
     '/api/calendar/recurring-rules', '/api/calendar/cancellation-notifications', '/api/calendar/event-notifications',
     '/api/me/profile', '/api/me/promotions', '/api/me/birthdays/today', '/api/database/health', '/api/database/tables',
-    '/api/database/students/exam-ready', '/api/me/exam',
+    '/api/database/students/exam-ready', '/api/me/exam', '/api/me/curriculum-notice', '/api/me/electives', '/api/me/translations/ca',
+    '/api/database/electives/pending', '/api/database/classes/without-instructor', '/api/database/translations/ca',
   ]) await get(path)
+  // Formas que puede pedir el propio alumno en cada cinturón (las de los demás las calcula la demo).
+  const mySlots = responses['/api/me/electives'].body
+  for (const slot of Array.isArray(mySlots) ? mySlots : []) await get(`/api/me/electives/candidates?gradeId=${slot.gradeId}`)
 
   // Todas las clases de -35 a +120 días (el backend admite 93 días por consulta, así que
   // van en dos tramos); la demo las filtra por fechas y sala.
@@ -81,11 +86,14 @@ for (const role of roles) {
   }
   const students = responses['/api/database/tables/alumnos/rows?limit=500']?.body
   for (const student of Array.isArray(students) ? students : []) {
-    for (const part of ['known-forms', 'learning-forms', 'comments']) await get(`/api/database/students/${student.id_alumno}/${part}`)
+    for (const part of ['known-forms', 'learning-forms', 'electives', 'comments', ...(student.es_instructor ? ['instructor-load'] : [])]) await get(`/api/database/students/${student.id_alumno}/${part}`)
   }
+
+  for (const instructor of role === 'ADMIN' ? responses['/api/database/tables/instructores/rows?limit=500'].body : []) await get(`/api/database/instructors/${instructor.id_instructor}/deletion-impact`)
 
   const limited = Object.keys(responses).filter((path) => responses[path].status === 429)
   if (limited.length) throw new Error(`${role}: respuestas 429 sin resolver (${limited.length})`)
+  if (/\$2[aby]\$\d\d\$/u.test(JSON.stringify(responses))) throw new Error(`${role}: hay contraseñas en lo grabado`)
   await mkdir(outDir, { recursive: true })
   const file = join(outDir, `${role.toLowerCase()}.json`)
   await writeFile(file, JSON.stringify({ recordedOn: dateKey(new Date()), responses }))

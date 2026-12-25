@@ -2,13 +2,17 @@
 // demostración (datos inventados, ver scripts/demo/grabar.mjs). Solo se carga en el modo demo.
 //
 // - Iniciar sesión acepta cualquier correo y contraseña; se entra con el perfil elegido en el
-//   login (Alumno, Instructor o Admin). Para cambiar de perfil: cerrar sesión y elegir otro.
+//   login. Para cambiar de perfil: cerrar sesión y elegir otro.
 // - Las fechas se mueven por semanas enteras para que la demo siempre parezca «de esta semana».
-// - Apuntarse, «No puedo ir», cerrar avisos y cambiar el avance funcionan mientras se mira;
-//   al recargar vuelve a empezar. El resto de cambios se aceptan pero no se guardan.
+// - Apuntarse, cerrar avisos, el avance, las optativas, las exenciones, las traducciones, elegir
+//   instructor y editar filas funcionan mientras se mira; al recargar vuelve a empezar. Lo de las
+//   optativas y las traducciones se mantiene al cambiar de perfil. El resto se acepta pero no se guarda.
 
-export type DemoRole = 'USER' | 'INSTRUCTOR' | 'ADMIN'
-type Entry = { status: number; body: unknown }
+import type { SchoolText } from '../features/management/translationsApi'
+import type { ElectiveCandidate } from '../features/students/electivesApi'
+import { applyStudentChange, electiveCandidates, formInfo, tableRows, type Entry, type StudentChange } from './studentChanges'
+
+export type DemoRole = 'USER' | 'NOWUSHU' | 'INSTRUCTOR' | 'ADMIN'
 type Fixture = { recordedOn: string; responses: Record<string, Entry> }
 type DemoEvent = {
   id_curso_agendado: string | number
@@ -21,6 +25,11 @@ type DemoEvent = {
   asistentes: { alumnos: number; instructores: number } | null
   completo: boolean
   limite_participantes: number | null
+  id_curso?: unknown
+  id_instructor?: unknown
+  instructor_nombre?: string
+  sin_instructor?: boolean
+  visibilidad?: string
 }
 
 const roleKey = 'wushu-demo:rol'
@@ -39,7 +48,7 @@ function writeStorage(key: string, value: string | null) {
 
 export function demoRole(): DemoRole {
   const stored = readStorage(roleKey)
-  return stored === 'INSTRUCTOR' || stored === 'ADMIN' ? stored : 'USER'
+  return stored === 'NOWUSHU' || stored === 'INSTRUCTOR' || stored === 'ADMIN' ? stored : 'USER'
 }
 
 /** Perfil con el que se entrará al iniciar sesión (lo elige el selector del login). */
@@ -93,6 +102,7 @@ function overlaps(event: DemoEvent, from: string, to: string) {
 export async function installDemoApi() {
   const loaders: Record<DemoRole, () => Promise<{ default: Fixture }>> = {
     USER: () => import('./fixtures/user.json') as Promise<{ default: Fixture }>,
+    NOWUSHU: () => import('./fixtures/nowushu.json') as Promise<{ default: Fixture }>,
     INSTRUCTOR: () => import('./fixtures/instructor.json') as Promise<{ default: Fixture }>,
     ADMIN: () => import('./fixtures/admin.json') as Promise<{ default: Fixture }>,
   }
@@ -100,11 +110,30 @@ export async function installDemoApi() {
   let responses: Record<string, Entry> = {}
   let events: DemoEvent[] = []
   let me: unknown = null
+  // Lo que se cambia con un perfil y tiene que verse también con los demás.
+  const studentChanges: StudentChange[] = []
+  const translated = new Map<string, string | null>()
   async function load(role: DemoRole) {
-    const fixture = (await loaders[role]()).default
+    // Una copia nueva cada vez: los cambios apuntados se repiten sobre los datos grabados, sin duplicarse.
+    const fixture = structuredClone((await loaders[role]()).default)
     responses = shiftDates(fixture.responses, weeksSince(fixture.recordedOn)) as Record<string, Entry>
     events = (responses.__events__?.body ?? []) as DemoEvent[]
     me = responses['/api/auth/me']?.body
+    for (const change of studentChanges) applyStudentChange(responses, structuredClone(change))
+    translate([...translated])
+  }
+  function change(value: StudentChange) {
+    studentChanges.push(value)
+    applyStudentChange(responses, structuredClone(value))
+  }
+  function translate(changes: [string, string | null][]) {
+    const texts = responses['/api/database/translations/ca']?.body
+    const mine = responses['/api/me/translations/ca']?.body as Record<string, string> | undefined
+    for (const [original, text] of changes) {
+      if (Array.isArray(texts)) for (const item of texts as SchoolText[]) if (item.original === original) item.text = text
+      if (mine && text) mine[original] = text
+      else if (mine) delete mine[original]
+    }
   }
   if (isDemoLoggedIn()) await load(demoRole())
 
@@ -147,11 +176,61 @@ export async function installDemoApi() {
     return json(200, { formId: Number(formId), percent: Number(body.percent ?? 0) })
   }
 
+  function editRow(table: string, id: string[] | null, method: string, body: Record<string, unknown>) {
+    const rows = tableRows(responses, table)
+    const columns = (responses[`/api/database/tables/${table}/columns`]?.body ?? []) as { name: string; primaryKey: boolean }[]
+    const keys = columns.filter((column) => column.primaryKey).map((column) => column.name)
+    if (!id) {
+      const row: Record<string, unknown> = { ...(keys.length === 1 ? { [keys[0]!]: String(1 + Math.max(0, ...rows.map((item) => Number(item[keys[0]!]) || 0))) } : {}), ...body }
+      rows.unshift(row)
+      return json(201, row)
+    }
+    // La clave de una fila con varias columnas llega en el orden de la tabla.
+    const index = rows.findIndex((row) => keys.length === id.length && keys.every((name, position) => String(row[name]) === id[position]))
+    if (method === 'DELETE') {
+      if (index >= 0) rows.splice(index, 1)
+      return json(200, { deleted: index >= 0 })
+    }
+    const row = rows[index]
+    if (row && table === 'grados' && 'formas_optativas' in body) change({ kind: 'electivesPerBelt', gradeId: Number(row.id_grado), difference: Number(body.formas_optativas) - Number(row.formas_optativas) })
+    if (row) Object.assign(row, body)
+    // Quien sube de grado deja de estar «listo para examen».
+    const ready = responses['/api/database/students/exam-ready']
+    if (table === 'alumnos' && 'id_grado' in body && Array.isArray(ready?.body)) {
+      ready.body = (ready.body as { id_alumno: unknown }[]).filter((item) => String(item.id_alumno) !== id[0])
+    }
+    return json(200, row ?? body)
+  }
+
+  function editCalendar(kind: string, id: string, body: Record<string, unknown>) {
+    if (kind === 'courses') {
+      const course = (responses['/api/calendar/courses']?.body as Record<string, unknown>[] | undefined ?? []).find((item) => String(item.id_curso) === id)
+      if (course) Object.assign(course, body)
+      for (const event of events) if (String(event.id_curso) === id && body.visibilidad) event.visibilidad = String(body.visibilidad)
+      return json(200, course ?? body)
+    }
+    // De una clase o un horario, en la demo solo se aplica el cambio de instructor.
+    const teacher = (responses['/api/calendar/instructors']?.body as { id_instructor: unknown; nombre: string }[] | undefined ?? []).find((item) => String(item.id_instructor) === String(body.instructorId))
+    if (teacher) {
+      const now = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Madrid' }).format(new Date()).replace(' ', 'T')
+      const rules = (kind === 'recurring-rules' ? responses['/api/calendar/recurring-rules']?.body ?? [] : []) as Record<string, unknown>[]
+      const affected = kind === 'events' ? events.filter((event) => String(event.id_curso_agendado) === id) : events.filter((event) => String(event.id_horario_recurrente) === id && event.fecha_hora > now)
+      for (const item of [...affected, ...rules.filter((rule) => String(rule.id_horario_recurrente) === id)]) Object.assign(item, { id_instructor: teacher.id_instructor, instructor_nombre: teacher.nombre, sin_instructor: false })
+      const missing = responses['/api/database/classes/without-instructor']?.body as { sessions: Record<string, unknown>[]; rules: Record<string, unknown>[] } | undefined
+      if (missing) {
+        const column = kind === 'events' ? 'id_curso_agendado' : 'id_horario_recurrente'
+        missing.sessions = missing.sessions.filter((item) => String(item[column]) !== id)
+        if (kind !== 'events') missing.rules = missing.rules.filter((item) => String(item[column]) !== id)
+      }
+    }
+    return json(200, body)
+  }
+
   async function handle(method: string, url: URL, rawBody: unknown): Promise<Response> {
     const path = url.pathname
     const body = (typeof rawBody === 'string' && rawBody ? JSON.parse(rawBody) : {}) as Record<string, unknown>
 
-    if (path === '/api/auth/login') { await load(demoRole()); writeStorage(sessionKey, '1'); return json(200, me) }
+    if (path === '/api/auth/login') { await load(demoRole()); writeStorage(sessionKey, '1'); window.location.hash = '#/'; return json(200, me) }
     if (path === '/api/auth/logout') { writeStorage(sessionKey, null); return json(200, {}) }
     if (path === '/api/auth/me') return isDemoLoggedIn() ? json(200, me) : json(401, { message: 'Inicie sesión para continuar' })
     if (!isDemoLoggedIn()) return json(401, { message: 'Inicie sesión para continuar' })
@@ -178,40 +257,53 @@ export async function installDemoApi() {
       }
       return json(200, {})
     }
-    // Añadir formas sabidas (admin): pasan a «Ya sabe».
-    const knownForms = /^\/api\/database\/students\/([^/]+)\/known-forms$/u.exec(path)
-    if (knownForms && method === 'POST') {
-      const studentId = knownForms[1]!
-      const formIds = (body.formIds as unknown[] ?? []).map(String)
-      const forms = (responses['/api/database/tables/formas/rows?limit=500']?.body ?? []) as { id_forma: unknown; nombre: string; id_estilo: unknown }[]
-      const styles = (responses['/api/database/tables/estilos/rows?limit=500']?.body ?? []) as { id_estilo: unknown; nombre: string }[]
-      const knownPath = `/api/database/students/${studentId}/known-forms`
-      const known = (responses[knownPath] ??= { status: 200, body: [] }).body as { id_forma: string }[]
-      const added = formIds.filter((id) => !known.some((row) => String(row.id_forma) === id))
-      for (const id of added) {
-        const form = forms.find((row) => String(row.id_forma) === id)
-        known.push({ id_forma: id, fecha_aprendida: String(body.learnedOn), nombre: form?.nombre ?? 'Forma', id_estilo: String(form?.id_estilo ?? ''), estilo: styles.find((row) => String(row.id_estilo) === String(form?.id_estilo))?.nombre ?? '' } as { id_forma: string })
+    const student = /^\/api\/database\/students\/([^/]+)\/(known-forms|exemptions|electives)(?:\/([^/]+))?(\/approve)?$/u.exec(path)
+    if (student) {
+      const [, studentId = '', part, last] = student
+      if (method === 'POST' && part === 'known-forms') {
+        const known = new Set((responses[path]?.body as { id_forma: unknown }[] | undefined ?? []).map((row) => String(row.id_forma)))
+        const formIds = (body.formIds as unknown[] ?? []).map(String)
+        change({ kind: 'known', studentId, forms: formIds.map((id) => formInfo(responses, Number(id))), learnedOn: String(body.learnedOn) })
+        return json(200, { added: formIds.filter((id) => !known.has(id)), alreadyKnown: formIds.filter((id) => known.has(id)) })
       }
-      const learningPath = `/api/database/students/${studentId}/learning-forms`
-      if (Array.isArray(responses[learningPath]?.body)) responses[learningPath]!.body = (responses[learningPath]!.body as { id_forma: unknown }[]).filter((row) => !formIds.includes(String(row.id_forma)))
-      return json(200, { added, alreadyKnown: formIds.filter((id) => !added.includes(id)) })
+      if (method === 'POST' && part === 'exemptions') {
+        change({ kind: 'exempt', studentId, gradeId: Number(body.gradeId), form: formInfo(responses, Number(body.formId)), substitute: body.substituteFormId === null ? null : formInfo(responses, Number(body.substituteFormId)) })
+        return json(200, body)
+      }
+      if (part === 'electives' && last === 'candidates') return json(200, electiveCandidates(responses, studentId, Number(url.searchParams.get('gradeId'))))
+      if (part === 'electives' && method === 'POST') {
+        change(last ? { kind: 'approve', studentId, formId: Number(last) } : { kind: 'elective', studentId, gradeId: Number(body.gradeId), form: formInfo(responses, Number(body.formId)), status: 'APROBADA' })
+        return json(200, body)
+      }
+      if (part === 'electives' && method === 'DELETE') { change({ kind: 'remove', studentId, formId: Number(last) }); return json(200, {}) }
     }
+    // El propio alumno: elegir y pedir una optativa.
+    if (path === '/api/me/electives/candidates' || (path === '/api/me/electives' && method === 'POST')) {
+      const gradeId = Number(url.searchParams.get('gradeId') ?? body.gradeId)
+      const taken = new Set((responses['/api/me/electives']?.body as { electives: { formId: number }[] }[] | undefined ?? []).flatMap((slot) => slot.electives.map((item) => item.formId)))
+      const candidates = (responses[`/api/me/electives/candidates?gradeId=${gradeId}`]?.body as ElectiveCandidate[] | undefined ?? []).filter((item) => !taken.has(item.formId))
+      if (method === 'GET') return json(200, candidates)
+      const form = candidates.find((item) => item.formId === Number(body.formId))
+      if (!form) return json(409, { message: 'Esa forma ya es optativa en otro cinturón de este alumno.' })
+      change({ kind: 'elective', studentId: String((me as { studentId: number }).studentId), gradeId, form: { formId: form.formId, name: form.name, style: form.style }, status: 'PENDIENTE' })
+      return json(201, { gradeId, formId: form.formId, status: 'PENDIENTE' })
+    }
+    if (path === '/api/me/curriculum-notice/acknowledge') { responses['/api/me/curriculum-notice'] = { status: 200, body: { complete: false } }; return json(200, { acknowledged: true }) }
+    if (path === '/api/database/translations/ca' && method === 'PUT') {
+      const changes = (body.changes as { original: string; text: string | null }[]).map((item): [string, string | null] => [item.original, item.text?.trim() || null])
+      for (const [original, text] of changes) translated.set(original, text)
+      translate(changes)
+      return json(200, { saved: changes.length })
+    }
+    // Cambiar una clase, un horario habitual o un curso.
+    const calendarEdit = /^\/api\/calendar\/(events|recurring-rules|courses)\/([^/]+)$/u.exec(path)
+    if (calendarEdit && method === 'PATCH') return editCalendar(calendarEdit[1]!, calendarEdit[2]!, body)
     const progress = /^\/api\/me\/forms\/([^/]+)\/progress$/u.exec(path)
     if (progress) return formProgress(progress[1]!, method, body)
 
-    // Editar una fila (p. ej. datos de un alumno o subirle de grado): se aplica a la copia en memoria.
-    // Quien sube de grado deja de estar «listo para examen».
-    const rowEdit = /^\/api\/database\/tables\/([a-z_]+)\/rows\/([^/]+)$/u.exec(path)
-    if (rowEdit && method === 'PUT') {
-      const rows = responses[`/api/database/tables/${rowEdit[1]}/rows?limit=500`]?.body
-      const row = Array.isArray(rows) ? (rows as Record<string, unknown>[]).find((item) => String(Object.values(item)[0]) === rowEdit[2]) : undefined
-      if (row) Object.assign(row, body)
-      const ready = responses['/api/database/students/exam-ready']
-      if (rowEdit[1] === 'alumnos' && 'id_grado' in body && Array.isArray(ready?.body)) {
-        ready.body = (ready.body as { id_alumno: unknown }[]).filter((item) => String(item.id_alumno) !== rowEdit[2])
-      }
-      return json(200, row ?? body)
-    }
+    // Crear, editar o borrar una fila (alumnos, formas de un grado…): se aplica a la copia en memoria.
+    const rowEdit = /^\/api\/database\/tables\/([a-z_]+)\/rows(?:\/([^/]+))?$/u.exec(path)
+    if (rowEdit && method !== 'GET') return editRow(rowEdit[1]!, rowEdit[2] ? decodeURIComponent(rowEdit[2]).split(',') : null, method, body)
 
     if (method === 'GET') {
       const entry = responses[`${path}${url.search}`] ?? responses[path] ?? responses[`${path}?limit=500`]

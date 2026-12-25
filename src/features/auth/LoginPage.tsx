@@ -58,7 +58,7 @@ export function LoginPage() {
           </button>
         </form>
         <InstallPrompt className="mt-5" />
-        {!demo && (forgotPasswordFormUrl || newAccountFormUrl) ? (
+        {forgotPasswordFormUrl || newAccountFormUrl ? (
           <nav className="mt-6 grid gap-2 text-center text-sm" aria-label="Ayuda con la cuenta">
             {forgotPasswordFormUrl ? <a className="font-bold text-red underline-offset-4 hover:underline" href={forgotPasswordFormUrl} target="_blank" rel="noreferrer">¿Has olvidado la contraseña?</a> : null}
             {newAccountFormUrl ? <a className="text-muted underline-offset-4 hover:underline" href={newAccountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a> : null}
