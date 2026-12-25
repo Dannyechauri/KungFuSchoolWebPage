@@ -2,7 +2,7 @@
 
 Demo estática de la app web, **con datos inventados** y sin servidor: https://manday13.github.io/wushu-demo/
 
-- En la entrada, elige un perfil y entra: «Alumna wushu», «Alumno no wushu», «Instructor» o «Admin». El correo y la contraseña ya están puestos; vale cualquiera.
+- En la entrada, elige un perfil en el desplegable y entra: «Alumna wushu», «Alumno no wushu», «Instructor» o «Admin». El correo y la contraseña ya están puestos; vale cualquiera.
 - Para cambiar de perfil, cierra sesión (Ajustes, la rueda de arriba) y elige otro.
 - Se puede tocar todo. Al recargar la página, o al cambiar de idioma, vuelve a empezar.
 - Las fechas de las clases se mueven solas para que siempre haya clases esta semana.
