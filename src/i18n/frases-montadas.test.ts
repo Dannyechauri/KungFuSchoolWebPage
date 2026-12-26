@@ -76,7 +76,7 @@ const samples = [
   '¡Listo para el examen de Cinturón Azul!',
   'Aprendida el 24 des. 2026',
   'Alumno desde setembre del 2024',
-  'Añadir optativa de Cinturón Amarillo',
+  'Elegir optativa de Cinturón Amarillo',
   'Pedida el 14/12/2026',
   'Marc Soler está de baja.',
   '¡Ascenso registrado! Marc Soler ya es Cinturón naranja.',

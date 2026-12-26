@@ -61,6 +61,10 @@ describe('demo', () => {
     await enter('ADMIN')
     await call(`/api/database/students/${studentId}/known-forms/${elective.id}`, 'DELETE')
     expect((await call<{ id_forma: string }[]>(`/api/database/students/${studentId}/known-forms`)).some((row) => Number(row.id_forma) === elective.id)).toBe(false)
+    // Una suelta entra con el cinturón que le toca por su estilo, como en el servidor.
+    const [mandatory] = (await call<{ id_forma: string; id_grado: string; es_opcional: boolean }[]>('/api/database/tables/grado_forma/rows?limit=500')).filter((row) => row.id_grado === '8' && !row.es_opcional)
+    await call(`/api/database/students/${studentId}/known-forms`, 'POST', { formIds: [mandatory!.id_forma], learnedOn: '2026-12-26' })
+    expect((await call<{ id_forma: string; cinturon_id: string; cinturon_tipo: string }[]>(`/api/database/students/${studentId}/known-forms`)).find((row) => row.id_forma === mandatory!.id_forma)).toMatchObject({ cinturon_id: '8', cinturon_tipo: 'obligatoria' })
     await enter('USER')
     expect((await known()).some((form) => form.id === elective.id)).toBe(false)
     expect(gaps(await call<ElectiveSlot[]>('/api/me/electives')).length).toBeGreaterThanOrEqual(free)

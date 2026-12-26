@@ -581,7 +581,7 @@ export function ProfilePage() {
                 <ol className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm">
                   {forms.map((form) => (
                     <li key={form.id} className="flex items-center gap-3 py-2">
-                      <BeltMark color={form.belt?.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                      <BeltMark color={form.belt?.beltColor} className={`size-3 shrink-0 ring-1 ring-ink/15 ${form.belt ? '' : 'invisible'}`} />
                       <span className="min-w-0 flex-1">
                         <FormName
                           name={form.name}

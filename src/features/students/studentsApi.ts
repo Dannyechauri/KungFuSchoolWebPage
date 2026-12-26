@@ -128,7 +128,7 @@ export function addKnownForms(studentId: string, formIds: string[], learnedOn: s
 
 /** Quita una forma que consta como sabida por error; si era la optativa de un cinturón superado, libera su hueco. Solo admin. */
 export const removeKnownForm = (studentId: string, formId: string) =>
-  apiRequest(`/api/database/students/${encodeURIComponent(studentId)}/known-forms/${encodeURIComponent(formId)}`, { method: 'DELETE' })
+  apiRequest<{ freedGradeId: number | null }>(`/api/database/students/${encodeURIComponent(studentId)}/known-forms/${encodeURIComponent(formId)}`, { method: 'DELETE' })
 
 export const key = (value: string | number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 

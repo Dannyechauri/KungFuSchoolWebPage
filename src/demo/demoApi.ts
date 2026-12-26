@@ -9,7 +9,7 @@
 //   optativas y las traducciones se mantiene al cambiar de perfil. El resto se acepta pero no se guarda.
 
 import type { SchoolText } from '../features/management/translationsApi'
-import type { ElectiveCandidate } from '../features/students/electivesApi'
+import type { ElectiveCandidate, ElectiveSlot } from '../features/students/electivesApi'
 import { applyStudentChange, electiveCandidates, formInfo, tableRows, type Entry, type StudentChange } from './studentChanges'
 
 export type DemoRole = 'USER' | 'NOWUSHU' | 'INSTRUCTOR' | 'ADMIN'
@@ -266,7 +266,12 @@ export async function installDemoApi() {
         change({ kind: 'known', studentId, forms: formIds.map((id) => formInfo(responses, Number(id))), learnedOn: String(body.learnedOn) })
         return json(200, { added: formIds.filter((id) => !known.has(id)), alreadyKnown: formIds.filter((id) => known.has(id)) })
       }
-      if (method === 'DELETE' && part === 'known-forms') { change({ kind: 'forget', studentId, formId: Number(last) }); return json(200, { formId: Number(last), removed: true }) }
+      if (method === 'DELETE' && part === 'known-forms') {
+        const slots = (responses[`/api/database/students/${studentId}/electives`]?.body ?? []) as ElectiveSlot[]
+        const freed = slots.find((slot) => !slot.current && slot.electives.some((item) => item.formId === Number(last)))
+        change({ kind: 'forget', studentId, formId: Number(last) })
+        return json(200, { formId: Number(last), removed: true, freedGradeId: freed?.gradeId ?? null })
+      }
       if (method === 'POST' && part === 'exemptions') {
         change({ kind: 'exempt', studentId, gradeId: Number(body.gradeId), form: formInfo(responses, Number(body.formId)), substitute: body.substituteFormId === null ? null : formInfo(responses, Number(body.substituteFormId)) })
         return json(200, body)

@@ -66,6 +66,7 @@ function mockApi() {
     if (url === '/api/database/students/10/known-forms') {
       return json(knownForms)
     }
+    if (url.startsWith('/api/database/students/10/known-forms/')) return json({ removed: true, freedGradeId: url.endsWith('/303') ? 9 : null })
     if (url === '/api/database/students/10/learning-forms') return json([{ id_forma: '101', porcentaje: 100, fecha_actualizacion: '2026-12-01' }])
     if (url.endsWith('/comments')) return json([])
     return json([])
@@ -146,9 +147,11 @@ describe('Alumnos y Gestión', () => {
     await user.click(await screen.findByRole('button', { name: '+ Añadir formas sabidas' }))
     const dialog = screen.getByRole('dialog', { name: 'Añadir formas sabidas' })
     expect(within(dialog).getByRole('button', { name: 'Hung Gar · su estilo' }).getAttribute('aria-pressed')).toBe('true')
-    // La que ya sabe, marcada y desactivada; las de su grado, señaladas.
+    // La que ya sabe, marcada y desactivada; cada una con su cinturón, como en el currículum.
     expect((within(dialog).getByRole('checkbox', { name: /Mui Fah/u }) as HTMLInputElement).disabled).toBe(true)
-    expect(within(dialog).getByText('de su grado')).toBeTruthy()
+    expect(within(dialog).getByRole('checkbox', { name: /^Fu Pao\s*Cinturón amarillo · obligatoria$/u })).toBeTruthy()
+    // No le falta ninguna optativa: sin aviso.
+    expect(within(dialog).queryByRole('button', { name: 'Ver cuáles' })).toBeNull()
     expect(within(dialog).queryByText('Lanza')).toBeNull()
 
     await user.click(within(dialog).getByRole('button', { name: 'Todos' }))
@@ -342,6 +345,8 @@ describe('Alumnos y Gestión', () => {
       { gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [{ formId: 303, name: 'Optativa', style: 'Hung Gar', status: 'APROBADA', known: true, requestedOn: '2026-12-01', reviewedOn: '2026-12-01' }] },
       { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 0, electives: [] },
     ]
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
     try {
       const calls = mockApi()
       const user = userEvent.setup()
@@ -368,6 +373,23 @@ describe('Alumnos y Gestión', () => {
       await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
       await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Suelta ya no está en el currículum de Marc Soler.'))
       expect(calls.find((call) => call.init?.method === 'DELETE')!.url).toBe('/api/database/students/10/known-forms/301')
+      // Solo sube a las optativas que faltan cuando ha quedado un hueco.
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: 'Ver descripción de Optativa', hidden: true }))
+      await user.click(screen.getByRole('button', { name: 'Quitar del currículum' }))
+      await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+      cleanup()
+
+      // Con un hueco, el selector de formas sabidas avisa de que se elige aparte y lleva hasta él.
+      electiveSlots = [{ gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [] }]
+      mockApi()
+      renderAt(admin, '/gestion/alumnos/10')
+      expect(await screen.findByRole('button', { name: 'Elegir optativa de Cinturón blanco' })).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: '+ Añadir formas sabidas', hidden: true }))
+      await user.click(screen.getByRole('button', { name: 'Ver cuáles' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
       cleanup()
 
       mockApi()
@@ -377,6 +399,7 @@ describe('Alumnos y Gestión', () => {
       expect(screen.queryByRole('button', { name: /^Quitar/u })).toBeNull()
     } finally {
       knownForms = defaultKnownForms
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
     }
   })
 

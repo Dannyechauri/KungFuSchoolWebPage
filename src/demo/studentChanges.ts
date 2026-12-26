@@ -5,7 +5,9 @@ import type { ElectiveSlot, PendingElectiveRequest } from '../features/students/
 
 export type Entry = { status: number; body: unknown }
 export type Responses = Record<string, Entry>
-type FormInfo = { formId: number; name: string; style: string }
+type Belt = { id: number; name: string; order: number; beltColor: string; kind: 'obligatoria' | 'optativa' | 'opcional' }
+/** Con el cinturón de su estilo donde es obligatoria u opcional, si lo hay. */
+type FormInfo = { formId: number; name: string; style: string; belt?: Belt | null }
 export type StudentChange =
   | { kind: 'elective'; studentId: string; gradeId: number; form: FormInfo; status: 'PENDIENTE' | 'APROBADA' }
   | { kind: 'approve'; studentId: string; formId: number }
@@ -44,7 +46,15 @@ function slotLists(responses: Responses, studentId: string) {
 export function formInfo(responses: Responses, formId: number): FormInfo {
   const form = tableRows(responses, 'formas').find((row) => same(row.id_forma, formId))
   const style = tableRows(responses, 'estilos').find((row) => same(row.id_estilo, form?.id_estilo))
-  return { formId, name: String(form?.nombre ?? 'Forma'), style: String(style?.nombre ?? '') }
+  const grades = tableRows(responses, 'grados')
+  const [belt] = tableRows(responses, 'grado_forma').filter((row) => same(row.id_forma, formId))
+    .map((row) => ({ optional: Boolean(row.es_opcional), grade: grades.find((grade) => same(grade.id_grado, row.id_grado)) }))
+    .filter(({ grade }) => grade && same(grade.id_estilo, form?.id_estilo))
+    .sort((a, b) => Number(a.optional) - Number(b.optional) || Number(a.grade!.orden_grado) - Number(b.grade!.orden_grado))
+  return {
+    formId, name: String(form?.nombre ?? 'Forma'), style: String(style?.nombre ?? ''),
+    belt: belt ? { id: Number(belt.grade!.id_grado), name: String(belt.grade!.nombre), order: Number(belt.grade!.orden_grado), beltColor: String(belt.grade!.color_cinturon), kind: belt.optional ? 'opcional' : 'obligatoria' } : null,
+  }
 }
 
 /** Formas que se pueden elegir para un cinturón: ni obligatorias en su estilo ni ya optativas del alumno. */
@@ -61,20 +71,21 @@ export function electiveCandidates(responses: Responses, studentId: string, grad
 }
 
 function learn(responses: Responses, studentId: string, form: FormInfo, learnedOn: string, slot?: ElectiveSlot) {
+  const belt: Belt | null = slot ? { id: slot.gradeId, name: slot.name, order: slot.order, beltColor: slot.beltColor, kind: 'optativa' } : form.belt ?? null
   const known = responses[`/api/database/students/${studentId}/known-forms`]
   if (Array.isArray(known?.body) && !known.body.some((row: Row) => same(row.id_forma, form.formId))) {
     known.body.push({
       id_alumno: studentId, id_forma: String(form.formId), fecha_aprendida: learnedOn, nombre: form.name, estilo: form.style,
       id_estilo: tableRows(responses, 'formas').find((row) => same(row.id_forma, form.formId))?.id_estilo,
       descripcion: tableRows(responses, 'formas').find((row) => same(row.id_forma, form.formId))?.descripcion ?? null,
-      cinturon_id: slot ? String(slot.gradeId) : null, cinturon_nombre: slot?.name ?? null, cinturon_orden: slot?.order ?? null, cinturon_color: slot?.beltColor ?? null, cinturon_tipo: slot ? 'optativa' : null,
+      cinturon_id: belt ? String(belt.id) : null, cinturon_nombre: belt?.name ?? null, cinturon_orden: belt?.order ?? null, cinturon_color: belt?.beltColor ?? null, cinturon_tipo: belt?.kind ?? null,
     })
   }
   const learning = responses[`/api/database/students/${studentId}/learning-forms`]
   if (Array.isArray(learning?.body)) learning.body = learning.body.filter((row: Row) => !same(row.id_forma, form.formId))
   const profile = profileOf(responses, studentId)
   if (profile && !profile.knownForms.some((row) => row.id === form.formId)) {
-    profile.knownForms.push({ id: form.formId, name: form.name, description: null, style: form.style, learnedOn, belt: slot ? { id: slot.gradeId, name: slot.name, order: slot.order, beltColor: slot.beltColor, kind: 'optativa' } : null })
+    profile.knownForms.push({ id: form.formId, name: form.name, description: null, style: form.style, learnedOn, belt })
   }
   for (const row of profile?.gradeForms ?? []) if (row.id === form.formId) Object.assign(row, { known: true, learning: null })
 }
@@ -92,7 +103,7 @@ function addElective(responses: Responses, studentId: string, gradeId: number, f
   for (const slots of slotLists(responses, studentId)) {
     const slot = slots.find((item) => item.gradeId === gradeId)
     if (!slot || slot.electives.some((item) => item.formId === form.formId)) continue
-    slot.electives.push({ ...form, status, known: false, requestedOn: today(), reviewedOn: status === 'APROBADA' ? today() : null })
+    slot.electives.push({ formId: form.formId, name: form.name, style: form.style, status, known: false, requestedOn: today(), reviewedOn: status === 'APROBADA' ? today() : null })
   }
   if (status === 'APROBADA') accepted(responses, studentId, form.formId)
 }

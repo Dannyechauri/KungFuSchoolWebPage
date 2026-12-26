@@ -1,5 +1,5 @@
 import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { apiRequest } from '../../api/client'
 import { BackLink } from '../../components/BackLink'
@@ -60,6 +60,7 @@ type KnownForm = {
   cinturon_color?: string | null
   cinturon_tipo?: 'obligatoria' | 'optativa' | 'opcional' | null
 }
+type FormBelt = { name: string; order: number; kind: 'obligatoria' | 'optativa' | 'opcional' }
 type LearningForm = { id_forma: string; porcentaje: number; fecha_actualizacion: string }
 type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
 
@@ -87,15 +88,39 @@ function Fold({ title, meta, children, open = false }: { title: string; meta?: s
 }
 
 /**
- * Selector de formas agrupado por estilo (petición del equipo): buscador, el estilo del alumno
- * primero, las de su grado marcadas, las sabidas en gris y varias a la vez con una fecha.
+ * El cinturón de cada forma, con la misma regla que el currículum: el de la optativa si lo es de este
+ * alumno; si no, el más bajo de su estilo donde es obligatoria o, si no lo es en ninguno, opcional.
  */
-function FormsPicker({ forms, styles, studentStyleId, gradeFormIds, knownIds, onClose, onSave }: {
+function formBelts(data: { grades: GradeRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] } | null, slots: ElectiveSlot[]) {
+  const belts = new Map<string, FormBelt>()
+  const styleOf = new Map((data?.forms ?? []).map((form) => [key(form.id_forma), key(form.id_estilo)]))
+  const gradeById = new Map((data?.grades ?? []).map((grade) => [key(grade.id_grado), grade]))
+  const rank = { optativa: 0, obligatoria: 1, opcional: 2 }
+  const consider = (formId: string, belt: FormBelt) => {
+    const best = belts.get(formId)
+    if (!best || rank[belt.kind] < rank[best.kind] || (belt.kind === best.kind && belt.order < best.order)) belts.set(formId, belt)
+  }
+  for (const row of data?.gradeForms ?? []) {
+    const grade = gradeById.get(key(row.id_grado))
+    if (grade && key(grade.id_estilo) === styleOf.get(key(row.id_forma))) consider(key(row.id_forma), { name: grade.nombre, order: grade.orden_grado ?? 0, kind: row.es_opcional ? 'opcional' : 'obligatoria' })
+  }
+  for (const slot of slots) for (const elective of slot.electives) if (elective.status === 'APROBADA') consider(String(elective.formId), { name: slot.name, order: slot.order, kind: 'optativa' })
+  return (formId: string) => belts.get(formId)
+}
+
+/**
+ * Selector de formas agrupado por estilo (petición del equipo): buscador, el estilo del alumno
+ * primero, cada una con su cinturón, las sabidas en gris y varias a la vez con una fecha. No sirve
+ * para cubrir las optativas que faltan: si hay alguna, lo dice y lleva a donde se eligen.
+ */
+function FormsPicker({ forms, styles, studentStyleId, beltOf, knownIds, onShowGaps, onClose, onSave }: {
   forms: FormRow[]
   styles: StyleRow[]
   studentStyleId: string
-  gradeFormIds: Set<string>
+  beltOf: (formId: string) => FormBelt | undefined
   knownIds: Set<string>
+  /** Solo si le faltan optativas de cinturones anteriores. */
+  onShowGaps?: () => void
   onClose: () => void
   onSave: (formIds: string[], learnedOn: string) => Promise<void>
 }) {
@@ -141,6 +166,11 @@ function FormsPicker({ forms, styles, studentStyleId, gradeFormIds, knownIds, on
             <h2 id="forms-picker-title" className="m-0 text-xl font-bold text-ink">Añadir formas sabidas</h2>
             <button className="grid size-9 place-items-center rounded-full border border-line text-lg font-bold text-red-dark" type="button" onClick={onClose} aria-label="Cerrar">×</button>
           </div>
+          {onShowGaps ? (
+            <p className="m-0 text-sm text-muted">
+              Las optativas que le faltan de cinturones anteriores se eligen aparte. <button className="font-bold text-red-dark underline" type="button" onClick={onShowGaps}>Ver cuáles</button>
+            </p>
+          ) : null}
           <input className="min-h-11 rounded-soft border border-line bg-white px-3 text-base text-ink" type="search" placeholder="Buscar forma" aria-label="Buscar forma" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Estilo">
             {[{ id: null as string | null, label: 'Todos' }, ...styleOptions.map((option) => ({ id: option.id as string | null, label: `${styleName.get(option.id) ?? 'Sin estilo'}${option.id === studentStyleId ? ' · su estilo' : ''}` }))].map((option) => (
@@ -162,15 +192,19 @@ function FormsPicker({ forms, styles, studentStyleId, gradeFormIds, knownIds, on
                 </button>
                 {open ? (
                   <ul className="m-0 list-none p-0 pb-2">
-                    {[...items].sort((a, b) => Number(gradeFormIds.has(key(b.id_forma))) - Number(gradeFormIds.has(key(a.id_forma))) || a.nombre.localeCompare(b.nombre, 'es')).map((form) => {
+                    {[...items].sort((a, b) => (beltOf(key(a.id_forma))?.order ?? Infinity) - (beltOf(key(b.id_forma))?.order ?? Infinity) || a.nombre.localeCompare(b.nombre, 'es')).map((form) => {
                       const formId = key(form.id_forma)
                       const known = knownIds.has(formId)
+                      const belt = beltOf(formId)
                       return (
                         <li key={formId}>
                           <label className={`flex min-h-10 items-center gap-3 text-sm ${known ? 'text-muted' : 'text-ink'}`}>
                             <input className="size-4.5 accent-red" type="checkbox" disabled={known} checked={known || selected.has(formId)} onChange={() => toggle(formId)} />
-                            <span className="min-w-0 flex-1">{form.nombre}</span>
-                            <small className="shrink-0 text-xs text-muted">{known ? 'ya la sabe' : gradeFormIds.has(formId) ? 'de su grado' : ''}</small>
+                            <span className="min-w-0 flex-1 py-1">
+                              {form.nombre}
+                              {belt ? <small className="block text-xs text-muted">{belt.name} · {belt.kind}</small> : null}
+                            </span>
+                            {known ? <small className="shrink-0 text-xs text-muted">ya la sabe</small> : null}
                           </label>
                         </li>
                       )
@@ -331,7 +365,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const knownIds = new Set(known.map((form) => key(form.id_forma)))
   const learningById = new Map(learning.map((form) => [key(form.id_forma), form]))
   const gradeFormRows = (data?.gradeForms ?? []).filter((row) => key(row.id_grado) === key(student?.id_grado))
-  const gradeFormIds = new Set(gradeFormRows.map((row) => key(row.id_forma)))
+  const beltOf = useMemo(() => formBelts(data, slots), [data, slots])
   const formById = new Map((data?.forms ?? []).map((form) => [key(form.id_forma), form]))
   const current = currentSlot(slots)
   const exemptedIds = new Set((current?.exemptions ?? []).map((item) => String(item.formId)))
@@ -355,6 +389,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     && currentElectives.length >= currentRequired
     && currentElectives.every((elective) => done(String(elective.formId)))
   const [confirmPromotion, setConfirmPromotion] = useState(false)
+  const pageRef = useRef<HTMLElement>(null)
 
   async function promote() {
     if (!nextGrade || !student) return
@@ -386,18 +421,27 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
     }
   }
 
+  /** Sube hasta donde están el aviso y las optativas que faltan. */
+  function showTop() {
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    pageRef.current?.scrollIntoView?.({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
+  }
+
   async function electiveAction(busyKey: string, action: () => Promise<unknown>, message: string) {
     setBusyForm(busyKey)
     setNotice(null)
     setError(null)
     try {
-      await action()
+      const result = await action()
       setConfirming(null)
       setNotice(message)
       notifyNoticesChanged()
       setVersion((value) => value + 1)
+      // Ha quedado un hueco en un cinturón superado: se elige otra arriba, no en el currículum.
+      if ((result as { freedGradeId?: number | null } | null)?.freedGradeId) showTop()
     } catch (actionError) {
       setError(calendarErrorMessage(actionError))
+      showTop()
     } finally {
       setBusyForm(null)
     }
@@ -471,7 +515,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
   const knownGroups = groupByStyle(known, (form) => form.estilo, styleById.get(studentStyleId))
 
   return (
-    <section className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${embedded ? '' : 'mx-auto max-w-2xl pb-20 lg:mx-0 lg:pb-0'}`}>
+    <section ref={pageRef} className={`grid scroll-mt-4 grid-cols-[minmax(0,1fr)] gap-4 ${embedded ? '' : 'mx-auto max-w-2xl pb-20 lg:mx-0 lg:pb-0'}`}>
       {backButton}
 
       <PanelCard className="flex items-center gap-4 p-4">
@@ -522,7 +566,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                     <span className="text-xs font-bold text-muted">{slot.electives.length} de {slot.required} {slot.required === 1 ? 'indicada' : 'indicadas'}</span>
                   </span>
                   {freeSlots(slot) > 0 && isAdmin && management ? (
-                    <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Añadir optativa de ${slot.name}`} onClick={() => { setNotice(null); setElectivePicker(slot) }}>+ Añadir</button>
+                    <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Elegir optativa de ${slot.name}`} onClick={() => { setNotice(null); setElectivePicker(slot) }}>+ Elegir optativa</button>
                   ) : null}
                 </div>
                 <ExemptionNote slot={slot} />
@@ -638,7 +682,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
                   return (
                     <li key={key(form.id_forma)} className="flex items-center justify-between gap-3 py-1 lg:justify-start lg:gap-6">
                       <span className="flex min-w-0 items-center gap-2 lg:w-96">
-                        <BeltMark color={form.cinturon_color} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                        <BeltMark color={form.cinturon_color} className={`size-3 shrink-0 ring-1 ring-ink/15 ${form.cinturon_nombre ? '' : 'invisible'}`} />
                         <FormName
                           name={form.nombre}
                           onOpen={() => setShownForm({
@@ -714,8 +758,9 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           forms={data.forms}
           styles={data.styles}
           studentStyleId={studentStyleId}
-          gradeFormIds={gradeFormIds}
+          beltOf={beltOf}
           knownIds={knownIds}
+          onShowGaps={management && pastSlots.some((slot) => freeSlots(slot) > 0) ? () => { setPickerOpen(false); showTop() } : undefined}
           onClose={() => setPickerOpen(false)}
           onSave={async (formIds, learnedOn) => {
             const result = await addKnownForms(studentId, formIds, learnedOn)
