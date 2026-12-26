@@ -50,6 +50,10 @@ describe('demo', () => {
     expect(substitute.known).toBe(true)
     await call(`/api/database/students/${id}/exemptions`, 'POST', { gradeId: slot.gradeId, formId: Number(missing[0]!.id_forma), substituteFormId: substitute.formId })
     expect(await ready()).toBe(true)
+    // Con los mismos datos que envía el servidor: la ficha pinta lo que llega.
+    const exempted = (await call<ElectiveSlot[]>(`/api/database/students/${id}/electives`)).find((item) => item.current)!
+    expect(Object.keys(exempted.exemptions![0]!)).toEqual(['formId', 'name', 'style'])
+    expect(exempted.electives.every((item) => !('belt' in item))).toBe(true)
   })
 
   it('una forma añadida por error se puede quitar del currículum', async () => {

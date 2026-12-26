@@ -66,7 +66,7 @@ export function electiveCandidates(responses: Responses, studentId: string, grad
   for (const slot of slotLists(responses, studentId)[0]!) for (const elective of slot.electives) taken.add(String(elective.formId))
   const known = new Set(listAt(responses, `/api/database/students/${studentId}/known-forms`).map((row) => String(row.id_forma)))
   return tableRows(responses, 'formas').filter((row) => !taken.has(String(row.id_forma)))
-    .map((row) => ({ ...formInfo(responses, Number(row.id_forma)), known: known.has(String(row.id_forma)) }))
+    .map((row) => ({ ...formInfo(responses, Number(row.id_forma)), belt: undefined, known: known.has(String(row.id_forma)) }))
     .sort((a, b) => Number(b.known) - Number(a.known) || a.style.localeCompare(b.style, 'es') || a.name.localeCompare(b.name, 'es'))
 }
 
@@ -191,7 +191,7 @@ export function applyStudentChange(responses: Responses, change: StudentChange) 
     for (const slots of slotLists(responses, studentId)) {
       const slot = slots.find((item) => item.gradeId === change.gradeId)
       if (!slot || slot.exemptions?.some((item) => item.formId === change.form.formId)) continue
-      slot.exemptions = [...(slot.exemptions ?? []), change.form]
+      slot.exemptions = [...(slot.exemptions ?? []), { formId: change.form.formId, name: change.form.name, style: change.form.style }]
       slot.required += 1
     }
     forget(responses, studentId, change.form.formId)
