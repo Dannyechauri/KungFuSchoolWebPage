@@ -115,6 +115,28 @@ describe('ProfilePage', () => {
     expect(document.body.textContent).not.toMatch(/wushu/iu)
   })
 
+  it('a quien practica wushu sin cinturón no le enseña nada de cinturones; su currículum, solo si ya sabe formas', async () => {
+    const show = (knownForms: unknown[]) => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url.endsWith('/api/me/promotions') || url.endsWith('/api/me/electives')) return new Response(JSON.stringify([]), { status: 200 })
+        const base = profile(null)
+        return new Response(JSON.stringify({ ...base, student: { ...base.student, wushu: true, mainStyle: { id: 8, name: 'Tai Chi Yang' } }, grade: null, gradeForms: [], knownForms }), { status: 200 })
+      }))
+      return render(<ProfilePage />)
+    }
+    const view = show([])
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    expect(screen.getAllByText('Tai Chi Yang').length).toBeGreaterThan(0)
+    expect(screen.getByText('MS')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Mis datos' })).toBeTruthy()
+    for (const text of ['Sin grado asignado', 'Lo que estás aprendiendo', 'Mi currículum marcial']) expect(screen.queryByText(text)).toBeNull()
+    view.unmount()
+
+    show(profile(null).knownForms)
+    expect(await screen.findByRole('heading', { name: 'Mi currículum marcial' })).toBeTruthy()
+    expect(screen.queryByText('Lo que estás aprendiendo')).toBeNull()
+  })
+
   it('con optativas: tres bloques en el grado y, en cinturones anteriores, pide la que hizo y queda pendiente', async () => {
     const calls: { url: string; init?: RequestInit }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {

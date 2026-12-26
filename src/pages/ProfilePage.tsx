@@ -5,6 +5,7 @@ import { getMyExam } from '../features/students/studentsApi'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
 import { BeltMark } from '../features/students/BeltMark'
+import { PersonMark } from '../features/students/PersonMark'
 import { groupByStyle } from '../features/students/groupByStyle'
 import { ElectivePicker } from '../features/students/ElectivePicker'
 import { ExemptedForms, ExemptionNote } from '../features/students/Exemptions'
@@ -49,10 +50,6 @@ type Profile = {
   }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
-}
-
-function initials(name: string) {
-  return name.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('es') ?? '').join('')
 }
 
 type GradeForm = {
@@ -373,8 +370,10 @@ export function ProfilePage() {
   if (!profile) return <Loading className="text-muted">Cargando tu ficha…</Loading>
 
   const { student, grade, gradeForms, instructor } = profile
-  // El currículum marcial (cinturón y formas) es solo para usuarios wushu; el resto ve sus datos.
+  // Lo de los cinturones, solo a quien tiene uno: hay quien practica wushu sin ellos (taichí, por ejemplo).
+  // El currículum, además, a quien ya tenga formas sabidas. El resto ve sus datos.
   const wushu = student.wushu !== false
+  const hasBelt = wushu && grade !== null
   const requiredGradeForms = gradeForms.filter((form) => !form.optional)
   // Cuentan las sabidas y las que están al 100 %, igual que para «listo para el examen».
   const knownRequired = requiredGradeForms.filter((form) => form.known || form.learning?.percent === 100).length
@@ -402,7 +401,7 @@ export function ProfilePage() {
         <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
         <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
         <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
-        {wushu ? <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} /> : null}
+        {hasBelt || (wushu && student.mainStyle) ? <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} /> : null}
         {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
         {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
         {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
@@ -456,15 +455,12 @@ export function ProfilePage() {
 
       {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
       <PanelCard className="flex items-center gap-4 p-4">
-        {!wushu ? (
-          // Sin currículum marcial: un círculo claro con las iniciales, para que no parezca un cinturón.
-          <span className="grid size-14 shrink-0 place-items-center rounded-full border-4 border-line bg-white text-lg font-bold text-muted" aria-hidden="true">{initials(student.name)}</span>
-        ) : grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        <PersonMark name={student.name} belt={hasBelt ? { color: grade?.beltColor } : null} />
         <div className="min-w-0 flex-1">
           <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
-          {wushu ? (
+          {hasBelt || (wushu && student.mainStyle) ? (
             <p className="m-0 mt-0.5 font-semibold text-red-dark">
-              {grade ? grade.name : 'Sin grado asignado'}{grade?.style ? ` · ${grade.style.name}` : ''}
+              {hasBelt ? <>{grade?.name}{grade?.style ? ` · ${grade.style.name}` : ''}</> : student.mainStyle?.name}
             </p>
           ) : null}
           <p className="m-0 mt-0.5 text-sm text-muted">
@@ -481,7 +477,7 @@ export function ProfilePage() {
         </section>
       ) : null}
 
-      {!wushu ? (
+      {!hasBelt ? (
         <PanelCard className="mt-4 p-4">
           <h2 className="m-0 mb-3 text-lg font-bold text-ink">Mis datos</h2>
           {personalData}
@@ -490,7 +486,7 @@ export function ProfilePage() {
 
       {/* 2. Pendiente: optativas de cinturones anteriores por indicar. Es provisional (para quien entra
           con un cinturón alto) y solo aparece mientras falte algo según el esquema de su estilo. */}
-      {wushu && incompleteSlots.length ? (
+      {hasBelt && incompleteSlots.length ? (
         <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-electives-title">
           <h2 id="pending-electives-title" className="m-0 text-base font-bold text-ink">{missing === 1 ? 'Te falta 1 optativa por indicar' : missing ? `Te faltan ${missing} optativas por indicar` : 'La escuela está revisando tus optativas'}</h2>
           <p className="m-0 text-sm text-muted">Para completar tu currículum marcial, indica qué optativas hiciste en cada cinturón anterior. La escuela lo revisará.</p>
@@ -524,7 +520,7 @@ export function ProfilePage() {
       ) : null}
 
       {/* Último aviso cuando la escuela ha aceptado todo: se ve una vez y desaparece con «Entendido». */}
-      {wushu && !incompleteSlots.length && curriculumComplete ? (
+      {hasBelt && !incompleteSlots.length && curriculumComplete ? (
         <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="curriculum-complete-title">
           <h2 id="curriculum-complete-title" className="m-0 text-base font-bold text-ink">¡Tu currículum marcial está completo!</h2>
           <p className="m-0 text-sm text-muted">La escuela ha aceptado todas tus optativas de cinturones anteriores. Las tienes en «Mi currículum marcial».</p>
@@ -533,7 +529,7 @@ export function ProfilePage() {
       ) : null}
 
       {/* 3. Lo que estás aprendiendo ahora, a la vista, con tu avance. */}
-      {wushu ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
+      {hasBelt ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-lg font-bold text-ink">Lo que estás aprendiendo</h2>
           {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
@@ -568,7 +564,7 @@ export function ProfilePage() {
 
       {/* 4. Mi currículum marcial: todo lo que sabes, por estilos (el tuyo primero), en el orden en que
           lo aprendiste y con el cinturón de cada forma. */}
-      {wushu ? (
+      {hasBelt || (wushu && profile.knownForms.length) ? (
         <PanelCard className="mt-4 p-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="m-0 text-lg font-bold text-ink">Mi currículum marcial</h2>
@@ -607,7 +603,7 @@ export function ProfilePage() {
         </PanelCard>
       ) : null}
 
-      {wushu ? (
+      {hasBelt ? (
         <PanelCard className="mt-4 px-4">
           <Fold title="Mis datos">
             {personalData}

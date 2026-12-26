@@ -7,7 +7,9 @@ import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { StudentDataSheet } from '../management/StudentDataSheet'
+import { beltAndStyle } from './belt'
 import { BeltMark } from './BeltMark'
+import { PersonMark } from './PersonMark'
 import {
   addKnownForms,
   removeKnownForm,
@@ -77,7 +79,7 @@ function formatDay(value: string | null | undefined) {
 
 function Fold({ title, meta, children, open = false }: { title: string; meta?: string; children: ReactNode; open?: boolean }) {
   return (
-    <details className="group border-t border-line" open={open}>
+    <details className="group border-t border-line first:border-t-0" open={open}>
       <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold text-ink">
         <span>{title}</span>
         <span className="flex items-center gap-2 text-sm text-muted">{meta}<span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span></span>
@@ -519,10 +521,10 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
       {backButton}
 
       <PanelCard className="flex items-center gap-4 p-4">
-        {grade ? <BeltMark color={grade.color_cinturon} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        <PersonMark name={student.nombre} belt={grade ? { color: grade.color_cinturon } : null} />
         <div className="min-w-0 flex-1">
           <h1 className="m-0 break-words text-xl font-bold text-ink">{student.nombre}</h1>
-          <p className="m-0 mt-0.5 font-semibold text-red-dark">{grade ? grade.nombre : 'Sin grado asignado'}{styleById.get(studentStyleId) ? ` · ${styleById.get(studentStyleId)}` : ''}</p>
+          <p className="m-0 mt-0.5 font-semibold text-red-dark">{beltAndStyle(grade?.nombre, styleById.get(studentStyleId)) || 'Sin grado asignado'}</p>
           <p className="m-0 mt-0.5 text-sm text-muted">{student.es_instructor ? 'Alumno e instructor' : 'Alumno'} desde {monthFormatter.format(new Date(`${student.fecha_ingreso.slice(0, 10)}T12:00:00`))}</p>
           {!student.activo ? <span className="mt-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted">De baja</span> : null}
           {isAdmin && management && student.es_wushu === false ? <span className="mt-1 ml-1 inline-block rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-bold text-muted" title="No practica artes marciales chinas: no ve los cursos solo wushu ni un currículum marcial. Sus datos se conservan.">No wushu</span> : null}
@@ -598,14 +600,14 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
         </section>
       ) : null}
 
-      <PanelCard className="px-4 pt-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 lg:justify-start">
+      <PanelCard className={`px-4 ${grade ? 'pt-4' : ''}`}>
+        {grade ? <div className="flex flex-wrap items-baseline justify-between gap-3 lg:justify-start">
           <h2 className="m-0 text-lg font-bold text-ink">Formas de su grado</h2>
           {required.length ? <span className="text-sm font-bold text-muted">{doneRequired} de {required.length} obligatorias</span> : null}
-        </div>
+        </div> : null}
         {required.length ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round((doneRequired / required.length) * 100)}%` }} /></div> : null}
         {gradeFormRows.length || currentElectives.length ? <TableHead className="mt-4" columns={['Forma', 'Estilo', 'Estado', 'Avance', '']} template={FORM_COLUMNS} /> : null}
-        {gradeFormRows.length === 0 && currentRequired === 0 ? <p className="m-0 py-3 text-sm text-muted">{grade ? 'Su grado todavía no tiene formas asignadas.' : 'Sin grado asignado.'}</p> : null}
+        {grade && gradeFormRows.length === 0 && currentRequired === 0 ? <p className="m-0 py-3 text-sm text-muted">Su grado todavía no tiene formas asignadas.</p> : null}
         {/* Tres bloques: obligatorias, optativas (si el cinturón pide alguna) y opcionales. */}
         {[
           { title: 'Obligatorias', meta: required.length ? `${doneRequired} de ${required.length}` : '', rows: required.map((row) => ({ formId: key(row.id_forma), elective: false })) },

@@ -5,6 +5,7 @@ import { PanelCard } from '../../components/PanelCard'
 import { useAuth } from '../auth/useAuth'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { ExamReadyList } from '../management/ExamReadyList'
+import { beltAndStyle } from './belt'
 import { BeltMark } from './BeltMark'
 import {
   getGrades,
@@ -151,11 +152,11 @@ export function StudentsPage({ management = false, selectedId, split = false }: 
                 return (
                   <li key={key(student.id_alumno)}>
                     <Link className={`flex min-h-14 items-center gap-3 py-2 text-ink no-underline ${selectedId === key(student.id_alumno) ? '-mx-2 rounded-soft bg-gold/15 px-2' : ''}`} to={`${base}/${key(student.id_alumno)}`} replace={split} aria-current={selectedId === key(student.id_alumno) ? 'page' : undefined}>
-                      <BeltMark color={grade?.color_cinturon} className="size-4 ring-1 ring-ink/15" />
+                      <BeltMark color={grade?.color_cinturon} className={`size-4 ring-1 ring-ink/15 ${grade ? '' : 'invisible'}`} />
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">{student.nombre}{student.es_instructor ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">Instructor</span> : null}{management && student.es_wushu === false ? <span className="ml-1.5 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">No wushu</span> : null}</strong>
                         <small className="block truncate text-xs text-muted">
-                          {grade ? grade.nombre : 'Sin grado'}{style ? ` · ${style.nombre}` : ''}
+                          {beltAndStyle(grade?.nombre, style?.nombre) || 'Sin grado'}
                         </small>
                         {examNext ? <small className="mt-0.5 inline-block rounded-full bg-gold/25 px-2 py-px text-[0.7rem] font-bold text-ink">Listo para examen · {examNext}</small> : null}
                       </span>
