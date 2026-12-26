@@ -169,10 +169,8 @@ export async function installDemoApi() {
       : json(200, { scope: series ? 'series' : 'occurrence', removed: affected.length })
   }
 
-  function formProgress(formId: string, method: string, body: Record<string, unknown>) {
-    const profile = responses['/api/me/profile']?.body as { gradeForms?: { id: unknown; learning: unknown }[] } | undefined
-    const form = profile?.gradeForms?.find((item) => String(item.id) === formId)
-    if (form) form.learning = method === 'DELETE' ? null : { percent: Number(body.percent ?? 0), updatedOn: new Date().toISOString().slice(0, 10) }
+  function formProgress(studentId: string, formId: string, method: string, body: Record<string, unknown>) {
+    change({ kind: 'progress', studentId, formId: Number(formId), percent: method === 'DELETE' ? null : Number(body.percent ?? 0) })
     return json(200, { formId: Number(formId), percent: Number(body.percent ?? 0) })
   }
 
@@ -257,7 +255,7 @@ export async function installDemoApi() {
       }
       return json(200, {})
     }
-    const student = /^\/api\/database\/students\/([^/]+)\/(known-forms|exemptions|electives)(?:\/([^/]+))?(\/approve)?$/u.exec(path)
+    const student = /^\/api\/database\/students\/([^/]+)\/(known-forms|learning-forms|exemptions|electives)(?:\/([^/]+))?(\/approve)?$/u.exec(path)
     if (student) {
       const [, studentId = '', part, last] = student
       if (method === 'POST' && part === 'known-forms') {
@@ -266,6 +264,12 @@ export async function installDemoApi() {
         change({ kind: 'known', studentId, forms: formIds.map((id) => formInfo(responses, Number(id))), learnedOn: String(body.learnedOn) })
         return json(200, { added: formIds.filter((id) => !known.has(id)), alreadyKnown: formIds.filter((id) => known.has(id)) })
       }
+      if (method === 'POST' && part === 'learning-forms') {
+        const formIds = (body.formIds as unknown[] ?? []).map(String)
+        change({ kind: 'learn', studentId, forms: formIds.map((id) => formInfo(responses, Number(id))) })
+        return json(200, { added: formIds })
+      }
+      if (method === 'DELETE' && part === 'learning-forms') { change({ kind: 'unlearn', studentId, formId: Number(last) }); return json(200, { formId: Number(last), removed: true }) }
       if (method === 'DELETE' && part === 'known-forms') {
         const slots = (responses[`/api/database/students/${studentId}/electives`]?.body ?? []) as ElectiveSlot[]
         const freed = slots.find((slot) => !slot.current && slot.electives.some((item) => item.formId === Number(last)))
@@ -304,8 +308,8 @@ export async function installDemoApi() {
     // Cambiar una clase, un horario habitual o un curso.
     const calendarEdit = /^\/api\/calendar\/(events|recurring-rules|courses)\/([^/]+)$/u.exec(path)
     if (calendarEdit && method === 'PATCH') return editCalendar(calendarEdit[1]!, calendarEdit[2]!, body)
-    const progress = /^\/api\/me\/forms\/([^/]+)\/progress$/u.exec(path)
-    if (progress) return formProgress(progress[1]!, method, body)
+    const progress = /^\/api\/(?:me|database\/students\/([^/]+))\/forms\/([^/]+)\/progress$/u.exec(path)
+    if (progress) return formProgress(progress[1] ?? String((me as { studentId: number }).studentId), progress[2]!, method, body)
 
     // Crear, editar o borrar una fila (alumnos, formas de un grado…): se aplica a la copia en memoria.
     const rowEdit = /^\/api\/database\/tables\/([a-z_]+)\/rows(?:\/([^/]+))?$/u.exec(path)

@@ -440,8 +440,8 @@ describe('gestión amigable de datos', () => {
           { id_alumno: 7, id_forma: 1, fecha_aprendida: '2025-03-01' },
           { id_alumno: 7, id_forma: 2, fecha_aprendida: '2025-02-01' },
         ],
-        alumno_forma_progreso: [{ id_alumno: 7, id_forma: 3, porcentaje: 65, fecha_actualizacion: '2025-03-04' }],
-        grado_forma: [{ id_grado: 4, id_forma: 1, es_opcional: false }, { id_grado: 4, id_forma: 2, es_opcional: true }],
+        alumno_forma_progreso: [{ id_alumno: 7, id_forma: 3, porcentaje: 65, fecha_actualizacion: '2025-03-04', opcional: true }],
+        grado_forma: [{ id_grado: 4, id_forma: 1, es_opcional: false }, { id_grado: 4, id_forma: 2, es_opcional: false }],
         formas: [
           { id_forma: 1, id_estilo: 9, nombre: 'Forma Base' },
           { id_forma: 2, id_estilo: 9, nombre: 'Forma Avanzada' },
@@ -644,7 +644,7 @@ describe('gestión amigable de datos', () => {
     expect(screen.queryByRole('button', { name: /Quitar como sabida/u })).toBeNull()
   })
 
-  it('permite configurar formas obligatorias y opcionales dentro de un grado', async () => {
+  it('permite configurar las formas obligatorias de un grado, sin opcionales', async () => {
     const writes = installApi(
       ['grados', 'formas', 'estilos', 'grado_forma'],
       {
@@ -663,9 +663,7 @@ describe('gestión amigable de datos', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Editar Cinta Verde' }))
     expect(await screen.findByRole('heading', { name: 'Formas de este grado' })).toBeTruthy()
-    const optionalCheckbox = screen.getAllByRole('checkbox', { name: 'Opcional' })[0]!
-    await user.click(optionalCheckbox)
-    expect(writes).toContainEqual(expect.objectContaining({ table: 'grado_forma', method: 'PUT', payload: { es_opcional: true } }))
+    expect(screen.queryByRole('checkbox', { name: 'Opcional' })).toBeNull()
 
     expect(await screen.findByLabelText('Añadir forma al grado')).toBeTruthy()
     await user.selectOptions(screen.getByLabelText('Añadir forma al grado'), '2')

@@ -292,20 +292,20 @@ describe('Gestión por tareas (C2)', () => {
     expect(calls.find((call) => call.url === '/api/database/tables/alumnos/rows/2')?.body).toEqual({ es_instructor: true })
   })
 
-  it('Grados y formas: grados en orden, obligatoria/opcional, quitar, añadir del mismo estilo y crear forma', async () => {
+  it('Grados y formas: grados en orden, quitar, añadir del mismo estilo y crear forma', async () => {
     const calls = mockApi()
     const user = userEvent.setup()
     renderAt('/gestion/grados')
     const grades = await screen.findByRole('list', { name: 'Grados de Shaolin Norte' })
     expect(within(grades).getAllByRole('button', { expanded: false }).map((button) => button.textContent)).toEqual([
-      expect.stringContaining('Cinturón blanco2 formas · 1 opcional'), expect.stringContaining('Cinturón amarillo0 formas'),
+      expect.stringContaining('Cinturón blanco2 formas'), expect.stringContaining('Cinturón amarillo0 formas'),
     ])
 
     await user.click(within(grades).getByRole('button', { name: /Cinturón blanco/u }))
     const forms = screen.getByRole('list', { name: 'Formas de Cinturón blanco' })
-    expect(within(forms).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tan Tuiobligatoria', 'Lian Bu Quanopcional'])
-    await user.click(within(forms).getByRole('button', { name: 'Tan Tui: obligatoria. Cambiar' }))
-    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ url: '/api/database/tables/grado_forma/rows/10%2C100', body: { es_opcional: true } }))
+    expect(within(forms).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tan Tui', 'Lian Bu Quanopcional'])
+    // La opcional es de antes: se ve para poder quitarla, y no se puede marcar ninguna más.
+    expect(within(forms).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Quitar Tan Tui de Cinturón blanco', 'Quitar Lian Bu Quan de Cinturón blanco'])
     // Quitar pide confirmación antes de llamar al servidor.
     await user.click(within(forms).getByRole('button', { name: 'Quitar Lian Bu Quan de Cinturón blanco' }))
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)

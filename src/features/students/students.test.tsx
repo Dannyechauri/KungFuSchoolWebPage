@@ -48,6 +48,8 @@ let electiveSlots: unknown[] = []
 // Lo que ya sabe el alumno 10.
 const defaultKnownForms = [{ id_forma: '100', fecha_aprendida: '2025-03-04', nombre: 'Mui Fah', id_estilo: '1', estilo: 'Hung Gar' }]
 let knownForms: Record<string, unknown>[] = defaultKnownForms
+const defaultLearningForms = [{ id_forma: '101', porcentaje: 100, fecha_actualizacion: '2026-12-01', opcional: false }]
+let learningForms: Record<string, unknown>[] = defaultLearningForms
 
 function mockApi() {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -67,7 +69,8 @@ function mockApi() {
       return json(knownForms)
     }
     if (url.startsWith('/api/database/students/10/known-forms/')) return json({ removed: true, freedGradeId: url.endsWith('/303') ? 9 : null })
-    if (url === '/api/database/students/10/learning-forms') return json([{ id_forma: '101', porcentaje: 100, fecha_actualizacion: '2026-12-01' }])
+    if (url === '/api/database/students/10/learning-forms' && init?.method === 'POST') return json({ added: JSON.parse(String(init.body)).formIds })
+    if (url === '/api/database/students/10/learning-forms') return json(learningForms)
     if (url.endsWith('/comments')) return json([])
     return json([])
   }))
@@ -126,7 +129,7 @@ describe('Alumnos y Gestión', () => {
     expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinturón naranja')
     expect(screen.queryByText(/validar/u)).toBeNull()
     expect(screen.queryByRole('button', { name: /Validar|Ha aprobado/u })).toBeNull()
-    expect(screen.queryByRole('button', { name: '+ Añadir formas sabidas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Añadir formas' })).toBeNull()
     cleanup()
 
     const calls = mockApi()
@@ -144,8 +147,8 @@ describe('Alumnos y Gestión', () => {
     const calls = mockApi()
     const user = userEvent.setup()
     renderAt(admin, '/gestion/alumnos/10')
-    await user.click(await screen.findByRole('button', { name: '+ Añadir formas sabidas' }))
-    const dialog = screen.getByRole('dialog', { name: 'Añadir formas sabidas' })
+    await user.click(await screen.findByRole('button', { name: '+ Añadir formas' }))
+    const dialog = screen.getByRole('dialog', { name: 'Añadir formas' })
     expect(within(dialog).getByRole('button', { name: 'Hung Gar · su estilo' }).getAttribute('aria-pressed')).toBe('true')
     // La que ya sabe, marcada y desactivada; cada una con su cinturón, como en el currículum.
     expect((within(dialog).getByRole('checkbox', { name: /Mui Fah/u }) as HTMLInputElement).disabled).toBe(true)
@@ -165,7 +168,57 @@ describe('Alumnos y Gestión', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const post = calls.find((call) => call.init?.method === 'POST')!
     expect(JSON.parse(String(post.init?.body)).formIds).toEqual(['101', '200'])
-    expect(screen.getByRole('status').textContent).toContain('2 formas añadidas')
+    expect(screen.getByRole('status').textContent).toBe('2 formas añadidas a su currículum.')
+  })
+
+  it('el admin añade opcionales para aprender, y desde su ficha las da por sabidas o las quita; el instructor solo cambia el avance', async () => {
+    learningForms = [...defaultLearningForms, { id_forma: '200', porcentaje: 50, fecha_actualizacion: '2026-12-20', opcional: true }]
+    try {
+      const calls = mockApi()
+      const user = userEvent.setup()
+      renderAt(admin, '/gestion/alumnos/10')
+      const optional = await screen.findByRole('list', { name: 'Opcionales' })
+      expect(within(optional).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(optional).getByText('50%', { selector: 'span' })).toBeTruthy()
+
+      await user.click(screen.getByRole('button', { name: '+ Añadir formas' }))
+      const dialog = screen.getByRole('dialog', { name: 'Añadir formas' })
+      const box = (name: RegExp) => within(dialog).getByRole('checkbox', { name }) as HTMLInputElement
+      // Fu Pao es de su cinturón: se puede dar por sabida, pero no añadirla para aprender.
+      await user.click(box(/Fu Pao/u))
+      await user.click(within(dialog).getByRole('button', { name: 'Las va a aprender' }))
+      expect(box(/Fu Pao.*ya la aprende/u).disabled).toBe(true)
+      expect(within(dialog).queryByLabelText('Aprendidas el')).toBeNull()
+      expect((within(dialog).getByRole('button', { name: 'Elige las formas' }) as HTMLButtonElement).disabled).toBe(true)
+      await user.click(box(/Lau Gar/u))
+      await user.click(within(dialog).getByRole('button', { name: 'Añadir 1 forma' }))
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('1 forma añadida para aprender.'))
+      const post = calls.find((call) => call.init?.method === 'POST')!
+      expect([post.url, JSON.parse(String(post.init?.body))]).toEqual(['/api/database/students/10/learning-forms', { formIds: ['102'] }])
+
+      await user.click(screen.getByRole('button', { name: 'Ver descripción de Lanza' }))
+      await user.click(screen.getByRole('button', { name: 'Quitar de sus opcionales' }))
+      await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Lanza ya no es opcional de Marc Soler.'))
+      expect(calls.find((call) => call.init?.method === 'DELETE')!.url).toBe('/api/database/students/10/learning-forms/200')
+
+      await user.click(screen.getByRole('button', { name: 'Ver descripción de Lanza' }))
+      await user.click(screen.getByRole('button', { name: 'Ya la sabe' }))
+      await user.click(screen.getByRole('button', { name: 'Sí, ya la sabe' }))
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Lanza ya está en el currículum de Marc Soler.'))
+      expect(JSON.parse(String(calls.filter((call) => call.init?.method === 'POST').at(-1)!.init?.body)).formIds).toEqual(['200'])
+      cleanup()
+
+      mockApi()
+      renderAt(instructor, '/alumnos/10')
+      const seen = await screen.findByRole('list', { name: 'Opcionales' })
+      expect(within(seen).getByText('Cambiar avance ›')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: '+ Añadir formas' })).toBeNull()
+      await user.click(within(seen).getByRole('button', { name: 'Ver descripción de Lanza' }))
+      expect(screen.queryByRole('button', { name: /Quitar|Ya la sabe/u })).toBeNull()
+    } finally {
+      learningForms = defaultLearningForms
+    }
   })
   it('en Gestión, «Antiguos» enseña los de baja; «Editar datos» guarda solo lo cambiado y la baja pide confirmación', async () => {
     mockApi()
@@ -355,7 +408,7 @@ describe('Alumnos y Gestión', () => {
       cinturon_id: belt?.[0] ?? null, cinturon_nombre: belt?.[1] ?? null, cinturon_orden: 0, cinturon_color: 'Blanco', cinturon_tipo: tipo,
     })
     const white: [string, string] = ['9', 'Cinturón blanco']
-    knownForms = [known('301', 'Suelta', null, null), known('302', 'Opcional', white, 'opcional'), known('303', 'Optativa', white, 'optativa'), known('304', 'Básica', white, 'obligatoria'), known('100', 'Mui Fah', ['1', 'Cinturón amarillo'], 'obligatoria'), known('305', 'Futura', ['3', 'Cinturón naranja'], 'obligatoria')]
+    knownForms = [known('301', 'Suelta', null, null), known('303', 'Optativa', white, 'optativa'), known('304', 'Básica', white, 'obligatoria'), known('100', 'Mui Fah', ['1', 'Cinturón amarillo'], 'obligatoria'), known('305', 'Futura', ['3', 'Cinturón naranja'], 'obligatoria')]
     electiveSlots = [
       { gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [{ formId: 303, name: 'Optativa', style: 'Hung Gar', status: 'APROBADA', known: true, requestedOn: '2026-12-01', reviewedOn: '2026-12-01' }] },
       { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 0, electives: [] },
@@ -375,7 +428,6 @@ describe('Alumnos y Gestión', () => {
         return found
       }
       expect(await actions('Suelta')).toEqual(['Quitar del currículum'])
-      expect(await actions('Opcional')).toEqual(['Quitar del currículum'])
       expect(await actions('Optativa')).toEqual(['Quitar del currículum'])
       expect(await actions('Futura')).toEqual(['Quitar del currículum'])
       expect(await actions('Básica')).toEqual(['Eximir de esta forma'])
@@ -396,12 +448,12 @@ describe('Alumnos y Gestión', () => {
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
       cleanup()
 
-      // Con un hueco, el selector de formas sabidas avisa de que se elige aparte y lleva hasta él.
+      // Con un hueco, el selector de formas avisa de que se elige aparte y lleva hasta él.
       electiveSlots = [{ gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [] }]
       mockApi()
       renderAt(admin, '/gestion/alumnos/10')
       expect(await screen.findByRole('button', { name: 'Elegir optativa de Cinturón blanco' })).toBeTruthy()
-      await user.click(screen.getByRole('button', { name: '+ Añadir formas sabidas', hidden: true }))
+      await user.click(screen.getByRole('button', { name: '+ Añadir formas', hidden: true }))
       await user.click(screen.getByRole('button', { name: 'Ver cuáles' }))
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(scrollIntoView).toHaveBeenCalledTimes(2)

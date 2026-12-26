@@ -20,7 +20,7 @@ function profile(learning: { percent: number; updatedOn: string } | null) {
     gradeForms: [
       { id: 10, name: 'Wu Bu Quan', description: null, style: 'Shaolin', optional: false, known: true, learning: null },
       { id: 11, name: 'Lian Bu Quan', description: 'Puños encadenados', style: 'Shaolin', optional: false, known: false, learning },
-      { id: 12, name: 'Abanico', description: null, style: 'Taiji', optional: true, known: false, learning: null },
+      { id: 12, name: 'Abanico', description: null, style: 'Taiji', optional: true, known: false, learning: { percent: 100, updatedOn: '2026-01-10' } },
     ],
     instructor: null,
   }
@@ -54,7 +54,12 @@ describe('ProfilePage', () => {
     expect(screen.getByText('Cinta Naranja · Shaolin')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Lo que estás aprendiendo' })).toBeTruthy()
     expect(screen.getByText('1 de 2 obligatorias')).toBeTruthy()
-    expect(screen.getByText('Taiji · opcional')).toBeTruthy()
+    // La opcional, en su bloque: mueve su avance, pero no la puede quitar; al 100 % explica qué falta.
+    const optional = within(screen.getByRole('list', { name: 'Opcionales' }))
+    expect(optional.getByText('Taiji')).toBeTruthy()
+    expect(optional.getByText('Cuando la escuela lo confirme, pasará a tu currículum marcial.')).toBeTruthy()
+    expect(optional.getByText('Guardar avance')).toBeTruthy()
+    expect(optional.queryByText('Dejar de aprender')).toBeNull()
     // Wu Bu Quan sale en lo que aprendes (Sabida) y en el currículum marcial, que se ve sin desplegar,
     // agrupado por estilo y con el de su grado primero.
     expect(screen.getAllByText('Wu Bu Quan')).toHaveLength(2)
@@ -70,14 +75,14 @@ describe('ProfilePage', () => {
     await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('0'))
 
     fireEvent.change(screen.getByLabelText('Porcentaje de avance en Lian Bu Quan'), { target: { value: '45' } })
-    await user.click(screen.getByRole('button', { name: 'Guardar avance' }))
+    await user.click(within(screen.getByRole('list', { name: 'Obligatorias' })).getByRole('button', { name: 'Guardar avance' }))
     await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Avance en Lian Bu Quan' }).getAttribute('aria-valuenow')).toBe('45'))
     expect(screen.getByRole('status').textContent).toContain('45%')
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(puts.at(-1)?.[1]?.body))).toEqual({ percent: 45 })
 
     await user.click(screen.getByRole('button', { name: 'Dejar de aprender' }))
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Empezar a aprenderla' })).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Empezar a aprenderla' })).toHaveLength(1))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
   })
 
@@ -92,7 +97,7 @@ describe('ProfilePage', () => {
     expect(screen.queryByText(/validar/u)).toBeNull()
     expect((await screen.findByRole('region', { name: 'Listo para examen' })).textContent).toContain('examen de Cinta Azul')
     const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
-    expect(headings).toEqual(['Shaolin · 1', 'Ving Tsun · 1'])
+    expect(headings).toEqual(['Obligatorias · 2 de 2', 'Opcionales', 'Shaolin · 1', 'Ving Tsun · 1'])
   })
 
   it('a un usuario no wushu le enseña solo sus datos, sin cinturón ni formas', async () => {

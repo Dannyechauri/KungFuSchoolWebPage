@@ -74,6 +74,35 @@ describe('demo', () => {
     expect(gaps(await call<ElectiveSlot[]>('/api/me/electives')).length).toBeGreaterThanOrEqual(free)
   })
 
+  it('el admin añade una opcional, la alumna la avanza y, al darla por sabida, pasa al currículum sin cinturón', async () => {
+    await installDemoApi()
+    const { studentId } = await enter('USER')
+    type Mine = { gradeForms: { id: number; optional: boolean; elective: boolean; learning: { percent: number } | null }[]; knownForms: { id: number; belt: unknown }[] }
+    const optional = async () => (await call<Mine>('/api/me/profile')).gradeForms.filter((form) => form.optional && !form.elective)
+    const before = await optional()
+    expect(before.map((form) => form.learning?.percent)).toEqual([40])
+
+    await enter('ADMIN')
+    const base = `/api/database/students/${studentId}`
+    const learning = () => call<{ id_forma: string; porcentaje: number; opcional: boolean }[]>(`${base}/learning-forms`)
+    const taken = new Set([...await learning(), ...await call<{ id_forma: string }[]>(`${base}/known-forms`), ...await call<{ id_forma: string }[]>('/api/database/tables/grado_forma/rows?limit=500')].map((row) => row.id_forma))
+    const form = (await call<{ id_forma: string }[]>('/api/database/tables/formas/rows?limit=500')).find((row) => !taken.has(row.id_forma))!
+    await call(`${base}/learning-forms`, 'POST', { formIds: [form.id_forma] })
+    expect((await learning()).find((row) => row.id_forma === form.id_forma)).toMatchObject({ porcentaje: 0, opcional: true })
+
+    await enter('USER')
+    expect(await optional()).toHaveLength(2)
+    await call(`/api/me/forms/${form.id_forma}/progress`, 'PUT', { percent: 75 })
+    await enter('ADMIN')
+    expect((await learning()).find((row) => row.id_forma === form.id_forma)).toMatchObject({ porcentaje: 75, opcional: true })
+    await call(`${base}/known-forms`, 'POST', { formIds: [form.id_forma], learnedOn: '2026-12-26' })
+    await call(`${base}/learning-forms/${before[0]!.id}`, 'DELETE')
+
+    await enter('USER')
+    expect(await optional()).toHaveLength(0)
+    expect((await call<Mine>('/api/me/profile')).knownForms.find((item) => String(item.id) === form.id_forma)).toMatchObject({ belt: null })
+  })
+
   it('las traducciones, el instructor que falta y las formas de un cinturón cambian mientras se mira', async () => {
     await installDemoApi()
     await enter('ADMIN')

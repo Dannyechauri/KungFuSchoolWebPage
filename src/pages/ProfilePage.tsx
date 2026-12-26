@@ -46,7 +46,7 @@ type Profile = {
     style: string
     learnedOn: string
     /** Cinturón al que pertenece la forma (null si no está en ningún currículo). */
-    belt?: { id: number; name: string; order: number; beltColor: string | null; kind: 'obligatoria' | 'optativa' | 'opcional' } | null
+    belt?: { id: number; name: string; order: number; beltColor: string | null; kind: 'obligatoria' | 'optativa' } | null
   }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
@@ -57,6 +57,7 @@ type GradeForm = {
   name: string
   description: string | null
   style: string
+  /** Sin `elective`, es una opcional suya: la añade la escuela y sigue con él aunque suba de grado. */
   optional: boolean
   /** Optativa del alumno en este grado (llega también como opcional, por compatibilidad con Android). */
   elective?: boolean
@@ -152,6 +153,7 @@ function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { for
 
   // Al 100 % la forma está lista para el examen; pasa a «Sabida» cuando la escuela te sube de grado.
   const full = !form.known && form.learning?.percent === 100
+  const optional = form.optional && !form.elective
   const status = form.known ? 'Sabida' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
   const statusClass = form.known ? 'bg-gold text-ink' : full ? 'bg-gold/25 text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
 
@@ -161,7 +163,7 @@ function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { for
         <div className="min-w-0">
           <FormName name={form.name} onOpen={onViewDescription} />
           {/* El estilo solo si no es el de tu grado. */}
-          {form.style !== gradeStyle || (form.optional && !form.elective) ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional && !form.elective ? 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
+          {form.style !== gradeStyle ? <span className="block text-xs text-muted">{form.style}</span> : null}
         </div>
         {form.known || form.learning ? (
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${statusClass}`}>{status}</span>
@@ -177,6 +179,7 @@ function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { for
           <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
             <div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${form.learning.percent}%` }} />
           </div>
+          {full && optional ? <p className="m-0 text-xs text-muted">Cuando la escuela lo confirme, pasará a tu currículum marcial.</p> : null}
           <details className="text-sm">
             <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar mi avance ›</summary>
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -195,9 +198,12 @@ function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { for
               <button className="min-h-9 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={saving || percent === form.learning.percent} onClick={() => void saveProgress(percent)}>
                 Guardar avance
               </button>
-              <button className="text-xs font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
-                Dejar de aprender
-              </button>
+              {/* Una opcional se la añadió la escuela: solo ella la quita. */}
+              {optional ? null : (
+                <button className="text-xs font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
+                  Dejar de aprender
+                </button>
+              )}
             </div>
           </details>
         </>
@@ -377,10 +383,11 @@ export function ProfilePage() {
   const requiredGradeForms = gradeForms.filter((form) => !form.optional)
   // Cuentan las sabidas y las que están al 100 %, igual que para «listo para el examen».
   const knownRequired = requiredGradeForms.filter((form) => form.known || form.learning?.percent === 100).length
-  // Optativas: los bloques solo aparecen si algún cinturón pide alguna; si no, la ficha se ve como siempre.
+  // Los bloques solo aparecen si el cinturón pide optativas o tiene opcionales; si no, una lista sin más.
   const current = currentSlot(slots)
   const currentRequired = current?.required ?? 0
   const electiveItems = gradeFormItems.filter((form) => form.elective)
+  const optionalItems = gradeFormItems.filter((form) => form.optional && !form.elective)
   // Cinturones superados con huecos sin indicar, y peticiones que esperan a la escuela. Las aceptadas
   // ya están en el currículum marcial y no se repiten aquí.
   const pastSlots = pastSlotsWithElectives(slots)
@@ -388,11 +395,11 @@ export function ProfilePage() {
   // Cinturones superados con algo por completar (huecos o peticiones esperando), con su recuento.
   const incompleteSlots = pastSlots.filter((slot) => freeSlots(slot) > 0 || slot.electives.some((elective) => elective.status === 'PENDIENTE'))
   const missing = pendingSlots.reduce((total, slot) => total + freeSlots(slot), 0)
-  const showBlocks = currentRequired > 0 || electiveItems.length > 0
+  const showBlocks = currentRequired > 0 || electiveItems.length > 0 || optionalItems.length > 0
   const formBlocks = [
     { title: 'Obligatorias', meta: requiredGradeForms.length ? `${knownRequired} de ${requiredGradeForms.length}` : '', items: gradeFormItems.filter((form) => !form.optional), empty: null, exempted: current?.exemptions },
     { title: 'Optativas', meta: `${electiveItems.length} de ${currentRequired}`, items: electiveItems, empty: 'La escuela te asignará tus optativas.' },
-    { title: 'Opcionales', meta: '', items: gradeFormItems.filter((form) => form.optional && !form.elective), empty: null },
+    { title: 'Opcionales', meta: '', items: optionalItems, empty: null },
   ]
 
   const personalData = (
@@ -529,7 +536,7 @@ export function ProfilePage() {
       ) : null}
 
       {/* 3. Lo que estás aprendiendo ahora, a la vista, con tu avance. */}
-      {hasBelt ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
+      {hasBelt || (wushu && optionalItems.length) ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-lg font-bold text-ink">Lo que estás aprendiendo</h2>
           {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}

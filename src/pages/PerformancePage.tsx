@@ -5,7 +5,7 @@ import { PanelCard } from '../components/PanelCard'
 import { useAuth } from '../features/auth/useAuth'
 import { currentLocale } from '../i18n/i18n'
 
-type FormOption = { id: number; name: string; style: string; known: boolean; inCurrentGrade: boolean; optional: boolean }
+type FormOption = { id: number; name: string; style: string; known: boolean; inCurrentGrade: boolean; optional: boolean; elective?: boolean }
 type ConfirmerOption = { id: number; name: string; role: 'ALUMNO' | 'INSTRUCTOR' }
 type Confirmation = { studentId: number; name: string; status: 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'NOT_REQUIRED' }
 type PerformanceRecord = {
@@ -256,8 +256,10 @@ export function PerformancePage() {
   )
   const selectedFormOptions = forms.filter((form) => selectedForms.includes(form.id))
 
+  const formStatus = (form: FormOption) => form.known ? 'Ya sabida' : form.elective ? 'Optativa' : form.optional ? 'Opcional' : 'De tu grado'
+
   function renderSuggestedForm(form: FormOption) {
-    const status = form.known ? 'Ya sabida' : form.optional ? 'Optativa' : 'De tu grado'
+    const status = formStatus(form)
     return (
       <label key={form.id} className="flex min-h-11 items-center gap-3 rounded-soft border border-line bg-white px-3 py-2 text-sm text-ink">
         <input className="size-4 accent-red" type="checkbox" checked={selectedForms.includes(form.id)} onChange={() => toggleSelection(form.id, selectedForms, setSelectedForms)} />
@@ -396,7 +398,7 @@ export function PerformancePage() {
                         >
                           <input className="size-4 accent-red" type="checkbox" tabIndex={-1} checked={selectedForms.includes(form.id)} readOnly />
                           <span className="min-w-0 flex-1">{form.name} <span className="text-muted">· {form.style}</span></span>
-                          <span className="shrink-0 text-xs font-bold text-red-dark">{form.known ? 'Ya sabida' : form.inCurrentGrade ? (form.optional ? 'Optativa' : 'De tu grado') : ''}</span>
+                          <span className="shrink-0 text-xs font-bold text-red-dark">{form.known || form.inCurrentGrade ? formStatus(form) : ''}</span>
                         </button>
                       </li>
                     ))}

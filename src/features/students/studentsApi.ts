@@ -98,14 +98,12 @@ export function removeInstructorStyle(instructorId: string, styleId: string) {
 
 const gradeFormPath = (gradeId: string, formId: string) => `/api/database/tables/grado_forma/rows/${encodeURIComponent(`${gradeId},${formId}`)}`
 
-/** Formas de un grado (solo admin): añadir como obligatorias, cambiar a opcional y quitar. */
+/** Formas de un grado (solo admin): sus obligatorias. Las opcionales son de cada alumno, no del grado. */
 export async function addGradeForms(gradeId: string, formIds: string[]) {
   for (const formId of formIds) {
     await changing(['grado_forma'], () => apiRequest('/api/database/tables/grado_forma/rows', { method: 'POST', body: JSON.stringify({ id_grado: gradeId, id_forma: formId, es_opcional: false }) }))
   }
 }
-export const setGradeFormOptional = (gradeId: string, formId: string, optional: boolean) =>
-  changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'PUT', body: JSON.stringify({ es_opcional: optional }) }))
 export const removeGradeForm = (gradeId: string, formId: string) => changing(['grado_forma'], () => apiRequest(gradeFormPath(gradeId, formId), { method: 'DELETE' }))
 export const createForm = (styleId: string, nombre: string, descripcion: string | null) =>
   changing(['formas'], () => apiRequest<FormRow>('/api/database/tables/formas/rows', { method: 'POST', body: JSON.stringify({ id_estilo: styleId, nombre, descripcion }) }))
@@ -125,6 +123,14 @@ export function addKnownForms(studentId: string, formIds: string[], learnedOn: s
     body: JSON.stringify({ formIds, learnedOn }),
   })
 }
+
+/** Añade opcionales para que las aprenda, al 0 %: de cualquier estilo y sin contar para el examen. Solo admin. */
+export const addOptionalForms = (studentId: string, formIds: string[]) =>
+  apiRequest<{ added: string[] }>(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms`, { method: 'POST', body: JSON.stringify({ formIds }) })
+
+/** Quita una opcional que está aprendiendo, con su avance. Solo admin. */
+export const removeOptionalForm = (studentId: string, formId: string) =>
+  apiRequest(`/api/database/students/${encodeURIComponent(studentId)}/learning-forms/${encodeURIComponent(formId)}`, { method: 'DELETE' })
 
 /** Quita una forma que consta como sabida por error; si era la optativa de un cinturón superado, libera su hueco. Solo admin. */
 export const removeKnownForm = (studentId: string, formId: string) =>
