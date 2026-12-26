@@ -118,7 +118,8 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     const instructorId = parseId(data.get('instructorId'))
     const roomId = parseId(data.get('roomId'))
 
-    if (!courseId || !instructorId || !roomId) {
+    // Una clase que se quedó sin instructor puede seguir así mientras se cambia otra cosa.
+    if (!courseId || (!instructorId && !withoutInstructor) || !roomId) {
       setValidationError('Selecciona un curso, un instructor y una sala activa.')
       return
     }
@@ -136,7 +137,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     if (isRule) {
       const payload: RecurringPayload = {
         courseId,
-        instructorId,
+        ...(instructorId ? { instructorId } : {}),
         roomId,
         weekdays: target.kind === 'rule-edit' ? [target.rule.dia_semana] : selectedWeekdays,
         startTime: String(data.get('startTime')),
@@ -169,7 +170,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
       return
     }
     const description = String(data.get('description') ?? '').trim() || null
-    onSubmitEvent(currentEvent?.id_curso_agendado ?? null, { courseId, instructorId, roomId, startAt, endAt, description, ...settings })
+    onSubmitEvent(currentEvent?.id_curso_agendado ?? null, { courseId, ...(instructorId ? { instructorId } : {}), roomId, startAt, endAt, description, ...settings })
   }
 
   return (
@@ -198,8 +199,8 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         </label>
         <label className={labelClass}>
           Instructor
-          <SelectField name="instructorId" defaultValue={mustChooseInstructor ? '' : entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required>
-            {mustChooseInstructor ? <option value="" disabled>Elige otro instructor</option> : null}
+          <SelectField name="instructorId" defaultValue={mustChooseInstructor ? '' : entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required={!withoutInstructor}>
+            {mustChooseInstructor ? <option value="" disabled={!withoutInstructor}>{withoutInstructor ? 'Sin instructor por ahora' : 'Elige otro instructor'}</option> : null}
             {availableInstructors.map((instructor) => <option key={entityKey(instructor.id_instructor)} value={entityKey(instructor.id_instructor)}>{instructor.nombre}{instructor.activo === false ? ' · Inactivo' : ''}</option>)}
           </SelectField>
         </label>

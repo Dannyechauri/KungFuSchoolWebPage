@@ -112,8 +112,9 @@ export type RecurringRule = {
   id_curso: EntityId
   curso_nombre: string
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
-  id_instructor: EntityId
-  instructor_nombre: string
+  /** null si su instructor se ha borrado, o si es de un curso que no puede ver. */
+  id_instructor: EntityId | null
+  instructor_nombre: string | null
   /** Quien lo tenía está de baja o desactivado. */
   sin_instructor?: boolean
   id_sala: EntityId | null
@@ -127,11 +128,14 @@ export type RecurringRule = {
   limite_participantes: number | null
   mostrar_asistentes: boolean
   puede_modificar: boolean
+  /** De un curso que esta cuenta no puede ver completo: solo llegan el curso, el día y la hora. */
+  restringida?: boolean
 }
 
 export type EventPayload = ParticipationSettings & {
   courseId: number
-  instructorId: number
+  /** Sin él, al editar: sigue quien estaba, o sin instructor. */
+  instructorId?: number
   roomId: number
   startAt: string
   endAt: string
@@ -140,7 +144,8 @@ export type EventPayload = ParticipationSettings & {
 
 export type RecurringPayload = ParticipationSettings & {
   courseId: number
-  instructorId: number
+  /** Sin él, al editar: sigue quien estaba, o sin instructor. */
+  instructorId?: number
   roomId: number
   weekdays: number[]
   startTime: string

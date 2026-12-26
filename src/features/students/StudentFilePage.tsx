@@ -281,7 +281,8 @@ function Notes({ studentId, viewerId, viewerRole, isAdmin }: { studentId: string
         <button className="min-h-10 w-fit rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={saving || !text.trim()}>{saving ? 'Guardando…' : 'Añadir nota'}</button>
       </form>
       {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {comments === null ? <Loading className="m-0 text-sm text-muted">Cargando notas…</Loading> : comments.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay notas.</p> : (
+      {/* Si fallan, solo se ve el error: un «cargando» sin fin dejaría tapada la ficha entera. */}
+      {comments === null ? (error ? null : <Loading className="m-0 text-sm text-muted">Cargando notas…</Loading>) : comments.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay notas.</p> : (
         <ul className="m-0 list-none divide-y divide-line p-0">
           {comments.map((entry) => (
             <li key={entry.id} className="py-3">
@@ -732,7 +733,7 @@ export function StudentFilePage({ management = false, embedded = false }: { mana
           styles={data.styles}
           grades={data.grades}
           onClose={() => setEditing(false)}
-          onSaved={(message) => { setEditing(false); setNotice(message); setDataVersion((value) => value + 1) }}
+          onSaved={(message) => { setEditing(false); setNotice(message); setDataVersion((value) => value + 1); setVersion((value) => value + 1) }}
         />
       ) : null}
 

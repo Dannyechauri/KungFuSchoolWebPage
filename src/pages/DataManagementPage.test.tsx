@@ -614,8 +614,8 @@ describe('gestión amigable de datos', () => {
     await waitFor(() => expect(screen.queryByText('Revisar postura la próxima semana.')).toBeNull())
   })
 
-  it('permite al instructor quitar una forma conocida de la ficha del alumno', async () => {
-    const writes = installApi(
+  it('el instructor ve lo que sabe el alumno, pero no lo quita: eso es solo del admin', async () => {
+    installApi(
       ['alumnos', 'grados', 'formas', 'estilos', 'alumno_forma', 'grado_forma'],
       {
         alumnos: [
@@ -640,13 +640,8 @@ describe('gestión amigable de datos', () => {
     renderAdminPage('INSTRUCTOR')
 
     await user.click(await screen.findByRole('button', { name: 'Ver ficha Ana Sol' }))
-    await user.click(await screen.findByRole('button', { name: 'Quitar como sabida: Forma Base' }))
-
-    expect(writes).toContainEqual(expect.objectContaining({
-      table: 'alumno_forma',
-      method: 'DELETE',
-      id: '7,1',
-    }))
+    expect((await screen.findAllByText('Forma Base')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Quitar como sabida/u })).toBeNull()
   })
 
   it('permite configurar formas obligatorias y opcionales dentro de un grado', async () => {

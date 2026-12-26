@@ -48,6 +48,11 @@
 :root[data-theme="dark"] .bg-ink { background-color: var(--color-gold); }
 :root[data-theme="dark"] .bg-ink.text-cream,
 :root[data-theme="dark"] .bg-ink .text-cream { color: #1a0f0b; }
+/* Botones de tinta con letra blanca: sobre el dorado, letra oscura. */
+:root[data-theme="dark"] .bg-ink.text-white { color: #1a0f0b; }
+/* El velo detrás de hojas y ventanas oscurece también en oscuro (la tinta, aquí, es clara). */
+:root[data-theme="dark"] .bg-ink\/55,
+:root[data-theme="dark"] .bg-ink\/75 { background-color: rgb(0 0 0 / 62%); }
 :root[data-theme="dark"] .border-ink { border-color: var(--color-gold); }
 
 /* Rojo oscuro: como texto se aclara para leerse; como fondo (avisos con número) se mantiene. */

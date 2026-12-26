@@ -130,7 +130,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
           <input className="mt-0.5 size-5 shrink-0 accent-red" type="checkbox" name="wushu" checked={wushu} onChange={(event) => setWushu(event.currentTarget.checked)} />
           <span>
             <strong className="block">Wushu</strong>
-            <span className="text-muted">Practica artes marciales chinas, con o sin cinturones: ve los cursos de wushu y su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran.</span>
+            <span className="text-muted">Practica artes marciales chinas, con o sin cinturones: ve los cursos de wushu y su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran, y sale de las clases futuras que deje de ver.</span>
           </span>
         </label>
         {gradeId !== key(student.id_grado) && gradeId ? <p className="m-0 rounded-soft bg-gold/15 p-2.5 text-xs text-ink">Si es un ascenso (un grado más alto del mismo estilo), el alumno verá «¡Enhorabuena!» al entrar en la app.</p> : null}

@@ -418,6 +418,28 @@ describe('Alumnos y Gestión', () => {
     }
   })
 
+  it('si fallan las notas, la ficha no se queda cargando', async () => {
+    mockApi()
+    const normal = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (url.endsWith('/comments') ? new Response(JSON.stringify({ message: 'No se han podido leer las notas.' }), { status: 500 }) : normal(url, init))))
+    renderAt(instructor, '/alumnos/10')
+    expect(await screen.findByText('No se han podido leer las notas.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Marc Soler' })).toBeTruthy()
+    await waitFor(() => expect(document.querySelector('[data-loading]')).toBeNull())
+  })
+
+  it('al guardar «Editar datos» se vuelven a pedir también sus optativas y sus formas', async () => {
+    const calls = mockApi()
+    const user = userEvent.setup()
+    renderAt(admin, '/gestion/alumnos/10')
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }))
+    const asked = () => ['electives', 'known-forms'].map((part) => calls.filter((call) => call.url === `/api/database/students/10/${part}` && !call.init?.method).length)
+    const before = asked()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Grado' }), '3')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(asked()).toEqual(before.map((count) => count + 1)))
+  })
+
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {
     vi.stubGlobal('innerWidth', 1280)
     mockApi()

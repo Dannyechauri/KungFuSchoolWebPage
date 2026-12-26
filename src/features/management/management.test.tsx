@@ -225,9 +225,9 @@ describe('Gestión por tareas (C2)', () => {
       expect.stringContaining('Seminario Taiji'),
     ])
 
-    // Clase suelta: avisa de que le llegará como solicitud; «Cancelar» no cambia nada.
+    // Clase suelta: queda asignada al momento; «Cancelar» no cambia nada.
     await user.click(within(box).getByRole('button', { name: /Elegir instructor para Seminario Taiji/u }))
-    expect(within(box).getByRole('group', { name: /Elegir instructor para Seminario Taiji/u }).textContent).toContain('Le llegará como solicitud')
+    expect(within(box).getByRole('group', { name: /Elegir instructor para Seminario Taiji/u }).textContent).toContain('Queda en su agenda al momento.')
     await user.click(within(box).getByRole('button', { name: 'Cancelar' }))
 
     // Horario habitual: solo instructores activos, por orden; no se guarda hasta elegir y confirmar.

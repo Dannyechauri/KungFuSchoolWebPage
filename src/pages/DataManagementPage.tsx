@@ -365,14 +365,13 @@ function FormPicker({ label, groups, styleValue, onStyleChange, value, onChange 
   )
 }
 
-function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
+function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canMarkLearning, onPendingDateChange }: {
   kind: RelationshipKind
   recordId: string
   gradeId?: string
   /** Estilo del alumno o del grado: sus formas salen primero en los desplegables. */
   styleId?: string
   canManageFormStatus: boolean
-  canRemoveKnownForm: boolean
   canMarkLearning: boolean
   onPendingDateChange?: (formId: string, date: string | null) => void
 }) {
@@ -553,7 +552,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                             <span className="text-xs text-muted">Actualizado {learningUpdatedOnLabel}</span>
                           </div>
                         ) : null}
-                        {canManageFormStatus || (canRemoveKnownForm && isKnown) ? (
+                        {canManageFormStatus ? (
                           <button
                             className="text-sm font-bold text-ink underline disabled:opacity-50"
                             type="button"
@@ -1065,7 +1064,6 @@ export function DataManagementPage() {
                     gradeId={table === 'alumnos' ? String(editingRow.id_grado ?? '') : undefined}
                     styleId={table === 'alumnos' ? String(editingRow.id_estilo_principal ?? '') : table === 'grados' ? String(editingRow.id_estilo ?? '') : undefined}
                                       canManageFormStatus={isAdmin}
-                                      canRemoveKnownForm={isInstructor}
                                       canMarkLearning={isInstructor}
                     onPendingDateChange={(formId, date) => setPendingStudentFormDates((current) => {
                       if (date === null) {

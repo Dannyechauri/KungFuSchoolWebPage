@@ -78,7 +78,7 @@ function AssignInstructor({ target, label, onDone, onCancel }: { target: Target;
       <p className="m-0 text-sm font-bold text-ink">
         {target.kind === 'rule'
           ? '¿Quién la da? El cambio vale para todas sus clases siguientes.'
-          : '¿Quién la da? Le llegará como solicitud y, hasta que la acepte, los alumnos no verán la clase.'}
+          : '¿Quién la da? Queda en su agenda al momento.'}
       </p>
       <select
         className="min-h-11 w-full min-w-0 rounded-soft border border-line bg-white px-3 text-base text-ink"
