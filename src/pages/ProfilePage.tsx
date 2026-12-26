@@ -33,7 +33,7 @@ type Profile = {
     joinedOn: string
     active: boolean
     isInstructor: boolean
-    /** Sigue el sistema de cinturones. Si no llega (backend anterior), se considera que sí. */
+    /** Practica artes marciales chinas, con o sin cinturones. Si no llega (backend anterior), se considera que sí. */
     wushu?: boolean
     mainStyle: { id: number; name: string } | null
   }

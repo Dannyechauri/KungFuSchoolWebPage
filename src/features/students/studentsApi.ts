@@ -8,7 +8,7 @@ export type StudentRow = {
   activo: boolean
   id_grado: string | number | null
   es_instructor: boolean
-  /** Sigue el sistema de cinturones (currículum marcial). Si no llega (backend anterior), se considera que sí. */
+  /** Practica artes marciales chinas, con o sin cinturones. Si no llega (backend anterior), se considera que sí. */
   es_wushu?: boolean
   id_estilo_principal: string | number | null
   fecha_ingreso: string

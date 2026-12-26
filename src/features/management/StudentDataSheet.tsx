@@ -21,6 +21,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
 }) {
   const [styleId, setStyleId] = useState(key(student.id_estilo_principal))
   const [gradeId, setGradeId] = useState(key(student.id_grado))
+  // Quien tiene un estilo es wushu: al ponérselo se marca solo, y aún se puede desmarcar.
   const [wushu, setWushu] = useState(student.es_wushu !== false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -112,13 +113,13 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>Estilo
-            <SelectField value={styleId} onChange={(event) => { setStyleId(event.currentTarget.value); setGradeId('') }}>
+            <SelectField value={styleId} onChange={(event) => { setStyleId(event.currentTarget.value); setGradeId(''); if (event.currentTarget.value) setWushu(true) }}>
               <option value="">Sin estilo</option>
               {[...styles].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((style) => <option key={key(style.id_estilo)} value={key(style.id_estilo)}>{style.nombre}</option>)}
             </SelectField>
           </label>
           <label className={labelClass}>Grado
-            <SelectField value={gradeId} onChange={(event) => { setGradeId(event.currentTarget.value); /* Quien tiene cinturón sigue el sistema: se marca solo, y aún se puede desmarcar. */ if (event.currentTarget.value) setWushu(true) }} disabled={!styleId}>
+            <SelectField value={gradeId} onChange={(event) => setGradeId(event.currentTarget.value)} disabled={!styleId}>
               <option value="">Sin grado</option>
               {styleGrades.map((grade) => <option key={key(grade.id_grado)} value={key(grade.id_grado)}>{grade.nombre}</option>)}
             </SelectField>
@@ -129,7 +130,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
           <input className="mt-0.5 size-5 shrink-0 accent-red" type="checkbox" name="wushu" checked={wushu} onChange={(event) => setWushu(event.currentTarget.checked)} />
           <span>
             <strong className="block">Wushu</strong>
-            <span className="text-muted">Sigue el sistema de cinturones y ve su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran.</span>
+            <span className="text-muted">Practica artes marciales chinas, con o sin cinturones: ve los cursos de wushu y su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran.</span>
           </span>
         </label>
         {gradeId !== key(student.id_grado) && gradeId ? <p className="m-0 rounded-soft bg-gold/15 p-2.5 text-xs text-ink">Si es un ascenso (un grado más alto del mismo estilo), el alumno verá «¡Enhorabuena!» al entrar en la app.</p> : null}
