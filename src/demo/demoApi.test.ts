@@ -52,6 +52,20 @@ describe('demo', () => {
     expect(await ready()).toBe(true)
   })
 
+  it('una forma añadida por error se puede quitar del currículum', async () => {
+    await installDemoApi()
+    const { studentId } = await enter('USER')
+    const known = async () => (await call<{ knownForms: { id: number; belt: { kind: string } | null }[] }>('/api/me/profile')).knownForms
+    const elective = (await known()).find((form) => form.belt?.kind === 'optativa')!
+    const free = gaps(await call<ElectiveSlot[]>('/api/me/electives')).length
+    await enter('ADMIN')
+    await call(`/api/database/students/${studentId}/known-forms/${elective.id}`, 'DELETE')
+    expect((await call<{ id_forma: string }[]>(`/api/database/students/${studentId}/known-forms`)).some((row) => Number(row.id_forma) === elective.id)).toBe(false)
+    await enter('USER')
+    expect((await known()).some((form) => form.id === elective.id)).toBe(false)
+    expect(gaps(await call<ElectiveSlot[]>('/api/me/electives')).length).toBeGreaterThanOrEqual(free)
+  })
+
   it('las traducciones, el instructor que falta y las formas de un cinturón cambian mientras se mira', async () => {
     await installDemoApi()
     await enter('ADMIN')

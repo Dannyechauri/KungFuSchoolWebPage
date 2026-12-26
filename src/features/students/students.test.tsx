@@ -45,6 +45,9 @@ const tables: Record<string, unknown[]> = {
 
 // Optativas del alumno 10 (por defecto ninguna: la ficha se ve como siempre).
 let electiveSlots: unknown[] = []
+// Lo que ya sabe el alumno 10.
+const defaultKnownForms = [{ id_forma: '100', fecha_aprendida: '2025-03-04', nombre: 'Mui Fah', id_estilo: '1', estilo: 'Hung Gar' }]
+let knownForms: Record<string, unknown>[] = defaultKnownForms
 
 function mockApi() {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -61,7 +64,7 @@ function mockApi() {
     }
     if (url === '/api/database/students/10/known-forms' && init?.method === 'POST') return json({ added: JSON.parse(String(init.body)).formIds, alreadyKnown: [] })
     if (url === '/api/database/students/10/known-forms') {
-      return json([{ id_forma: '100', fecha_aprendida: '2025-03-04', nombre: 'Mui Fah', id_estilo: '1', estilo: 'Hung Gar' }])
+      return json(knownForms)
     }
     if (url === '/api/database/students/10/learning-forms') return json([{ id_forma: '101', porcentaje: 100, fecha_actualizacion: '2026-12-01' }])
     if (url.endsWith('/comments')) return json([])
@@ -326,6 +329,55 @@ describe('Alumnos y Gestión', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Lanza ya no es optativa de Marc Soler.'))
     expect(calls.find((call) => call.init?.method === 'DELETE')!.url).toBe('/api/database/students/10/electives/200')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('el admin quita del currículum lo añadido por error; una obligatoria de un cinturón superado solo se exime', async () => {
+    const known = (id: string, nombre: string, belt: [string, string] | null, tipo: string | null) => ({
+      id_forma: id, nombre, fecha_aprendida: '2026-12-26', id_estilo: '1', estilo: 'Hung Gar',
+      cinturon_id: belt?.[0] ?? null, cinturon_nombre: belt?.[1] ?? null, cinturon_orden: 0, cinturon_color: 'Blanco', cinturon_tipo: tipo,
+    })
+    const white: [string, string] = ['9', 'Cinturón blanco']
+    knownForms = [known('301', 'Suelta', null, null), known('302', 'Opcional', white, 'opcional'), known('303', 'Optativa', white, 'optativa'), known('304', 'Básica', white, 'obligatoria'), known('100', 'Mui Fah', ['1', 'Cinturón amarillo'], 'obligatoria'), known('305', 'Futura', ['3', 'Cinturón naranja'], 'obligatoria')]
+    electiveSlots = [
+      { gradeId: 9, name: 'Cinturón blanco', beltColor: 'Blanco', order: 0, current: false, required: 1, electives: [{ formId: 303, name: 'Optativa', style: 'Hung Gar', status: 'APROBADA', known: true, requestedOn: '2026-12-01', reviewedOn: '2026-12-01' }] },
+      { gradeId: 1, name: 'Cinturón amarillo', beltColor: 'Amarillo', order: 1, current: true, required: 0, electives: [] },
+    ]
+    try {
+      const calls = mockApi()
+      const user = userEvent.setup()
+      renderAt(admin, '/gestion/alumnos/10')
+      await screen.findByText('Suelta')
+      const actions = async (name: string) => {
+        await user.click(screen.getAllByRole('button', { name: `Ver descripción de ${name}`, hidden: true }).at(-1)!)
+        const sheet = screen.getByRole('dialog', { name })
+        const found = within(sheet).getAllByRole('button').map((button) => button.textContent).filter((text) => /^(Quitar|Eximir)/u.test(text ?? ''))
+        await user.click(within(sheet).getByRole('button', { name: 'Cerrar' }))
+        return found
+      }
+      expect(await actions('Suelta')).toEqual(['Quitar del currículum'])
+      expect(await actions('Opcional')).toEqual(['Quitar del currículum'])
+      expect(await actions('Optativa')).toEqual(['Quitar del currículum'])
+      expect(await actions('Futura')).toEqual(['Quitar del currículum'])
+      expect(await actions('Básica')).toEqual(['Eximir de esta forma'])
+      expect(await actions('Mui Fah')).toEqual(['Eximir de esta forma', 'Quitar del currículum'])
+
+      await user.click(screen.getByRole('button', { name: 'Ver descripción de Suelta', hidden: true }))
+      await user.click(screen.getByRole('button', { name: 'Quitar del currículum' }))
+      expect(screen.getByRole('group', { name: 'Confirmar' }).textContent).toContain('¿Quitar Suelta del currículum de Marc Soler?')
+      expect(calls.some((call) => call.init?.method === 'DELETE')).toBe(false)
+      await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Suelta ya no está en el currículum de Marc Soler.'))
+      expect(calls.find((call) => call.init?.method === 'DELETE')!.url).toBe('/api/database/students/10/known-forms/301')
+      cleanup()
+
+      mockApi()
+      renderAt(instructor, '/alumnos/10')
+      await screen.findByText('Suelta')
+      await user.click(screen.getByRole('button', { name: 'Ver descripción de Suelta', hidden: true }))
+      expect(screen.queryByRole('button', { name: /^Quitar/u })).toBeNull()
+    } finally {
+      knownForms = defaultKnownForms
+    }
   })
 
   it('en el ordenador, la lista y la ficha del alumno elegido salen una al lado de la otra', async () => {

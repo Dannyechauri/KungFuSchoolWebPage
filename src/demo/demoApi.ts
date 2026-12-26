@@ -266,6 +266,7 @@ export async function installDemoApi() {
         change({ kind: 'known', studentId, forms: formIds.map((id) => formInfo(responses, Number(id))), learnedOn: String(body.learnedOn) })
         return json(200, { added: formIds.filter((id) => !known.has(id)), alreadyKnown: formIds.filter((id) => known.has(id)) })
       }
+      if (method === 'DELETE' && part === 'known-forms') { change({ kind: 'forget', studentId, formId: Number(last) }); return json(200, { formId: Number(last), removed: true }) }
       if (method === 'POST' && part === 'exemptions') {
         change({ kind: 'exempt', studentId, gradeId: Number(body.gradeId), form: formInfo(responses, Number(body.formId)), substitute: body.substituteFormId === null ? null : formInfo(responses, Number(body.substituteFormId)) })
         return json(200, body)

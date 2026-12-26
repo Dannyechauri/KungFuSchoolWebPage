@@ -12,6 +12,7 @@ export type StudentChange =
   | { kind: 'remove'; studentId: string; formId: number }
   | { kind: 'exempt'; studentId: string; gradeId: number; form: FormInfo; substitute: FormInfo | null }
   | { kind: 'known'; studentId: string; forms: FormInfo[]; learnedOn: string }
+  | { kind: 'forget'; studentId: string; formId: number }
   | { kind: 'electivesPerBelt'; gradeId: number; difference: number }
 type Row = Record<string, unknown>
 type Profile = {
@@ -82,7 +83,9 @@ function forget(responses: Responses, studentId: string, formId: number) {
   const known = responses[`/api/database/students/${studentId}/known-forms`]
   if (Array.isArray(known?.body)) known.body = known.body.filter((row: Row) => !same(row.id_forma, formId))
   const profile = profileOf(responses, studentId)
-  if (profile) profile.knownForms = profile.knownForms.filter((row) => row.id !== formId)
+  if (!profile) return
+  profile.knownForms = profile.knownForms.filter((row) => row.id !== formId)
+  for (const row of profile.gradeForms) if (row.id === formId) row.known = false
 }
 
 function addElective(responses: Responses, studentId: string, gradeId: number, form: FormInfo, status: 'PENDIENTE' | 'APROBADA') {
@@ -166,6 +169,13 @@ export function applyStudentChange(responses: Responses, change: StudentChange) 
     const profile = profileOf(responses, studentId)
     if (profile) profile.gradeForms = profile.gradeForms.filter((row) => !(row.elective && row.id === change.formId))
     withoutRequest(responses, studentId, change.formId)
+  } else if (change.kind === 'forget') {
+    forget(responses, studentId, change.formId)
+    for (const slots of slotLists(responses, studentId)) for (const slot of slots) {
+      // La de un cinturón superado deja libre su hueco; la del actual queda pendiente.
+      if (!slot.current) slot.electives = slot.electives.filter((item) => item.formId !== change.formId)
+      for (const item of slot.electives) if (item.formId === change.formId) item.known = false
+    }
   } else if (change.kind === 'exempt') {
     for (const slots of slotLists(responses, studentId)) {
       const slot = slots.find((item) => item.gradeId === change.gradeId)
