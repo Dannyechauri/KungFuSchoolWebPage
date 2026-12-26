@@ -21,6 +21,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
 }) {
   const [styleId, setStyleId] = useState(key(student.id_estilo_principal))
   const [gradeId, setGradeId] = useState(key(student.id_grado))
+  const [wushu, setWushu] = useState(student.es_wushu !== false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +65,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
       fecha_ingreso: String(data.get('ingreso') ?? ''),
       id_estilo_principal: styleId || null,
       id_grado: gradeId || null,
-      es_wushu: data.get('wushu') === 'on',
+      es_wushu: wushu,
     }
     // Solo se envía lo que ha cambiado (p. ej. el correo, que el backend comprueba que no esté repetido).
     const before: StudentPatch = {
@@ -117,7 +118,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
             </SelectField>
           </label>
           <label className={labelClass}>Grado
-            <SelectField value={gradeId} onChange={(event) => setGradeId(event.currentTarget.value)} disabled={!styleId}>
+            <SelectField value={gradeId} onChange={(event) => { setGradeId(event.currentTarget.value); /* Quien tiene cinturón sigue el sistema: se marca solo, y aún se puede desmarcar. */ if (event.currentTarget.value) setWushu(true) }} disabled={!styleId}>
               <option value="">Sin grado</option>
               {styleGrades.map((grade) => <option key={key(grade.id_grado)} value={key(grade.id_grado)}>{grade.nombre}</option>)}
             </SelectField>
@@ -125,7 +126,7 @@ export function StudentDataSheet({ student, styles, grades, onClose, onSaved }: 
         </div>
         {styleId && !styleGrades.length ? <p className="m-0 text-xs text-muted">Este estilo todavía no tiene grados.</p> : null}
         <label className="flex min-h-11 items-start gap-3 rounded-soft border border-line bg-white p-3 text-sm text-ink">
-          <input className="mt-0.5 size-5 shrink-0 accent-red" type="checkbox" name="wushu" defaultChecked={student.es_wushu !== false} />
+          <input className="mt-0.5 size-5 shrink-0 accent-red" type="checkbox" name="wushu" checked={wushu} onChange={(event) => setWushu(event.currentTarget.checked)} />
           <span>
             <strong className="block">Wushu</strong>
             <span className="text-muted">Sigue el sistema de cinturones y ve su currículum marcial. Si se desmarca, su cinturón y sus formas se conservan pero no se le muestran.</span>

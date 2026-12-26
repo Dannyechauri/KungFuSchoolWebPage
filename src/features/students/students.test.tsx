@@ -216,6 +216,22 @@ describe('Alumnos y Gestión', () => {
     expect(puts).toEqual([['/api/database/tables/alumnos/rows/10', { es_wushu: false }]])
     cleanup()
 
+    // A quien no lo es, ponerle un cinturón le marca la casilla sola; aún se puede desmarcar.
+    const more = mockApi()
+    renderAt(admin, '/gestion/alumnos/11')
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Editar datos' }))
+    const box = sheet.getByRole('checkbox', { name: /Wushu/u }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    await user.selectOptions(sheet.getByRole('combobox', { name: 'Estilo' }), '1')
+    expect(box.checked).toBe(false)
+    await user.selectOptions(sheet.getByRole('combobox', { name: 'Grado' }), '1')
+    expect(box.checked).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(more.find((call) => call.init?.method === 'PUT')).toBeTruthy())
+    expect(JSON.parse(String(more.find((call) => call.init?.method === 'PUT')!.init?.body))).toEqual({ id_estilo_principal: '1', id_grado: '1', es_wushu: true })
+    cleanup()
+
     // El tipo es solo para la gestión del admin: en «Alumnos» del instructor no aparece.
     mockApi()
     renderAt(instructor, '/alumnos')
