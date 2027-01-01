@@ -3,8 +3,10 @@ import { invalidateRows } from '../features/students/studentsApi'
 import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../api/client'
 import { PanelCard } from '../components/PanelCard'
+import { PasswordInput } from '../components/PasswordInput'
 import { SelectField } from '../components/SelectField'
 import { useAuth } from '../features/auth/useAuth'
+import { currentLocale, t } from '../i18n/i18n'
 
 type ForeignKey = { tableName: string; columnName: string }
 type Column = {
@@ -20,7 +22,7 @@ type Row = Record<string, unknown>
 type ReferencedTable = { columns: Column[]; rows: Row[] }
 type StudentComment = { id: number; authorId: number; author: string; role: 'ADMIN' | 'INSTRUCTOR'; comment: string; createdAt: string }
 
-const studentCommentDateFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+const studentCommentDateFormatter = new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 
 const tableLabels: Record<string, string> = {
   administradores: 'Administradores',
@@ -57,23 +59,35 @@ const friendlyFieldLabels: Record<string, string> = {
   correo_electronico: 'Correo electrónico',
   descripcion: 'Descripción',
   dia_semana: 'Día de la semana',
+  creador_rol: 'Creada por',
   es_instructor: 'También es instructor',
+  es_opcional: 'Opcional',
+  es_wushu: 'Wushu (practica artes marciales chinas)',
+  estado_instructor: 'Respuesta del instructor',
+  fecha_contratacion: 'Instructor desde',
   fecha_fin: 'Fecha de fin',
   fecha_hora: 'Fecha y hora de inicio',
   fecha_hora_fin: 'Fecha y hora de fin',
+  fecha_ingreso: 'Fecha de ingreso',
   fecha_inicio: 'Fecha de inicio',
   fecha_nacimiento: 'Fecha de nacimiento',
+  formas_optativas: 'Optativas que pide',
+  formas_requeridas: 'Formas requeridas',
   hora_fin: 'Hora de fin',
   hora_inicio: 'Hora de inicio',
   id_estilo_principal: 'Estilo principal',
   id_estilo_especialidad: 'Especialidad (estilo)',
   limite_participantes: 'Aforo',
+  modificado_manualmente: 'Cambiada a mano',
   mostrar_asistentes: 'Mostrar asistentes',
   nombre: 'Nombre',
   obligatorio: 'Obligatoria',
+  oculto_calendario: 'Oculta en el calendario',
   orden: 'Orden',
+  orden_grado: 'Orden',
   tema: 'Tema',
   tipo_curso: 'Tipo de curso',
+  visibilidad: 'Quién lo ve',
 }
 
 const friendlyAddLabels: Record<string, string> = {
@@ -351,14 +365,13 @@ function FormPicker({ label, groups, styleValue, onStyleChange, value, onChange 
   )
 }
 
-function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canRemoveKnownForm, canMarkLearning, onPendingDateChange }: {
+function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormStatus, canMarkLearning, onPendingDateChange }: {
   kind: RelationshipKind
   recordId: string
   gradeId?: string
   /** Estilo del alumno o del grado: sus formas salen primero en los desplegables. */
   styleId?: string
   canManageFormStatus: boolean
-  canRemoveKnownForm: boolean
   canMarkLearning: boolean
   onPendingDateChange?: (formId: string, date: string | null) => void
 }) {
@@ -372,7 +385,6 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   const [learnedOn, setLearnedOn] = useState(localDateValue)
   const [learnedDates, setLearnedDates] = useState<Record<string, string>>({})
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({})
-  const [newFormOptional, setNewFormOptional] = useState(false)
   const [pickerStyleId, setPickerStyleId] = useState(styleId ?? '')
 
   const relatedTables = relatedTablesByKind[kind]
@@ -406,7 +418,8 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   const learningFormsById = new Map(learningForms.map((row) => [String(row.id_forma), row]))
   const gradeForms = (data.grado_forma ?? []).filter((row) => {
     const ownerGradeId = kind === 'student' ? gradeId : recordId
-    return ownerGradeId !== undefined && String(row.id_grado) === ownerGradeId
+    // Una opcional que quede en un grado de antes solo se ve en el grado, para quitarla.
+    return ownerGradeId !== undefined && String(row.id_grado) === ownerGradeId && !(kind === 'student' && row.es_opcional === true)
   })
   const knownFormsById = new Map(studentForms.map((row) => [String(row.id_forma), row]))
   const studentFormRows = [
@@ -482,7 +495,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
   }
 
   function removeRelation(tableName: string, label: string, payload: Row, id: string) {
-    if (!window.confirm(`¿Quitar ${label}?`)) return
+    if (!window.confirm(t(`¿Quitar ${label}?`))) return
     void changeRelation(tableName, 'DELETE', payload, id)
   }
 
@@ -525,7 +538,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                       <strong className="block text-sm text-ink">{formName}</strong>
                       <span className="text-xs text-muted">
                         {styleName}
-                        {grade ? ` · ${grade.es_opcional === true ? 'Opcional' : 'Obligatoria'}` : ' · Fuera del grado actual'}
+                        {grade ? ' · Obligatoria' : isLearning && learning.opcional === true ? ' · Opcional' : ' · Fuera del grado actual'}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -539,7 +552,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                             <span className="text-xs text-muted">Actualizado {learningUpdatedOnLabel}</span>
                           </div>
                         ) : null}
-                        {canManageFormStatus || (canRemoveKnownForm && isKnown) ? (
+                        {canManageFormStatus ? (
                           <button
                             className="text-sm font-bold text-ink underline disabled:opacity-50"
                             type="button"
@@ -577,7 +590,7 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                           />
                         </>
                       ) : null}
-                      {canMarkLearning && grade && !isKnown ? (
+                      {canMarkLearning && (grade || isLearning) && !isKnown ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <label className="text-xs font-bold text-muted" htmlFor={`progress-${formId}`}>Avance (%)</label>
                           <input
@@ -627,14 +640,13 @@ function RelationshipDetails({ kind, recordId, gradeId, styleId, canManageFormSt
                 const form = formById.get(String(row.id_forma))
                 const style = form ? styleById.get(String(form.id_estilo)) : undefined
                 const optional = row.es_opcional === true
-                return <li key={String(row.id_forma)} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><strong className="block text-sm text-ink">{String(form?.nombre ?? `Forma ${row.id_forma}`)}</strong><span className="text-xs text-muted">{String(style?.nombre ?? 'Estilo sin indicar')}</span></div><label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={optional} disabled={isSaving} onChange={(event) => void changeRelation('grado_forma', 'PUT', { es_opcional: event.currentTarget.checked }, `${recordId},${String(row.id_forma)}`)} />Opcional</label><button className="text-sm font-bold text-red-dark underline disabled:opacity-50" type="button" disabled={isSaving} onClick={() => removeRelation('grado_forma', `la forma ${String(form?.nombre ?? '')} de este grado`, { id_grado: recordId, id_forma: row.id_forma }, `${recordId},${String(row.id_forma)}`)}>Quitar</button></li>
+                return <li key={String(row.id_forma)} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><strong className="block text-sm text-ink">{String(form?.nombre ?? `Forma ${row.id_forma}`)}</strong><span className="text-xs text-muted">{String(style?.nombre ?? 'Estilo sin indicar')}</span></div>{optional ? <span className="text-sm text-muted">Opcional</span> : null}<button className="text-sm font-bold text-red-dark underline disabled:opacity-50" type="button" disabled={isSaving} onClick={() => removeRelation('grado_forma', `la forma ${String(form?.nombre ?? '')} de este grado`, { id_grado: recordId, id_forma: row.id_forma }, `${recordId},${String(row.id_forma)}`)}>Quitar</button></li>
               })}
             </ul>
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto_auto]">
             <FormPicker label="Añadir forma al grado" groups={availableFormGroups} styleValue={pickerStyleId} onStyleChange={(value) => { setPickerStyleId(value); setSelectedFormId('') }} value={selectedFormId} onChange={setSelectedFormId} />
-            <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-muted"><input type="checkbox" checked={newFormOptional} onChange={(event) => setNewFormOptional(event.currentTarget.checked)} />Opcional</label>
-            <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, es_opcional: newFormOptional })}>Añadir</button>
+            <button className="min-h-11 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={isSaving || !selectedFormId} onClick={() => void changeRelation('grado_forma', 'POST', { id_grado: recordId, id_forma: selectedFormId, es_opcional: false })}>Añadir</button>
           </div>
         </div>
       ) : null}
@@ -753,6 +765,8 @@ export function DataManagementPage() {
   const editableColumns = columns.filter((column) => !column.autoGenerated
     && (isCreating || !column.primaryKey)
     && (isAdmin || !['password_hash', 'es_instructor', 'activo'].includes(column.name))
+    // Al crear una cuenta, el tipo lo pone el servidor según el cinturón y el estilo; después se cambia en su ficha.
+    && !(isCreating && table === 'alumnos' && column.name === 'es_wushu')
     && !(table === 'instructores' && ['id_alumno', 'nombre', 'activo'].includes(column.name))
     && !(['cursos_agendados', 'horarios_recurrentes'].includes(table) && column.name === 'activo'))
   const visibleColumns = columns.filter((column) => column.name !== 'password_hash').slice(0, 6)
@@ -858,14 +872,18 @@ export function DataManagementPage() {
     try {
       const id = encodeURIComponent(rowId(row, columns))
       const impact = table === 'instructores'
-        ? await apiRequest<{ hasAssignments: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
+        ? await apiRequest<{ hasAssignments: boolean; hasClassHistory?: boolean }>(`/api/database/instructors/${id}/deletion-impact`)
         : null
+      // Borrar a un instructor no borra sus clases: se quedan sin instructor (con su historial) hasta que
+      // asignes a otro. Normalmente es mejor darle de baja, que se puede deshacer.
       const confirmation = table === 'alumnos'
-        ? '¿Eliminar este alumno y todos sus datos y relaciones? Si también es instructor, se eliminarán sus clases y horarios, incluidas las participaciones de otras personas.'
-        : impact?.hasAssignments
-          ? 'Este instructor está asignado a uno o más cursos o tiene historial. ¿Está seguro de que desea eliminarlo? Se eliminarán sus sesiones y horarios, incluido su historial y las participaciones de otras personas, y sus participaciones futuras como instructor.'
-          : '¿Eliminar este registro?'
-      if (!window.confirm(confirmation)) return
+        ? '¿Eliminar este alumno y todos sus datos? Si es instructor, sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro. Si solo deja la escuela, mejor dale de baja: se puede deshacer.'
+        : impact?.hasClassHistory
+          ? '¿Eliminar este instructor? Sus clases y horarios (también los pasados) se quedarán sin instructor hasta que asignes a otro; lo verás en Gestión. Si solo deja de dar clases, mejor desactívalo: se puede deshacer.'
+          : impact?.hasAssignments
+            ? 'Este instructor participa en clases de otros. ¿Eliminarlo? Se quitarán sus participaciones futuras como instructor.'
+            : '¿Eliminar este registro?'
+      if (!window.confirm(t(confirmation))) return
       const query = impact?.hasAssignments ? '?confirmAssignments=true' : ''
       await apiRequest(`/api/database/tables/${encodeURIComponent(table)}/rows/${id}${query}`, { method: 'DELETE' })
       setIsLoading(true)
@@ -935,7 +953,7 @@ export function DataManagementPage() {
           </div>
           {isAdministratorTable ? <p className="mt-3 text-sm text-muted">Puedes crear varias cuentas ADMIN. Por seguridad, siempre debe quedar al menos una cuenta.</p> : null}
 
-      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
+      {error ? <p className="mt-4 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
 
           {isCreating || editingRow ? (
             referenceOptionsLoading ? (
@@ -1029,7 +1047,7 @@ export function DataManagementPage() {
                     const isPassword = column.name === 'password_hash'
                     const inputType = isPassword ? 'password' : column.dataType === 'date' ? 'date' : column.dataType.includes('timestamp') ? 'datetime-local' : isNumber(column) ? 'number' : 'text'
                     const required = isPassword ? isCreating && (table === 'administradores' || table === 'alumnos') : !column.nullable
-                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}<input className={inputClass} name={column.name} type={inputType} defaultValue={isPassword ? '' : value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} minLength={isPassword ? 8 : undefined} autoComplete={isPassword ? 'new-password' : undefined} /></label>
+                    return <label key={column.name} className="grid gap-2 text-sm font-bold text-muted">{isPassword ? editingRow ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña inicial (mín. 8 caracteres)' : fieldLabel(column)}{isPassword ? <PasswordInput className={inputClass} name={column.name} visibilityLabel={editingRow ? 'nueva contraseña' : 'contraseña inicial'} defaultValue="" required={required} minLength={8} autoComplete="new-password" /> : <input className={inputClass} name={column.name} type={inputType} defaultValue={value.slice(0, inputType === 'datetime-local' ? 16 : undefined)} required={required} />}</label>
                   })}
                   <div className="flex flex-wrap gap-3 md:col-span-2 xl:col-span-3">
                     <button className="min-h-10 rounded-full bg-red px-5 text-sm font-bold text-white disabled:opacity-50" type="submit" disabled={isSaving || (editingRow !== null && table === 'administradores')}>{isSaving ? 'Guardando…' : 'Guardar'}</button>
@@ -1045,7 +1063,6 @@ export function DataManagementPage() {
                     gradeId={table === 'alumnos' ? String(editingRow.id_grado ?? '') : undefined}
                     styleId={table === 'alumnos' ? String(editingRow.id_estilo_principal ?? '') : table === 'grados' ? String(editingRow.id_estilo ?? '') : undefined}
                                       canManageFormStatus={isAdmin}
-                                      canRemoveKnownForm={isInstructor}
                                       canMarkLearning={isInstructor}
                     onPendingDateChange={(formId, date) => setPendingStudentFormDates((current) => {
                       if (date === null) {

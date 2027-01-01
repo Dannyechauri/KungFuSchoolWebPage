@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 
+/* Alto de la app en el móvil. En el navegador, 100dvh: lo visible, sin contar sus barras. Instalada no hay
+   barras y tiene que ser 100vh: al abrirla, iOS da un 100dvh corto (sin la barra de estado) y solo lo corrige
+   si la página pasa de esa medida; con 100dvh se queda corto y el menú de abajo parece el doble de alto. */
+:root { --app-height: 100dvh; }
+@media (display-mode: standalone) {
+  :root { --app-height: 100vh; }
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -36,6 +44,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Tema oscuro: el fondo sin el brillo blanco del degradado del claro. */
+  :root[data-theme="dark"] body {
+    background:
+      radial-gradient(circle at top left, rgb(214 168 76 / 10%), transparent 32rem),
+      var(--color-canvas);
+  }
+
   /* Móvil: franja fija del color de la cabecera bajo la barra de estado (hora, batería).
      iOS ya no usa theme-color y tiñe esa zona con lo que hay pegado arriba; así queda
      oscura y continua con la cabecera, también como app instalada. */
@@ -48,11 +63,23 @@
       background: var(--color-sidebar);
     }
 
+    /* En el móvil, la página mide justo lo visible (100vh en Safari es más alto y la dejaba moverse):
+       solo se desplaza la zona del contenido. */
+    body {
+      min-height: var(--app-height);
+    }
+
     #root {
-      min-height: 100dvh;
+      min-height: var(--app-height);
       background:
         radial-gradient(circle at top left, rgb(201 154 58 / 16%), transparent 32rem),
         linear-gradient(135deg, rgb(255 255 255 / 45%), transparent 20rem),
+        var(--color-canvas);
+    }
+
+    :root[data-theme="dark"] #root {
+      background:
+        radial-gradient(circle at top left, rgb(214 168 76 / 10%), transparent 32rem),
         var(--color-canvas);
     }
 
@@ -86,8 +113,27 @@
     border-color: var(--color-gold);
   }
 
+  /* Los campos de fecha y hora de Safari (iPhone, iPad y Mac) no encogen por debajo de su ancho
+     propio: en una fila de dos columnas estrecha se montan sobre el de al lado. Así ocupan su
+     columna como cualquier otro campo, en cualquier pantalla. */
+  input:where([type="date"], [type="time"], [type="datetime-local"]) {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input:where([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   :where(button:focus-visible, a[href]:focus-visible, summary:focus-visible, [role="button"]:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible) {
     outline: 2px solid var(--color-gold);
     outline-offset: 2px;
   }
 }
+
+/* Contenido que cambia en su sitio (p. ej. la tarjeta grande de Hoy): entra con suavidad. */
+@keyframes appear { from { opacity: 0; transform: translateY(0.5rem); } }
+.appear { animation: appear 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .appear { animation: none; } }

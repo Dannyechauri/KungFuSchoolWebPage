@@ -1,3 +1,4 @@
+import { schoolText } from '../../i18n/i18n'
 import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
 import { MarkdownField, markdownToPlain } from '../../components/Markdown'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -6,14 +7,17 @@ import { PanelCard } from '../../components/PanelCard'
 import { SelectField } from '../../components/SelectField'
 import { Sheet } from '../../components/Sheet'
 import {
+  courseVisibilityLabels,
   createCalendarCourse,
   entityKey,
   getCalendarCourses,
   updateCalendarCourse,
   type CalendarCourse,
   type CoursePayload,
+  type CourseVisibility,
 } from '../calendar/calendarApi'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
+import { Loading } from '../../motion/Loading'
 
 type Kind = CalendarCourse['tipo_curso']
 
@@ -33,6 +37,7 @@ function CourseSheet({ course, kind, onClose, onSaved }: { course: CalendarCours
       tema: String(data.get('tema')).trim(),
       descripcion: String(data.get('descripcion') || '').trim() || null,
       tipo_curso: String(data.get('tipo_curso')) as Kind,
+      visibilidad: String(data.get('visibilidad') || 'TODOS') as CourseVisibility,
     }
     setSaving(true)
     setError(null)
@@ -60,6 +65,12 @@ function CourseSheet({ course, kind, onClose, onSaved }: { course: CalendarCours
             <option value="HABITUAL">Habitual · se repite cada semana</option>
             <option value="CURSO_ESPECIAL">Curso especial · días sueltos</option>
           </SelectField>
+        </label>
+        <label className={labelClass}>Quién lo ve
+          <SelectField name="visibilidad" defaultValue={course?.visibilidad ?? 'TODOS'}>
+            {(Object.keys(courseVisibilityLabels) as CourseVisibility[]).map((value) => <option key={value} value={value}>{courseVisibilityLabels[value]}</option>)}
+          </SelectField>
+          <small className="font-normal text-muted">Los instructores ven todos los cursos, menos los de «Nadie». La clase siempre sale en el calendario: quien no puede verla completa solo ve el título y la hora. El instructor que la da la ve entera. Quien deje de verla sale de sus clases futuras.</small>
         </label>
         <label className={labelClass}>Descripción<MarkdownField label="Descripción" className={`${inputClass} min-h-24 py-3`} name="descripcion" defaultValue={course?.descripcion ?? ''} maxLength={255} rows={3} /></label>
         {error ? <p className="m-0 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
@@ -117,7 +128,7 @@ export function CoursesPage() {
           <button className="mt-2 text-sm font-bold underline" type="button" onClick={() => setReload((value) => value + 1)}>Reintentar</button>
         </PanelCard>
       ) : null}
-      {courses === null && !error ? <p className="m-0 text-sm text-muted">Cargando cursos…</p> : null}
+      {courses === null && !error ? <Loading className="m-0 text-sm text-muted">Cargando cursos…</Loading> : null}
 
       {courses !== null ? (
         <PanelCard className={`px-4 py-1 ${kind === 'CURSO_ESPECIAL' ? 'border-[#0e9f6e]/60! bg-[#0e9f6e]/10!' : ''}`}>
@@ -128,8 +139,8 @@ export function CoursesPage() {
                 <li key={entityKey(course.id_curso)}>
                   <button className={`flex min-h-14 w-full items-center gap-3 py-2 text-left text-ink ${tableRowClass}`} style={tableColumns(COURSE_COLUMNS)} type="button" onClick={() => { setNotice(null); setEditing(course) }}>
                     <span className="min-w-0 flex-1 lg:contents">
-                      <strong className="block truncate text-sm">{course.nombre}</strong>
-                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(course.descripcion)}` : ''}</small>
+                      <strong className="flex items-center text-sm"><span className="min-w-0 truncate">{course.nombre}</span>{course.visibilidad && course.visibilidad !== 'TODOS' ? <span className="ml-1.5 shrink-0 rounded-full bg-ink/8 px-1.5 py-px text-[0.65rem] font-bold text-muted">{courseVisibilityLabels[course.visibilidad]}</span> : null}</strong>
+                      <small className="block truncate text-xs text-muted">{course.tema}{course.descripcion ? ` · ${markdownToPlain(schoolText(course.descripcion))}` : ''}</small>
                     </span>
                     <span className="text-xl leading-none text-muted" aria-hidden="true">›</span>
                   </button>

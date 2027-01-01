@@ -64,7 +64,7 @@ describe('ScheduleForm', () => {
     expect(screen.queryByLabelText('Límite de plazas de alumno')).toBeNull()
   })
 
-  it('permite al administrador fijar el aforo y ocultar el número de asistentes', async () => {
+  it('permite al administrador fijar el aforo y enseñar cuántos asisten, que de base está oculto', async () => {
     const onSubmitRule = vi.fn()
     const user = userEvent.setup()
 
@@ -90,13 +90,14 @@ describe('ScheduleForm', () => {
     expect((limit as HTMLInputElement).disabled).toBe(true)
     await user.click(screen.getByLabelText('Sin límite de participantes'))
     await user.type(limit, '12')
+    expect((screen.getByLabelText('Mostrar a los alumnos cuántos asisten') as HTMLInputElement).checked).toBe(false)
     await user.click(screen.getByLabelText('Mostrar a los alumnos cuántos asisten'))
     await user.click(screen.getByRole('button', { name: 'Programar horario' }))
 
     expect(onSubmitRule).toHaveBeenCalledWith(null, expect.objectContaining({
       weekdays: [2, 6],
       participantLimit: 12,
-      showAttendeeCount: false,
+      showAttendeeCount: true,
     }))
   })
 })

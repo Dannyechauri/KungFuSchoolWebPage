@@ -1,7 +1,9 @@
 import { TableHead, tableColumns, tableRowClass } from '../../components/ResponsiveTable'
+import { t } from '../../i18n/i18n'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BackLink } from '../../components/BackLink'
 import { PanelCard } from '../../components/PanelCard'
+import { ConfirmChoice } from '../../components/ConfirmChoice'
 import { Sheet } from '../../components/Sheet'
 import { calendarErrorMessage } from '../calendar/calendarErrors'
 import { BeltMark } from '../students/BeltMark'
@@ -14,15 +16,17 @@ import {
   getStyles,
   key,
   removeGradeForm,
-  setGradeFormOptional,
+  setGradeElectives,
   type FormRow,
   type GradeFormRow,
   type GradeRow,
   type StyleRow,
 } from '../students/studentsApi'
+import { Loading } from '../../motion/Loading'
 
 type Data = { styles: StyleRow[]; grades: GradeRow[]; forms: FormRow[]; gradeForms: GradeFormRow[] }
 
+// Se puede buscar por el nombre en castellano o por el que se ve en catalán.
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const inputClass = 'min-h-11 w-full rounded-soft border border-line bg-white px-3 text-base text-ink'
 
@@ -33,7 +37,7 @@ function AddFormsSheet({ grade, forms, taken, onClose, onSaved }: { grade: Grade
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const term = normalize(query.trim())
-  const shown = forms.filter((form) => !term || normalize(form.nombre).includes(term))
+  const shown = forms.filter((form) => !term || normalize(`${form.nombre} ${t(form.nombre)}`).includes(term))
 
   async function save() {
     setSaving(true)
@@ -54,7 +58,7 @@ function AddFormsSheet({ grade, forms, taken, onClose, onSaved }: { grade: Grade
       footer={<button className="min-h-12 rounded-full bg-red text-base font-bold text-white disabled:opacity-50" type="button" disabled={saving || !selected.size} onClick={() => void save()}>{saving ? 'Guardando…' : selected.size ? `Añadir ${selected.size} ${selected.size === 1 ? 'forma' : 'formas'}` : 'Elige formas'}</button>}
     >
       <input className={inputClass} type="search" placeholder="Buscar forma" aria-label="Buscar forma" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
-      <p className="m-0 text-xs text-muted">Se añaden como obligatorias; luego puedes marcar alguna como opcional.</p>
+      <p className="m-0 text-xs text-muted">Se añaden como obligatorias. Las opcionales se ponen en la ficha de cada alumno.</p>
       <ul className="m-0 grid list-none gap-0.5 p-0" aria-label="Formas del estilo">
         {shown.map((form) => {
           const formId = key(form.id_forma)
@@ -123,8 +127,37 @@ function NewFormSheet({ style, onClose, onSaved }: { style: StyleRow; onClose: (
 }
 
 /**
+ * Cuántas optativas pide un cinturón. El − / + solo cambia el número en pantalla; se guarda de una
+ * vez con «Aplicar», sin una llamada al servidor por cada toque.
+ */
+function ElectivesCounter({ gradeName, saved, disabled, onApply }: { gradeName: string; saved: number; disabled: boolean; onApply: (count: number) => Promise<unknown> }) {
+  const [count, setCount] = useState(saved)
+  const changed = count !== saved
+  return (
+    <div className="mt-1 grid gap-2 border-t border-line pt-2" role="group" aria-label={`Optativas que pide ${gradeName}`}>
+      <div className="flex min-h-12 items-center gap-3">
+        <span className="min-w-0 flex-1 text-sm text-ink">
+          <strong className="block">Optativas que pide este cinturón</strong>
+          <small className="block text-xs text-muted">Cada alumno tiene las suyas. Con 0 no se piden.</small>
+        </span>
+        <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-ink disabled:opacity-40" type="button" disabled={disabled || count <= 0} aria-label={`Una optativa menos en ${gradeName}`} onClick={() => setCount((value) => value - 1)}>−</button>
+        <output className="w-6 text-center text-lg font-bold tabular-nums text-ink" aria-live="polite">{count}</output>
+        <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg font-bold text-ink disabled:opacity-40" type="button" disabled={disabled || count >= 10} aria-label={`Una optativa más en ${gradeName}`} onClick={() => setCount((value) => value + 1)}>+</button>
+      </div>
+      {changed ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="min-h-9 rounded-full px-3 text-xs font-bold text-muted" type="button" disabled={disabled} onClick={() => setCount(saved)}>Deshacer</button>
+          <button className="min-h-9 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={disabled} onClick={() => void onApply(count)}>Aplicar ({saved} → {count})</button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
  * Gestión › Grados y formas (ticket C2): por estilo, sus grados en orden y, en cada uno, sus formas
- * (obligatoria u opcional). Las obligatorias son las del examen para el grado siguiente.
+ * obligatorias, que son las del examen para el grado siguiente. Las opcionales son de cada alumno: si
+ * queda alguna puesta en un grado de antes, sale marcada para quitarla (ya no le cuenta a nadie).
  * Crear o reordenar grados se hace en el modo avanzado.
  */
 const GRADE_COLUMNS = '1rem minmax(12rem,1fr) minmax(0,2fr) 1.5rem'
@@ -135,6 +168,7 @@ export function GradesFormsPage() {
   const [openGrade, setOpenGrade] = useState<string | null>(null)
   const [sheet, setSheet] = useState<'add' | 'new' | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -190,7 +224,7 @@ export function GradesFormsPage() {
 
       {notice ? <p className="m-0 rounded-soft bg-green-100 p-3 text-sm font-bold text-green-800" role="status">{notice}</p> : null}
       {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-      {!data && !error ? <p className="m-0 text-sm text-muted">Cargando grados…</p> : null}
+      {!data && !error ? <Loading className="m-0 text-sm text-muted">Cargando grados…</Loading> : null}
 
       {data && currentStyle ? (
         <PanelCard className="px-4 py-1">
@@ -200,7 +234,7 @@ export function GradesFormsPage() {
               {grades.map((grade) => {
                 const gradeId = key(grade.id_grado)
                 const rows = rowsOf(gradeId).sort((a, b) => Number(a.es_opcional) - Number(b.es_opcional) || (formById.get(key(a.id_forma))?.nombre ?? '').localeCompare(formById.get(key(b.id_forma))?.nombre ?? '', 'es'))
-                const optional = rows.filter((row) => row.es_opcional).length
+                const electives = Number(grade.formas_optativas ?? 0)
                 const open = openGrade === gradeId
                 return (
                   <li key={gradeId}>
@@ -208,7 +242,7 @@ export function GradesFormsPage() {
                       <BeltMark color={grade.color_cinturon} className="size-4 ring-1 ring-ink/15" />
                       <span className="min-w-0 flex-1 lg:contents">
                         <strong className="block truncate text-sm text-ink">{grade.nombre}</strong>
-                        <small className="block text-xs text-muted">{rows.length} {rows.length === 1 ? 'forma' : 'formas'}{optional ? ` · ${optional} ${optional === 1 ? 'opcional' : 'opcionales'}` : ''}</small>
+                        <small className="block text-xs text-muted">{rows.length} {rows.length === 1 ? 'forma' : 'formas'}{electives ? ` · ${electives} ${electives === 1 ? 'optativa' : 'optativas'}` : ''}</small>
                       </span>
                       <span className={`text-xl leading-none text-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true">›</span>
                     </button>
@@ -221,20 +255,27 @@ export function GradesFormsPage() {
                               const name = formById.get(formId)?.nombre ?? `Forma ${formId}`
                               const rowKey = `${gradeId}-${formId}`
                               return (
-                                <li key={formId} className="flex min-h-11 items-center gap-2 text-sm">
+                                <li key={formId} className="grid text-sm">
+                                  <div className="flex min-h-11 items-center gap-2">
                                   <span className="min-w-0 flex-1 text-ink">{name}</span>
-                                  <button className={`min-h-8 shrink-0 rounded-full border px-2.5 text-xs font-bold disabled:opacity-50 ${row.es_opcional ? 'border-line text-muted' : 'border-ink/20 bg-ink/5 text-ink'}`} type="button" disabled={busy !== null} aria-label={`${name}: ${row.es_opcional ? 'opcional' : 'obligatoria'}. Cambiar`} onClick={() => void run(rowKey, () => setGradeFormOptional(gradeId, formId, !row.es_opcional))}>
-                                    {row.es_opcional ? 'opcional' : 'obligatoria'}
-                                  </button>
-                                  <button className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busy !== null} aria-label={`Quitar ${name} de ${grade.nombre}`} onClick={() => void run(rowKey, () => removeGradeForm(gradeId, formId))}>
+                                  {row.es_opcional ? <small className="shrink-0 text-xs text-muted">opcional</small> : null}
+                                  <button className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5 disabled:opacity-50" type="button" disabled={busy !== null} aria-label={`Quitar ${name} de ${grade.nombre}`} onClick={() => setConfirmRemove(rowKey)}>
                                     <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                                   </button>
+                                  </div>
+                                  {/* La confirmación va debajo, sin mover la fila. */}
+                                  {confirmRemove === rowKey ? (
+                                    <div className="pb-2">
+                                      <ConfirmChoice question={`¿Quitar ${name} de ${grade.nombre}? Dejará de contar para este cinturón.`} confirmLabel="Sí, quitar" tone="leave" compact busy={busy !== null} onConfirm={() => { setConfirmRemove(null); void run(rowKey, () => removeGradeForm(gradeId, formId)) }} onCancel={() => setConfirmRemove(null)} />
+                                    </div>
+                                  ) : null}
                                 </li>
                               )
                             })}
                           </ul>
                         ) : <p className="m-0 text-sm text-muted">Este grado todavía no tiene formas.</p>}
                         <button className="min-h-10 w-fit text-sm font-bold text-red-dark" type="button" onClick={() => setSheet('add')}>+ Añadir formas</button>
+                        <ElectivesCounter key={`${gradeId}-${electives}`} gradeName={grade.nombre} saved={electives} disabled={busy !== null} onApply={(count) => run(`${gradeId}-optativas`, () => setGradeElectives(gradeId, count))} />
                       </div>
                     ) : null}
                   </li>

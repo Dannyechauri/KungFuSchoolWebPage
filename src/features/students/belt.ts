@@ -9,3 +9,6 @@ export function beltSwatch(color: string | null | undefined) {
   const key = (color ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
   return beltColors[key] ?? null
 }
+
+/** «Cinturón Verde · Shaolin del Norte», o solo lo que tenga; vacío si no tiene ninguno. */
+export const beltAndStyle = (belt: string | undefined, style: string | undefined) => [belt, style].filter(Boolean).join(' · ')

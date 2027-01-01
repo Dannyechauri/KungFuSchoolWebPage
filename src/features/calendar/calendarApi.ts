@@ -8,6 +8,8 @@ export type CalendarCourse = {
   tema: string
   descripcion: string | null
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
+  /** Quién ve completo el curso; solo llega al admin. */
+  visibilidad?: CourseVisibility
 }
 
 export type CalendarInstructor = {
@@ -56,7 +58,8 @@ export type EventNotifications = { requests: EventRequest[]; responses: EventRes
 export type CalendarEvent = {
   id_curso_agendado: EntityId
   id_curso: EntityId
-  id_instructor: EntityId
+  /** null si su instructor se ha borrado (la clase queda «sin instructor»). */
+  id_instructor: EntityId | null
   id_sala: EntityId | null
   fecha_hora: string
   fecha_hora_fin: string
@@ -79,7 +82,15 @@ export type CalendarEvent = {
   mi_participacion: { rol: ParticipationRole; serie: boolean } | null
   /** Si el usuario se ha apuntado alguna vez a esta serie (entera o a alguna fecha). */
   serie_conocida?: boolean
+  /** Clase que esta cuenta no puede ver completa: solo llegan el título y la hora (sin instructor ni sala). */
+  restringida?: boolean
+  /** Quien la tenía está de baja o desactivado: queda «sin instructor» hasta que el admin asigne a otro. */
+  sin_instructor?: boolean
+  /** Quién ve completo el curso; solo llega al admin. */
+  visibilidad?: CourseVisibility
 }
+
+export type CourseVisibility = 'TODOS' | 'WUSHU' | 'NO_WUSHU' | 'NADIE'
 
 export type ParticipationRole = 'ALUMNO' | 'INSTRUCTOR'
 export type ParticipationScope = 'occurrence' | 'series'
@@ -101,8 +112,11 @@ export type RecurringRule = {
   id_curso: EntityId
   curso_nombre: string
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
-  id_instructor: EntityId
-  instructor_nombre: string
+  /** null si su instructor se ha borrado, o si es de un curso que no puede ver. */
+  id_instructor: EntityId | null
+  instructor_nombre: string | null
+  /** Quien lo tenía está de baja o desactivado. */
+  sin_instructor?: boolean
   id_sala: EntityId | null
   sala_nombre: string | null
   dia_semana: number
@@ -114,11 +128,14 @@ export type RecurringRule = {
   limite_participantes: number | null
   mostrar_asistentes: boolean
   puede_modificar: boolean
+  /** De un curso que esta cuenta no puede ver completo: solo llegan el curso, el día y la hora. */
+  restringida?: boolean
 }
 
 export type EventPayload = ParticipationSettings & {
   courseId: number
-  instructorId: number
+  /** Sin él, al editar: sigue quien estaba, o sin instructor. */
+  instructorId?: number
   roomId: number
   startAt: string
   endAt: string
@@ -127,7 +144,8 @@ export type EventPayload = ParticipationSettings & {
 
 export type RecurringPayload = ParticipationSettings & {
   courseId: number
-  instructorId: number
+  /** Sin él, al editar: sigue quien estaba, o sin instructor. */
+  instructorId?: number
   roomId: number
   weekdays: number[]
   startTime: string
@@ -141,9 +159,19 @@ export type CoursePayload = {
   tema: string
   descripcion: string | null
   tipo_curso: 'HABITUAL' | 'CURSO_ESPECIAL'
+  visibilidad?: CourseVisibility
 }
 
-export const entityKey = (id: EntityId) => String(id)
+/** Textos de la visibilidad de un curso (solo los ve el admin en Gestión). */
+export const courseVisibilityLabels: Record<CourseVisibility, string> = {
+  TODOS: 'Todos',
+  WUSHU: 'Solo wushu',
+  NO_WUSHU: 'Solo no wushu',
+  NADIE: 'Nadie (solo título y hora)',
+}
+
+/** Clave de texto de un identificador; vacía si no hay (p. ej. una clase cuyo instructor se ha borrado). */
+export const entityKey = (id: EntityId | null | undefined) => (id === null || id === undefined ? '' : String(id))
 
 export function getCalendarCourses() {
   return apiRequest<CalendarCourse[]>('/api/calendar/courses')

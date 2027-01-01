@@ -13,9 +13,48 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Instituto de Wushu de Barcelona</title>
+    <!-- Fondo de la app desde el primer instante: sin destello blanco al abrirla o al recargar (p. ej. al cambiar de idioma). -->
+    <style>/*first-paint.css*/</style>
+    <style>
+      html { background: #f3eadf; }
+      html[data-theme='dark'] { background: #17100d; color-scheme: dark; }
+      /* Pantalla de carga al cambiar de idioma: la misma antes y después de recargar, sin corte (ver src/i18n/languageSplash.ts). */
+      #language-splash { display: none; }
+      html[data-language-splash] #language-splash { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 1.1rem; background: #f3eadf; color: #6f5d54; font: 700 1rem system-ui, sans-serif; }
+      html[data-theme='dark'][data-language-splash] #language-splash { background: #17100d; color: #cdbcae; }
+      html[data-language-splash='in'] #language-splash { animation: language-splash-in 0.2s ease-out; }
+      html[data-language-splash='out'] #language-splash { opacity: 0; transition: opacity 0.25s ease-in; }
+      #language-splash > :first-child { width: 184px; height: 184px; }
+      @keyframes language-splash-in { from { opacity: 0; } }
+    </style>
+    <!-- Tema claro u oscuro antes de pintar nada, para que no parpadee (ver src/theme/theme.ts). -->
+    <script>
+      (function () {
+        var preference = 'system'
+        try { preference = localStorage.getItem('wushu-theme') || 'system' } catch (error) {}
+        var dark = preference === 'dark' || (preference !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta && dark) meta.setAttribute('content', '#0f0907')
+        // Se acaba de cambiar de idioma: la pantalla de carga sigue puesta desde el primer instante.
+        try {
+          var change = JSON.parse(sessionStorage.getItem('wushu-lang-splash') || 'null')
+          sessionStorage.removeItem('wushu-lang-splash')
+          if (change && Date.now() - change.at < 10000) {
+            window.__languageSplashAt = change.at
+            window.__languageSplashText = change.text
+            document.documentElement.dataset.languageSplash = 'on'
+            // Por si la app no llegara a arrancar: no se queda puesta para siempre.
+            setTimeout(function () { delete document.documentElement.dataset.languageSplash }, 8000)
+          }
+        } catch (error) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <div id="language-splash" translate="no" role="status"><span><!--bagua--></span><!--gotas--><p style="margin: 0"></p></div>
+    <script>if (window.__languageSplashText) document.querySelector('#language-splash p').textContent = window.__languageSplashText</script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

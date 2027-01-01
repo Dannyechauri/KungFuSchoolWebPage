@@ -1,3 +1,4 @@
+import { currentLocale } from '../../i18n/i18n'
 const madridTimeZone = 'Europe/Madrid'
 
 export function dateFromKey(key: string) {
@@ -64,7 +65,7 @@ export function monthDateKeys(month: Date) {
 }
 
 export function formatCalendarDate(key: string, options: Intl.DateTimeFormatOptions = {}) {
-  return new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', ...options }).format(dateFromKey(key))
+  return new Intl.DateTimeFormat(currentLocale(), { timeZone: 'UTC', ...options }).format(dateFromKey(key))
 }
 
 export function formatTime(value: string) {

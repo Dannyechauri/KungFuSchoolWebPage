@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { KeyIcon } from '../../components/WushuIcons'
 import { apiRequest } from '../../api/client'
+import { PasswordInput } from '../../components/PasswordInput'
 
 export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: () => Promise<void> }) {
   const [saving, setSaving] = useState(false)
@@ -50,15 +51,15 @@ export function PasswordChangeForm({ onPasswordChanged }: { onPasswordChanged?: 
       <form className="mt-1 mb-3 grid gap-3 pl-12" onSubmit={(event) => void submit(event)}>
         <label className="grid gap-1.5 text-xs font-bold text-muted">
           Contraseña actual
-          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="currentPassword" type="password" autoComplete="current-password" required />
+          <PasswordInput className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="currentPassword" visibilityLabel="contraseña actual" autoComplete="current-password" required />
         </label>
         <label className="grid gap-1.5 text-xs font-bold text-muted">
           Nueva contraseña
-          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordInput className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="newPassword" visibilityLabel="nueva contraseña" autoComplete="new-password" minLength={8} required />
         </label>
         <label className="grid gap-1.5 text-xs font-bold text-muted">
           Confirmar nueva contraseña
-          <input className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="confirmation" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordInput className="min-h-10 rounded-soft border border-line bg-white px-3 text-base text-ink" name="confirmation" visibilityLabel="confirmación de contraseña" autoComplete="new-password" minLength={8} required />
         </label>
         {error ? <p className="m-0 text-xs font-bold text-red-dark" role="alert">{error}</p> : null}
         {notice ? <p className="m-0 text-xs font-bold text-green-800" role="status">{notice}</p> : null}

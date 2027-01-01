@@ -23,8 +23,8 @@ import {
   type EventResponseNotice,
 } from '../features/calendar/calendarApi'
 import { calendarErrorMessage } from '../features/calendar/calendarErrors'
-import { eventColor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
-import { ConfirmChoice } from '../features/calendar/ConfirmChoice'
+import { eventColor, eventInstructor, eventTimeRange, isMultiDay, joinQuestion, leaveQuestion } from '../features/calendar/calendarDisplay'
+import { ConfirmChoice } from '../components/ConfirmChoice'
 import { EventSummary } from '../features/calendar/EventSummary'
 import { InstallPrompt } from '../features/install/InstallPrompt'
 import { canManageCalendar } from '../features/auth/permissions'
@@ -32,6 +32,8 @@ import { addDaysToKey } from '../features/calendar/calendarDate'
 import { formatCalendarDate, madridNowParts } from '../features/calendar/calendarDate'
 import { SchoolNumbers } from '../features/management/SchoolNumbers'
 import { getMyExam } from '../features/students/studentsApi'
+import { currentLocale } from '../i18n/i18n'
+import { Loading } from '../motion/Loading'
 
 type PromotionNotice = { id_aviso: string; grado_anterior: string; grado_nuevo: string }
 type Birthday = { id: number; name: string }
@@ -45,10 +47,10 @@ type LayoutContext = {
 const daysAhead = 7
 const maxUpcoming = 5
 
-const dayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
-const shortDay = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
-const weekdayAndDay = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' })
-const timeFormatter = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })
+const dayFormatter = new Intl.DateTimeFormat(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
+const shortDay = new Intl.DateTimeFormat(currentLocale(), { weekday: 'short' })
+const weekdayAndDay = new Intl.DateTimeFormat(currentLocale(), { weekday: 'long', day: 'numeric' })
+const timeFormatter = new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' })
 
 function pad(value: number) {
   return String(value).padStart(2, '0')
@@ -68,6 +70,11 @@ function dayLabel(date: Date, now: Date) {
   tomorrow.setDate(now.getDate() + 1)
   if (sameDay(date, tomorrow)) return 'mañana'
   return weekdayAndDay.format(date).replace(',', '')
+}
+
+/** «de hoy», «de mañana», «del jueves 24»: para decir de qué día es una clase dentro de una frase. */
+function ofDay(label: string) {
+  return label === 'hoy' || label === 'mañana' ? `de ${label}` : `del ${label}`
 }
 
 function timeRange(event: CalendarEvent) {
@@ -200,17 +207,17 @@ export function TodayPage() {
   }, [visible, longCourses])
 
   // La clase grande de arriba: el instructor, la que da hoy; si no, la próxima a la que va;
-  // si no va a ninguna, la próxima de la escuela para que pueda apuntarse.
+  // si no va a ninguna, la próxima de la escuela a la que pueda apuntarse (no una restringida).
   // El admin no tiene tarjeta grande: ve todas las clases que quedan hoy en la escuela.
   const schoolToday = isAdmin ? upcoming.filter((event) => sameDay(new Date(event.fecha_hora), now)) : []
-  const chosenHero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
-    ?? upcoming.find((event) => features.participation && event.mi_participacion)
-    ?? upcoming[0]
-  // La tarjeta grande no salta al apuntarse o desapuntarse: se queda la misma mientras se está en Hoy
-  // (si sigue en la lista); solo cambia al volver a entrar o si esa clase ya no está.
-  const [heroKey, setHeroKey] = useState<string | null>(null)
-  const kept = heroKey ? upcoming.find((event) => entityKey(event.id_curso_agendado) === heroKey) : undefined
-  const hero = kept ?? chosenHero
+  // Al apuntarse o desapuntarse se actualiza sola.
+  const hero = isAdmin ? undefined : upcoming.find((event) => teaches(event) && sameDay(new Date(event.fecha_hora), now))
+    // Cuenta también un curso especial de varios días, que si no solo saldría en su franja.
+    ?? visible.find((event) => features.participation && event.mi_participacion)
+    ?? upcoming.find((event) => !event.restringida)
+
+  // Si la tarjeta grande ya es ese curso entero (un solo bloque), su franja no lo repite.
+  const strips = longCourses.filter((course) => !(course.sessions.length === 1 && course.sessions[0] === hero))
 
   const rest = upcoming.filter((event) => event !== hero && !schoolToday.includes(event)).slice(0, maxUpcoming)
 
@@ -236,21 +243,23 @@ export function TodayPage() {
     return () => document.removeEventListener('keydown', close)
   }, [shownDetail])
   function openInCalendar(event: CalendarEvent) {
+    // Una clase restringida solo enseña título y hora: no tiene detalle que abrir.
+    if (event.restringida) return
     navigate('/calendario', { state: { openEvent: event, returnTo: '/' } satisfies CalendarNavigationState })
   }
   function openDetail(event: CalendarEvent) {
+    if (event.restringida) return
     setDetail(event)
   }
 
   async function act(key: string, action: () => Promise<unknown>) {
-    // Se fija la tarjeta grande antes de apuntarse o desapuntarse, para que no salte (ticket B2).
-    if (hero) setHeroKey(entityKey(hero.id_curso_agendado))
     setBusy(key)
     setActionError(null)
     setConfirmAction(null)
     try {
       await action()
       setAskSeriesFor(null)
+      setParticipants(null)
       setVersion((current) => current + 1)
     } catch (actionFailure) {
       setActionError(calendarErrorMessage(actionFailure))
@@ -306,7 +315,7 @@ export function TodayPage() {
 
   function attendance(event: CalendarEvent, compact: boolean) {
     // Apuntarse está oculto en la v1 (features.participation): ni botones ni contadores.
-    if (!features.participation) return null
+    if (!features.participation || event.restringida) return null
     const key = entityKey(event.id_curso_agendado)
     const button = compact ? 'min-h-9 px-3 text-xs' : 'min-h-10 px-4 text-sm'
     if (teaches(event)) return null
@@ -416,7 +425,7 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
       {actionError ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark" role="alert">{actionError}</p> : null}
-      {loading ? <p className="m-0 text-sm text-muted">Cargando tu día…</p> : null}
+      {loading ? <Loading className="m-0 text-sm text-muted">Cargando tu día…</Loading> : null}
 
       {/* Aviso de examen: una frase y «Entendido». Se recuerda en este móvil por grado; sigue en Mi ficha. */}
       {examGrade && examSeen !== examGrade ? (
@@ -431,7 +440,7 @@ export function TodayPage() {
           {isInstructor ? requests.map((request) => (
             <div key={`req-${entityKey(request.id_curso_agendado)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Te han asignado una clase</p>
-              <p className="m-0 text-sm text-ink"><strong>{request.curso_nombre}</strong> · {dayLabel(new Date(request.fecha_hora), now)} a las {timeFormatter.format(new Date(request.fecha_hora))}{request.sala_nombre ? ` · ${request.sala_nombre}` : ''}</p>
+              <p className="m-0 text-sm text-ink"><strong>{request.curso_nombre}</strong>{` · ${dayLabel(new Date(request.fecha_hora), now)} a las ${timeFormatter.format(new Date(request.fecha_hora))}`}{request.sala_nombre ? ` · ${request.sala_nombre}` : ''}</p>
               <div className="flex flex-wrap gap-2">
                 <button className="min-h-10 rounded-full bg-red px-4 text-sm font-bold text-white disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'ACEPTADO')}>Aceptar</button>
                 <button className="min-h-10 rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void answerRequest(request, 'RECHAZADO')}>Rechazar</button>
@@ -448,14 +457,14 @@ export function TodayPage() {
           {cancellations.map((notice) => (
             <div key={`cancel-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">Clase cancelada</p>
-              <p className="m-0 text-sm text-ink">Se ha cancelado <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)} a las {timeFormatter.format(new Date(notice.fecha_hora))}.</p>
+              <p className="m-0 text-sm text-ink">Se ha cancelado <strong>{notice.curso_nombre}</strong>{` ${ofDay(dayLabel(new Date(notice.fecha_hora), now))} a las ${timeFormatter.format(new Date(notice.fecha_hora))}.`}</p>
               <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissCancellation(notice)}>Entendido</button>
             </div>
           ))}
           {responses.map((notice) => (
             <div key={`resp-${entityKey(notice.id_aviso)}`} className="grid gap-2 rounded-panel bg-gold/20 p-4">
               <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">{notice.decision === 'ACEPTADO' ? 'Clase aceptada' : 'Clase rechazada'}</p>
-              <p className="m-0 text-sm text-ink"><strong>{notice.instructor_nombre}</strong> ha {notice.decision === 'ACEPTADO' ? 'aceptado' : 'rechazado'} <strong>{notice.curso_nombre}</strong> del {dayLabel(new Date(notice.fecha_hora), now)}.</p>
+              <p className="m-0 text-sm text-ink"><strong>{notice.instructor_nombre}</strong> ha {notice.decision === 'ACEPTADO' ? 'aceptado' : 'rechazado'} <strong>{notice.curso_nombre}</strong>{` ${ofDay(dayLabel(new Date(notice.fecha_hora), now))}.`}</p>
               <button className="min-h-10 w-fit rounded-full border border-line px-4 text-sm font-bold text-muted disabled:opacity-50" type="button" disabled={busy !== null} onClick={() => void dismissResponse(notice)}>Entendido</button>
             </div>
           ))}
@@ -464,7 +473,8 @@ export function TodayPage() {
 
       {!loading && hero ? (
         // Si lo próximo es un curso especial, la tarjeta va en verde suave y lo dice.
-        <article className={`relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
+        // Con «key», al cambiar de clase la tarjeta entra con suavidad en lugar de saltar.
+        <article key={entityKey(hero.id_curso_agendado)} className={`appear relative grid min-w-0 gap-1.5 overflow-hidden rounded-panel border p-5 pl-6 shadow-sm ${hero.tipo_curso === 'CURSO_ESPECIAL' ? `${eventColor(hero).surface} ${eventColor(hero).border}` : 'border-line bg-paper/85'}`}>
           <span className={`absolute inset-y-0 left-0 w-1.5 ${eventColor(hero).marker}`} aria-hidden="true" />
           <p className="m-0 text-xs font-black uppercase tracking-[0.12em] text-red">
             {heroLabel(hero, dayLabel(new Date(hero.fecha_hora), now))}
@@ -472,7 +482,7 @@ export function TodayPage() {
           <button className="grid gap-1.5 text-left" type="button" onClick={() => openDetail(hero)} aria-label={`Ver ${hero.curso_nombre}`}>
             <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{timeRange(hero)}</span>
             <span className="flex items-center justify-between gap-2 text-lg font-bold text-ink">{hero.curso_nombre}<span className="text-2xl leading-none text-muted" aria-hidden="true">›</span></span>
-            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : hero.instructor_nombre, features.participation ? attendeeText(hero) : null].filter(Boolean).join(' · ')}</span>
+            <span className="text-sm text-muted">{[hero.sala_nombre, teaches(hero) ? null : eventInstructor(hero)].filter(Boolean).join(' · ')}{features.participation && attendeeText(hero) ? ` · ${attendeeText(hero)}` : null}</span>
           </button>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {attendance(hero, false)}
@@ -501,9 +511,9 @@ export function TodayPage() {
                 <li key={entityKey(event.id_curso_agendado)} className={`grid grid-cols-[0.25rem_3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 ${event.tipo_curso === 'CURSO_ESPECIAL' ? `-mx-2 rounded-soft px-2 ${eventColor(event).surface}` : ''}`}>
                   <span className={`h-9 w-1 rounded-full ${eventColor(event).marker}`} aria-hidden="true" />
                   <span className="text-sm font-bold text-ink tabular-nums">{timeFormatter.format(new Date(event.fecha_hora))}</span>
-                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                  <button className="min-w-0 text-left" type="button" data-blocked={event.restringida || undefined} onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
-                    <small className="block truncate text-xs text-muted">{[event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, event.instructor_nombre].filter(Boolean).join(' · ')}</small>
+                    <small className="block truncate text-xs text-muted">{event.restringida ? '' : [event.tipo_curso === 'CURSO_ESPECIAL' ? 'Curso especial' : event.sala_nombre, eventInstructor(event)].filter(Boolean).join(' · ')}</small>
                   </button>
                   <span className="justify-self-end">{attendance(event, true)}</span>
                 </li>
@@ -513,16 +523,16 @@ export function TodayPage() {
         </PanelCard>
       ) : null}
 
-      {!loading && !error && !isAdmin && !hero ? (
+      {!loading && !error && !isAdmin && !hero && !rest.length ? (
         <PanelCard className="p-5">
           <p className="m-0 text-sm text-muted">No hay clases en los próximos {daysAhead} días.</p>
           <Link className="mt-2 inline-block text-sm font-bold text-red" to="/calendario">Ver el calendario</Link>
         </PanelCard>
       ) : null}
 
-      {!loading && longCourses.length ? (
+      {!loading && strips.length ? (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label="Cursos especiales">
-          {longCourses.map(({ sessions, from: fromDay, to: toDay }) => {
+          {strips.map(({ sessions, from: fromDay, to: toDay }) => {
             const event = sessions[0]!
             const color = eventColor(event)
             const from = formatCalendarDate(fromDay, { weekday: 'short', day: 'numeric' })
@@ -554,10 +564,10 @@ export function TodayPage() {
                     {shortDay.format(date).replace('.', '')}
                     <b className="block text-lg text-ink">{date.getDate()}</b>
                   </span>
-                  <button className="min-w-0 text-left" type="button" onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
+                  <button className="min-w-0 text-left" type="button" data-blocked={event.restringida || undefined} onClick={() => openDetail(event)} aria-label={`Ver ${event.curso_nombre}`}>
                     <strong className="block truncate text-sm text-ink">{event.curso_nombre}</strong>
                     <small className="block text-xs text-muted">
-                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : ` · ${event.instructor_nombre}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
+                      {timeFormatter.format(date)}{teaches(event) ? ' · das clase' : event.restringida ? '' : ` · ${eventInstructor(event)}`}{teaches(event) && attendeeText(event) ? ` · ${attendeeText(event)}` : ''}
                     </small>
                   </button>
                   {askSeriesFor === entityKey(event.id_curso_agendado) || confirmAction?.key === entityKey(event.id_curso_agendado) ? (
@@ -591,7 +601,7 @@ export function TodayPage() {
               </div>
               <div className="mt-5 grid gap-3 text-sm">
                 <EventSummary event={shownDetail} now={madridNowParts().dateTime} onChanged={() => setVersion((current) => current + 1)} />
-                {canManageCalendar(user?.role) ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
+                {canManageCalendar(user?.role) && shownDetail.puede_modificar ? <button className="justify-self-start text-sm font-bold text-red-dark underline" type="button" onClick={() => openInCalendar(shownDetail)}>Editar en el calendario</button> : null}
               </div>
             </PanelCard>
           </aside>

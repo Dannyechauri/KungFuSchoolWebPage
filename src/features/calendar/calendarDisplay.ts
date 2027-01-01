@@ -61,7 +61,7 @@ export function isMultiDay(event: Pick<CalendarEvent, 'fecha_hora' | 'fecha_hora
 
 
 export function isCurrentInstructor(event: CalendarEvent, instructorId: number | null | undefined) {
-  return instructorId !== null && instructorId !== undefined && entityKey(event.id_instructor) === entityKey(instructorId)
+  return instructorId !== null && instructorId !== undefined && event.id_instructor !== null && entityKey(event.id_instructor) === entityKey(instructorId)
 }
 
 export function eventTimeRange(event: CalendarEvent) {
@@ -78,6 +78,11 @@ export function eventTimeRangeForDay(event: CalendarEvent, day: string) {
   if (day === startDate) return `Desde ${formatTime(event.fecha_hora)}`
   if (day === endDate) return `Hasta ${formatTime(event.fecha_hora_fin)}`
   return 'Durante el día'
+}
+
+/** Quién da la clase; si quien la tenía está de baja o desactivado, «Sin instructor». */
+export function eventInstructor(event: Pick<CalendarEvent, 'instructor_nombre' | 'sin_instructor'>) {
+  return event.sin_instructor ? 'Sin instructor' : event.instructor_nombre
 }
 
 export function eventRoom(event: CalendarEvent) {

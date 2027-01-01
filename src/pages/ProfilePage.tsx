@@ -5,7 +5,25 @@ import { getMyExam } from '../features/students/studentsApi'
 import { PanelCard } from '../components/PanelCard'
 import { features } from '../config/features'
 import { BeltMark } from '../features/students/BeltMark'
+import { PersonMark } from '../features/students/PersonMark'
 import { groupByStyle } from '../features/students/groupByStyle'
+import { ElectivePicker } from '../features/students/ElectivePicker'
+import { ExemptedForms, ExemptionNote } from '../features/students/Exemptions'
+import { FormName, FormSheet, type FormDetail } from '../features/students/FormSheet'
+import {
+  currentSlot,
+  freeSlots,
+  acknowledgeCurriculumNotice,
+  getCurriculumNotice,
+  getMyElectiveCandidates,
+  getMyElectives,
+  pastExemptions,
+  pastSlotsWithElectives,
+  requestElective,
+  type ElectiveSlot,
+} from '../features/students/electivesApi'
+import { currentLocale } from '../i18n/i18n'
+import { Loading } from '../motion/Loading'
 
 type Profile = {
   student: {
@@ -16,10 +34,20 @@ type Profile = {
     joinedOn: string
     active: boolean
     isInstructor: boolean
+    /** Practica artes marciales chinas, con o sin cinturones. Si no llega (backend anterior), se considera que sí. */
+    wushu?: boolean
     mainStyle: { id: number; name: string } | null
   }
   grade: { id: number; name: string; beltColor: string; order: number; requiredForms: number; style: { id: number; name: string } | null } | null
-  knownForms: { id: number; name: string; description: string | null; style: string; learnedOn: string }[]
+  knownForms: {
+    id: number
+    name: string
+    description: string | null
+    style: string
+    learnedOn: string
+    /** Cinturón al que pertenece la forma (null si no está en ningún currículo). */
+    belt?: { id: number; name: string; order: number; beltColor: string | null; kind: 'obligatoria' | 'optativa' } | null
+  }[]
   gradeForms: GradeForm[]
   instructor: { id: number; specialty: string | null; hiredOn: string | null; active: boolean; styles: string[] } | null
 }
@@ -29,7 +57,10 @@ type GradeForm = {
   name: string
   description: string | null
   style: string
+  /** Sin `elective`, es una opcional suya: la añade la escuela y sigue con él aunque suba de grado. */
   optional: boolean
+  /** Optativa del alumno en este grado (llega también como opcional, por compatibilidad con Android). */
+  elective?: boolean
   known: boolean
   learning: { percent: number; updatedOn: string } | null
 }
@@ -69,8 +100,8 @@ const medals: { key: Medal; label: string; className: string }[] = [
   { key: 'BRONZE', label: 'Bronce', className: 'bg-[#b8743a] text-white' },
 ]
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
-const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+const dateFormatter = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
+const monthFormatter = new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' })
 
 function formatMonth(value: string) {
   const [year, month] = value.split('-').map(Number)
@@ -93,7 +124,7 @@ function DataItem({ label, value }: { label: string; value: string }) {
 }
 
 /** Una forma del grado: nombre y estado en una línea; el avance se cambia desplegando la fila. */
-function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gradeStyle?: string; onChanged: (message: string) => void }) {
+function GradeFormItem({ form, gradeStyle, onChanged, onViewDescription }: { form: ProfileForm; gradeStyle?: string; onChanged: (message: string) => void; onViewDescription: () => void }) {
   const [percent, setPercent] = useState(form.learning?.percent ?? 0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,6 +153,7 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
 
   // Al 100 % la forma está lista para el examen; pasa a «Sabida» cuando la escuela te sube de grado.
   const full = !form.known && form.learning?.percent === 100
+  const optional = form.optional && !form.elective
   const status = form.known ? 'Sabida' : form.learning ? `${form.learning.percent}%` : 'Pendiente'
   const statusClass = form.known ? 'bg-gold text-ink' : full ? 'bg-gold/25 text-ink' : form.learning ? 'bg-red/10 text-red-dark' : 'text-muted'
 
@@ -129,9 +161,9 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
     <li className="grid gap-2 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <strong className="block text-ink">{form.name}</strong>
+          <FormName name={form.name} onOpen={onViewDescription} />
           {/* El estilo solo si no es el de tu grado. */}
-          {form.style !== gradeStyle || form.optional ? <span className="block text-xs text-muted">{[form.style !== gradeStyle ? form.style : null, form.optional ? 'opcional' : null].filter(Boolean).join(' · ')}</span> : null}
+          {form.style !== gradeStyle ? <span className="block text-xs text-muted">{form.style}</span> : null}
         </div>
         {form.known || form.learning ? (
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${statusClass}`}>{status}</span>
@@ -147,6 +179,7 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
           <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Avance en ${form.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={form.learning.percent}>
             <div className={`h-full rounded-full ${full ? 'bg-gold' : 'bg-red'}`} style={{ width: `${form.learning.percent}%` }} />
           </div>
+          {full && optional ? <p className="m-0 text-xs text-muted">Cuando la escuela lo confirme, pasará a tu currículum marcial.</p> : null}
           <details className="text-sm">
             <summary className="w-fit cursor-pointer list-none text-xs font-bold text-red-dark">Cambiar mi avance ›</summary>
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -165,9 +198,12 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
               <button className="min-h-9 rounded-full bg-red px-4 text-xs font-bold text-white disabled:opacity-50" type="button" disabled={saving || percent === form.learning.percent} onClick={() => void saveProgress(percent)}>
                 Guardar avance
               </button>
-              <button className="text-xs font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
-                Dejar de aprender
-              </button>
+              {/* Una opcional se la añadió la escuela: solo ella la quita. */}
+              {optional ? null : (
+                <button className="text-xs font-bold text-muted underline disabled:opacity-50" type="button" disabled={saving} onClick={() => void stopLearning()}>
+                  Dejar de aprender
+                </button>
+              )}
             </div>
           </details>
         </>
@@ -180,7 +216,7 @@ function GradeFormItem({ form, gradeStyle, onChanged }: { form: ProfileForm; gra
 /** Sección plegable de Mi ficha (formas sabidas, mis datos). */
 function Fold({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
-    <details className="group border-t border-line">
+    <details className="group border-t border-line first:border-t-0">
       <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold text-ink">
         <span>{title}</span>
         <span className="flex items-center gap-2 text-sm text-muted">
@@ -235,7 +271,7 @@ function AchievementsDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           {error ? <p className="mt-5 text-sm font-bold text-red-dark" role="alert">{error}</p> : null}
-          {!error && !achievements ? <p className="mt-5 text-muted">Cargando tus logros…</p> : null}
+          {!error && !achievements ? <Loading className="mt-5 text-muted">Cargando tus logros…</Loading> : null}
           {achievements ? (
             <>
               <dl className="mt-5 grid grid-cols-3 gap-3">
@@ -286,6 +322,10 @@ export function ProfilePage() {
   const [achievementsOpen, setAchievementsOpen] = useState(false)
   const closeAchievements = useCallback(() => setAchievementsOpen(false), [])
   const [examGrade, setExamGrade] = useState<string | null>(null)
+  const [slots, setSlots] = useState<ElectiveSlot[]>([])
+  const [electivePicker, setElectivePicker] = useState<ElectiveSlot | null>(null)
+  const [curriculumComplete, setCurriculumComplete] = useState(false)
+  const [shownForm, setShownForm] = useState<FormDetail | null>(null)
   const handleFormChanged = (message: string) => { setNotice(message); setReloadKey((key) => key + 1) }
 
   useEffect(() => {
@@ -310,6 +350,9 @@ export function ProfilePage() {
       .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'No se pudo cargar tu ficha.') })
     // El aviso de examen es un extra: si falla, la ficha se ve igual.
     getMyExam().then((exam) => { if (active) setExamGrade(exam.nextGrade) }).catch(() => undefined)
+    // Las optativas tampoco impiden ver la ficha (y no existen para quien no sigue los cinturones).
+    getMyElectives().then((loaded) => { if (active) setSlots(Array.isArray(loaded) ? loaded : []) }).catch(() => { if (active) setSlots([]) })
+    getCurriculumNotice().then((loaded) => { if (active) setCurriculumComplete(loaded?.complete === true) }).catch(() => undefined)
     return () => { active = false }
   }, [reloadKey])
 
@@ -330,11 +373,49 @@ export function ProfilePage() {
     )
   }
 
-  if (!profile) return <p className="text-muted">Cargando tu ficha…</p>
+  if (!profile) return <Loading className="text-muted">Cargando tu ficha…</Loading>
 
   const { student, grade, gradeForms, instructor } = profile
+  // Lo de los cinturones, solo a quien tiene uno: hay quien practica wushu sin ellos (taichí, por ejemplo).
+  // El currículum, además, a quien ya tenga formas sabidas. El resto ve sus datos.
+  const wushu = student.wushu !== false
+  const hasBelt = wushu && grade !== null
   const requiredGradeForms = gradeForms.filter((form) => !form.optional)
-  const knownRequired = requiredGradeForms.filter((form) => form.known).length
+  // Cuentan las sabidas y las que están al 100 %, igual que para «listo para el examen».
+  const knownRequired = requiredGradeForms.filter((form) => form.known || form.learning?.percent === 100).length
+  // Los bloques solo aparecen si el cinturón pide optativas o tiene opcionales; si no, una lista sin más.
+  const current = currentSlot(slots)
+  const currentRequired = current?.required ?? 0
+  const electiveItems = gradeFormItems.filter((form) => form.elective)
+  const optionalItems = gradeFormItems.filter((form) => form.optional && !form.elective)
+  // Cinturones superados con huecos sin indicar, y peticiones que esperan a la escuela. Las aceptadas
+  // ya están en el currículum marcial y no se repiten aquí.
+  const pastSlots = pastSlotsWithElectives(slots)
+  const pendingSlots = pastSlots.filter((slot) => freeSlots(slot) > 0)
+  // Cinturones superados con algo por completar (huecos o peticiones esperando), con su recuento.
+  const incompleteSlots = pastSlots.filter((slot) => freeSlots(slot) > 0 || slot.electives.some((elective) => elective.status === 'PENDIENTE'))
+  const missing = pendingSlots.reduce((total, slot) => total + freeSlots(slot), 0)
+  const showBlocks = currentRequired > 0 || electiveItems.length > 0 || optionalItems.length > 0
+  const formBlocks = [
+    { title: 'Obligatorias', meta: requiredGradeForms.length ? `${knownRequired} de ${requiredGradeForms.length}` : '', items: gradeFormItems.filter((form) => !form.optional), empty: null, exempted: current?.exemptions },
+    { title: 'Optativas', meta: `${electiveItems.length} de ${currentRequired}`, items: electiveItems, empty: 'La escuela te asignará tus optativas.' },
+    { title: 'Opcionales', meta: '', items: optionalItems, empty: null },
+  ]
+
+  const personalData = (
+    <>
+      <dl className="m-0 grid gap-4 sm:grid-cols-2">
+        <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
+        <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
+        <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
+        {hasBelt || (wushu && student.mainStyle) ? <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} /> : null}
+        {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
+        {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
+        {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
+      </dl>
+      <p className="m-0 mt-4 text-sm text-muted">Si algún dato no es correcto, avisa a la administración.</p>
+    </>
+  )
 
   async function acknowledgePromotion(notification: PromotionNotification) {
     setAcknowledgingPromotionId(notification.id_aviso)
@@ -381,12 +462,14 @@ export function ProfilePage() {
 
       {/* 1. Quién eres y tu grado, en una tarjeta pequeña. */}
       <PanelCard className="flex items-center gap-4 p-4">
-        {grade ? <BeltMark color={grade.beltColor} className="size-14 ring-4 ring-line" /> : <span className="size-14 shrink-0 rounded-full border-4 border-line bg-sidebar" aria-hidden="true" />}
+        <PersonMark name={student.name} belt={hasBelt ? { color: grade?.beltColor } : null} />
         <div className="min-w-0 flex-1">
           <h2 className="m-0 break-words text-xl font-bold text-ink">{student.name}</h2>
-          <p className="m-0 mt-0.5 font-semibold text-red-dark">
-            {grade ? grade.name : 'Sin grado asignado'}{grade?.style ? ` · ${grade.style.name}` : ''}
-          </p>
+          {hasBelt || (wushu && student.mainStyle) ? (
+            <p className="m-0 mt-0.5 font-semibold text-red-dark">
+              {hasBelt ? <>{grade?.name}{grade?.style ? ` · ${grade.style.name}` : ''}</> : student.mainStyle?.name}
+            </p>
+          ) : null}
           <p className="m-0 mt-0.5 text-sm text-muted">
             {student.isInstructor ? 'Alumno e instructor' : 'Alumno'} desde {formatMonth(student.joinedOn.slice(0, 7))}
           </p>
@@ -401,10 +484,61 @@ export function ProfilePage() {
         </section>
       ) : null}
 
-      {/* 2. Lo que estás aprendiendo, a la vista, con tu avance. */}
-      <PanelCard className="mt-4 px-4 pt-4">
+      {!hasBelt ? (
+        <PanelCard className="mt-4 p-4">
+          <h2 className="m-0 mb-3 text-lg font-bold text-ink">Mis datos</h2>
+          {personalData}
+        </PanelCard>
+      ) : null}
+
+      {/* 2. Pendiente: optativas de cinturones anteriores por indicar. Es provisional (para quien entra
+          con un cinturón alto) y solo aparece mientras falte algo según el esquema de su estilo. */}
+      {hasBelt && incompleteSlots.length ? (
+        <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="pending-electives-title">
+          <h2 id="pending-electives-title" className="m-0 text-base font-bold text-ink">{missing === 1 ? 'Te falta 1 optativa por indicar' : missing ? `Te faltan ${missing} optativas por indicar` : 'La escuela está revisando tus optativas'}</h2>
+          <p className="m-0 text-sm text-muted">Para completar tu currículum marcial, indica qué optativas hiciste en cada cinturón anterior. La escuela lo revisará.</p>
+          <ul className="m-0 grid list-none gap-2 p-0" aria-label="Cinturones por completar">
+            {incompleteSlots.map((slot) => {
+              const indicated = slot.electives.length
+              return (
+                <li key={slot.gradeId} className="grid gap-1 rounded-soft bg-white/70 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <BeltMark color={slot.beltColor} className="size-3 shrink-0 ring-1 ring-ink/15" />
+                      <strong className="text-sm text-ink">{slot.name}</strong>
+                      <span className="text-xs font-bold text-muted">{indicated} de {slot.required} {slot.required === 1 ? 'indicada' : 'indicadas'}</span>
+                    </span>
+                    {freeSlots(slot) > 0 ? (
+                      <button className="min-h-9 rounded-full border border-gold bg-white px-3.5 text-xs font-bold text-ink" type="button" aria-label={`Indicar optativa de ${slot.name}`} onClick={() => { setNotice(null); setElectivePicker(slot) }}>Indicar</button>
+                    ) : null}
+                  </div>
+                  <ExemptionNote slot={slot} />
+                  {slot.electives.filter((elective) => elective.status === 'PENDIENTE').map((elective) => (
+                    <span key={elective.formId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0"><strong className="text-ink">{elective.name}</strong> <span className="text-xs text-muted">{elective.style}</span></span>
+                      <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-dark">Pendiente de revisar</span>
+                    </span>
+                  ))}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Último aviso cuando la escuela ha aceptado todo: se ve una vez y desaparece con «Entendido». */}
+      {hasBelt && !incompleteSlots.length && curriculumComplete ? (
+        <section className="mt-4 grid gap-2 rounded-soft border border-gold/50 bg-gold/15 p-4" aria-labelledby="curriculum-complete-title">
+          <h2 id="curriculum-complete-title" className="m-0 text-base font-bold text-ink">¡Tu currículum marcial está completo!</h2>
+          <p className="m-0 text-sm text-muted">La escuela ha aceptado todas tus optativas de cinturones anteriores. Las tienes en «Mi currículum marcial».</p>
+          <button className="min-h-10 w-fit rounded-full bg-red px-4 text-sm font-bold text-white" type="button" onClick={() => { setCurriculumComplete(false); void acknowledgeCurriculumNotice().catch(() => undefined) }}>Entendido</button>
+        </section>
+      ) : null}
+
+      {/* 3. Lo que estás aprendiendo ahora, a la vista, con tu avance. */}
+      {hasBelt || (wushu && optionalItems.length) ? <PanelCard className="mt-4 px-4 pt-4 pb-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="m-0 text-lg font-bold text-ink">Formas de tu grado</h2>
+          <h2 className="m-0 text-lg font-bold text-ink">Lo que estás aprendiendo</h2>
           {requiredGradeForms.length > 0 ? <span className="text-sm font-bold text-muted">{knownRequired} de {requiredGradeForms.length} obligatorias</span> : null}
         </div>
         {requiredGradeForms.length > 0 ? (
@@ -413,46 +547,96 @@ export function ProfilePage() {
           </div>
         ) : null}
         {notice ? <p className="m-0 mt-3 rounded-soft bg-gold/30 px-3 py-2 text-sm font-bold text-ink" role="status">{notice}</p> : null}
-        {gradeForms.length === 0
+        {gradeForms.length === 0 && !showBlocks
           ? <p className="m-0 py-3 text-sm text-muted">Tu grado todavía no tiene formas asignadas.</p>
           : (
-            <ul className="m-0 mt-1 grid list-none divide-y divide-line p-0">
-              {gradeFormItems.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} />)}
-            </ul>
+            showBlocks ? formBlocks.map((block) => (block.items.length || block.empty || block.exempted?.length) && !(block.title === 'Optativas' && currentRequired === 0 && !block.items.length) ? (
+              <div key={block.title}>
+                <h3 className="m-0 mt-3 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{block.title}{block.meta ? ` · ${block.meta}` : ''}</h3>
+                {block.items.length ? (
+                  <ul className="m-0 grid list-none divide-y divide-line p-0" aria-label={block.title}>
+                    {block.items.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} onViewDescription={() => setShownForm(form)} />)}
+                  </ul>
+                ) : block.empty ? <p className="m-0 py-2 text-sm text-muted">{block.empty}</p> : null}
+                <ExemptedForms items={block.exempted ?? []} label="Obligatorias eximidas" />
+                {block.title === 'Optativas' ? <ExemptionNote slot={current} /> : null}
+              </div>
+            ) : null) : (
+              <ul className="m-0 mt-1 grid list-none divide-y divide-line p-0">
+                {gradeFormItems.map((form) => <GradeFormItem key={`${form.id}-${form.learning?.percent ?? 'none'}`} form={form} gradeStyle={grade?.style?.name} onChanged={handleFormChanged} onViewDescription={() => setShownForm(form)} />)}
+              </ul>
+            )
           )}
+      </PanelCard> : null}
 
-        {/* 3. El resto, plegado. */}
-        <Fold title="Formas que ya sabes" meta={String(profile.knownForms.length)}>
-          {profile.knownForms.length === 0 ? <p className="m-0 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
-            // Agrupadas por estilo, con el de tu grado primero.
+      {/* 4. Mi currículum marcial: todo lo que sabes, por estilos (el tuyo primero), en el orden en que
+          lo aprendiste y con el cinturón de cada forma. */}
+      {hasBelt || (wushu && profile.knownForms.length) ? (
+        <PanelCard className="mt-4 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="m-0 text-lg font-bold text-ink">Mi currículum marcial</h2>
+            <span className="text-sm font-bold text-muted">{profile.knownForms.length} {profile.knownForms.length === 1 ? 'forma' : 'formas'}</span>
+          </div>
+          {profile.knownForms.length === 0 ? <p className="m-0 mt-2 text-sm text-muted">Todavía no hay formas registradas como sabidas.</p> : (
             groupByStyle(profile.knownForms, (form) => form.style, grade?.style?.name).map(([styleName, forms]) => (
-              <div key={styleName} className="mb-3 last:mb-0">
+              <section key={styleName} className="mt-4" aria-label={`Currículum de ${styleName}`}>
                 <h3 className="m-0 text-xs font-black uppercase tracking-[0.1em] text-red-dark">{styleName} · {forms.length}</h3>
-                <ul className="m-0 mt-1 list-none p-0 text-sm">
+                <ol className="m-0 mt-1 list-none divide-y divide-line p-0 text-sm">
                   {forms.map((form) => (
-                    <li key={form.id} className="flex items-baseline justify-between gap-3 py-1">
-                      <strong className="text-ink">{form.name}</strong>
+                    <li key={form.id} className="flex items-center gap-3 py-2">
+                      <BeltMark color={form.belt?.beltColor} className={`size-3 shrink-0 ring-1 ring-ink/15 ${form.belt ? '' : 'invisible'}`} />
+                      <span className="min-w-0 flex-1">
+                        <FormName
+                          name={form.name}
+                          onOpen={() => setShownForm({
+                            name: form.name,
+                            style: form.style,
+                            description: form.description,
+                            belt: form.belt ? { name: form.belt.name, color: form.belt.beltColor, kind: form.belt.kind } : null,
+                            note: `Aprendida el ${formatDate(form.learnedOn)}`,
+                          })}
+                        >
+                          {form.belt ? <span className="block text-xs text-muted">{form.belt.name} · {form.belt.kind}</span> : null}
+                        </FormName>
+                      </span>
                       <time className="shrink-0 text-xs text-muted" dateTime={form.learnedOn}>{formatDate(form.learnedOn)}</time>
                     </li>
                   ))}
-                </ul>
-              </div>
+                </ol>
+              </section>
             ))
           )}
-        </Fold>
-        <Fold title="Mis datos">
-          <dl className="m-0 grid gap-4 sm:grid-cols-2">
-            <DataItem label="Correo electrónico" value={student.email ?? 'Sin indicar'} />
-            <DataItem label="Fecha de nacimiento" value={formatDate(student.birthDate)} />
-            <DataItem label="Alumno desde" value={formatDate(student.joinedOn)} />
-            <DataItem label="Estilo principal" value={student.mainStyle?.name ?? 'Sin asignar'} />
-            {instructor ? <DataItem label="Instructor desde" value={formatDate(instructor.hiredOn)} /> : null}
-            {instructor ? <DataItem label="Estilos que enseña" value={instructor.styles.length ? instructor.styles.join(', ') : 'Sin asignar'} /> : null}
-            {instructor?.specialty ? <DataItem label="Especialidad" value={instructor.specialty} /> : null}
-          </dl>
-          <p className="m-0 mt-4 text-sm text-muted">Si algún dato no es correcto, avisa a la administración.</p>
-        </Fold>
-      </PanelCard>
+          <ExemptedForms items={pastExemptions(slots)} label="Eximidas en cinturones anteriores" />
+        </PanelCard>
+      ) : null}
+
+      {hasBelt ? (
+        <PanelCard className="mt-4 px-4">
+          <Fold title="Mis datos">
+            {personalData}
+          </Fold>
+        </PanelCard>
+      ) : null}
+
+      {electivePicker ? (
+        <ElectivePicker
+          title={`Optativa de ${electivePicker.name}`}
+          intro="Elige la forma que hiciste como optativa en este cinturón. La escuela revisará tu petición."
+          actionLabel="Pedir"
+          confirmQuestion={(formName) => `¿Indicar ${formName} como la optativa que hiciste en ${electivePicker.name}? La escuela lo revisará.`}
+          knownLabel="Ya las sabes"
+          preferredStyle={grade?.style?.name}
+          loadCandidates={() => getMyElectiveCandidates(electivePicker.gradeId)}
+          onClose={() => setElectivePicker(null)}
+          onPick={async (formId) => {
+            await requestElective(electivePicker.gradeId, formId)
+            setElectivePicker(null)
+            handleFormChanged(`Petición enviada. La escuela revisará tu optativa de ${electivePicker.name}.`)
+          }}
+        />
+      ) : null}
+
+      {shownForm ? <FormSheet form={shownForm} onClose={() => setShownForm(null)} /> : null}
     </section>
   )
 }

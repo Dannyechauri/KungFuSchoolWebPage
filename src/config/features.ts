@@ -10,5 +10,5 @@ export const features = {
    * Oculto en la v1: cada alumno paga clases distintas y aún no hay categorías; de momento solo se
    * ven las clases. Las inscripciones guardadas no se tocan. Activar: VITE_FEATURE_PARTICIPATION=true.
    */
-  participation: import.meta.env.VITE_FEATURE_PARTICIPATION === 'true',
+  participation: import.meta.env.VITE_FEATURE_PARTICIPATION === 'true' || import.meta.env.MODE === 'demo',
 }

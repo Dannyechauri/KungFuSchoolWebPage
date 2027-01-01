@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useAuth } from './useAuth'
 import { forgotPasswordFormUrl, newAccountFormUrl } from './accountLinks'
+import { currentLanguage, saveLanguagePreference } from '../../i18n/i18n'
+import { PasswordInput } from '../../components/PasswordInput'
 
 // Solo en la demo estática (npm run build:demo): selector de perfil y cualquier correo vale.
 // En la web normal esto desaparece del build.
@@ -48,7 +50,7 @@ export function LoginPage() {
           </label>
           <label className="grid gap-2 text-sm font-bold text-muted">
             Contraseña
-            <input className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" type="password" autoComplete="current-password" required defaultValue={demo ? 'demo' : undefined} />
+            <PasswordInput className="min-h-12 rounded-soft border border-line bg-white px-3 text-ink" name="password" visibilityLabel="contraseña" autoComplete="current-password" required defaultValue={demo ? 'demo' : undefined} />
           </label>
           {error ? <p className="m-0 rounded-soft bg-red/10 p-3 text-sm font-bold text-red-dark">{error}</p> : null}
           <button className="min-h-12 rounded-full bg-red px-5 font-bold text-white hover:bg-red-dark disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isSubmitting}>
@@ -56,12 +58,18 @@ export function LoginPage() {
           </button>
         </form>
         <InstallPrompt className="mt-5" />
-        {!demo && (forgotPasswordFormUrl || newAccountFormUrl) ? (
+        {forgotPasswordFormUrl || newAccountFormUrl ? (
           <nav className="mt-6 grid gap-2 text-center text-sm" aria-label="Ayuda con la cuenta">
             {forgotPasswordFormUrl ? <a className="font-bold text-red underline-offset-4 hover:underline" href={forgotPasswordFormUrl} target="_blank" rel="noreferrer">¿Has olvidado la contraseña?</a> : null}
             {newAccountFormUrl ? <a className="text-muted underline-offset-4 hover:underline" href={newAccountFormUrl} target="_blank" rel="noreferrer">¿No tienes cuenta? Pídela aquí</a> : null}
           </nav>
         ) : null}
+        {/* Idioma antes de entrar (después, en Ajustes). Cada idioma con su propio nombre; el catalán, primero. */}
+        <div className="mt-5 flex justify-center gap-3 text-xs font-bold" translate="no" role="group" aria-label="Idioma">
+          {([['ca', 'Català'], ['es', 'Castellano']] as const).map(([value, label]) => (
+            <button key={value} className={`min-h-9 rounded-full px-3 ${currentLanguage() === value ? 'bg-ink/10 text-ink' : 'text-muted underline-offset-4 hover:underline'}`} type="button" aria-pressed={currentLanguage() === value} onClick={() => { if (currentLanguage() !== value) saveLanguagePreference(value) }}>{label}</button>
+          ))}
+        </div>
       </section>
     </main>
   )

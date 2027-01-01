@@ -77,10 +77,17 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
   const currentInstructorId = currentEvent?.id_instructor ?? currentRule?.id_instructor
   const availableRooms = rooms.filter((room) => room.activo || (currentRoomId !== null && currentRoomId !== undefined && entityKey(room.id_sala) === entityKey(currentRoomId)))
   const availableCourses = courses.filter((course) => !isRule || course.tipo_curso === 'HABITUAL')
+  // Si quien la tenía está de baja o desactivado, no se le ofrece: hay que elegir a otro a propósito.
+  const withoutInstructor = Boolean(currentEvent?.sin_instructor || currentRule?.sin_instructor)
   const availableInstructors = instructors.filter((instructor) =>
     instructor.activo !== false ||
-    (currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
+    (!withoutInstructor && currentInstructorId !== null && currentInstructorId !== undefined && entityKey(instructor.id_instructor) === entityKey(currentInstructorId)),
   )
+  // Sin instructor válido (de baja, o que no está en la lista), el desplegable empieza vacío en lugar de
+  // elegir el primero sin avisar.
+  const currentInstructorListed = currentInstructorId !== null && currentInstructorId !== undefined
+    && availableInstructors.some((instructor) => entityKey(instructor.id_instructor) === entityKey(currentInstructorId))
+  const mustChooseInstructor = (currentEvent || currentRule) ? (withoutInstructor || !currentInstructorListed) : false
 
   const formRef = useRef<HTMLFormElement>(null)
   function reportDraft() {
@@ -111,7 +118,8 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     const instructorId = parseId(data.get('instructorId'))
     const roomId = parseId(data.get('roomId'))
 
-    if (!courseId || !instructorId || !roomId) {
+    // Una clase que se quedó sin instructor puede seguir así mientras se cambia otra cosa.
+    if (!courseId || (!instructorId && !withoutInstructor) || !roomId) {
       setValidationError('Selecciona un curso, un instructor y una sala activa.')
       return
     }
@@ -129,7 +137,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
     if (isRule) {
       const payload: RecurringPayload = {
         courseId,
-        instructorId,
+        ...(instructorId ? { instructorId } : {}),
         roomId,
         weekdays: target.kind === 'rule-edit' ? [target.rule.dia_semana] : selectedWeekdays,
         startTime: String(data.get('startTime')),
@@ -162,7 +170,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
       return
     }
     const description = String(data.get('description') ?? '').trim() || null
-    onSubmitEvent(currentEvent?.id_curso_agendado ?? null, { courseId, instructorId, roomId, startAt, endAt, description, ...settings })
+    onSubmitEvent(currentEvent?.id_curso_agendado ?? null, { courseId, ...(instructorId ? { instructorId } : {}), roomId, startAt, endAt, description, ...settings })
   }
 
   return (
@@ -191,7 +199,8 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
         </label>
         <label className={labelClass}>
           Instructor
-          <SelectField name="instructorId" defaultValue={entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required>
+          <SelectField name="instructorId" defaultValue={mustChooseInstructor ? '' : entityKey(currentEvent?.id_instructor ?? currentRule?.id_instructor ?? availableInstructors[0]?.id_instructor ?? '')} required={!withoutInstructor}>
+            {mustChooseInstructor ? <option value="" disabled={!withoutInstructor}>{withoutInstructor ? 'Sin instructor por ahora' : 'Elige otro instructor'}</option> : null}
             {availableInstructors.map((instructor) => <option key={entityKey(instructor.id_instructor)} value={entityKey(instructor.id_instructor)}>{instructor.nombre}{instructor.activo === false ? ' · Inactivo' : ''}</option>)}
           </SelectField>
         </label>
@@ -279,7 +288,7 @@ export function ScheduleForm({ target, courses, instructors, rooms, saving, erro
                 Sin límite de participantes
               </label>
               <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? true} />
+                <input name="showAttendeeCount" type="checkbox" defaultChecked={currentEvent?.mostrar_asistentes ?? currentRule?.mostrar_asistentes ?? false} />
                 Mostrar a los alumnos cuántos asisten
               </label>
             </div>

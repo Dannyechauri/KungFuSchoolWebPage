@@ -108,6 +108,40 @@ describe('TodayPage', () => {
     expect(screen.getByRole('button', { name: 'No puedo ir' })).toBeTruthy()
   })
 
+  it('si lo próximo a lo que vas es un curso especial de varios días, lo destaca antes que la clase más cercana', async () => {
+    const special = { tipo_curso: 'CURSO_ESPECIAL' as const, id_horario_recurrente: null, curso_nombre: 'Taller de sable', id_curso: 9 }
+    mockApi([
+      event(1, 1, { id_instructor: 3, curso_nombre: 'Clase de otra' }),
+      event(2, 2, { ...special, id_instructor: 3, mi_participacion: { rol: 'ALUMNO', serie: false } }),
+      event(3, 3, { ...special, id_instructor: 3 }),
+    ])
+    const user = userEvent.setup()
+    renderToday(instructor)
+    expect(await screen.findByText(/Tu curso especial/u)).toBeTruthy()
+    expect(screen.getByText('Clase de otra').closest('li')).toBeTruthy()
+    // Lo da otra persona: puede ver su detalle, pero no se le ofrece editarlo.
+    await user.click(screen.getByRole('button', { name: 'Ver Clase de otra' }))
+    expect(screen.getByRole('heading', { name: 'Clase de otra' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Editar en el calendario' })).toBeNull()
+  })
+
+  it('no destaca ni ofrece apuntarse a una clase que no puede ver completa', async () => {
+    const hidden = { restringida: true, instructor_nombre: null, id_instructor: null, sala_nombre: null, asistentes: null } as unknown as Partial<CalendarEvent>
+    mockApi([event(1, 1, { ...hidden, curso_nombre: 'Clase reservada' }), event(2, 2, { curso_nombre: 'Clase abierta' })])
+    renderToday(student)
+    expect((await screen.findByRole('button', { name: 'Ver Clase abierta' })).closest('li')).toBeNull()
+    // La reservada sigue en la lista, para saber que ese horario está ocupado.
+    expect(screen.getByText('Clase reservada').closest('li')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Apuntarme/u })).toHaveLength(1)
+    cleanup()
+
+    mockApi([event(1, 1, { ...hidden, curso_nombre: 'Clase reservada' })])
+    renderToday(student)
+    expect(await screen.findByText('Clase reservada')).toBeTruthy()
+    expect(screen.queryByText(/No hay clases en los próximos/u)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Apuntarme/u })).toBeNull()
+  })
+
   it('con apuntarse oculto (v1) solo se ven las clases: sin «Apuntarme», «No puedo ir», plazas ni contadores', async () => {
     features.participation = false
     mockApi([event(1, 0), event(2, 1, { mi_participacion: { rol: 'ALUMNO', serie: false } })])
@@ -271,10 +305,11 @@ describe('TodayPage', () => {
     await waitFor(() => expect(deletes().map(([url]) => String(url))).toEqual(['/api/calendar/events/1/participation?scope=occurrence']))
   })
 
-  it('al apuntarse a una clase de la lista, no salta a la tarjeta grande ni desaparece', async () => {
+  it('al apuntarse o desapuntarse, la tarjeta grande se actualiza sola', async () => {
     let joined = false
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST') { joined = true; return json({ joined: [2], skipped: [] }) }
+      if (init?.method === 'DELETE') { joined = false; return json({}) }
       if (url.startsWith('/api/calendar/events?')) return json([event(1, 0), event(2, 1, joined ? { mi_participacion: { rol: 'ALUMNO', serie: false } } : { id_horario_recurrente: null })])
       if (url === '/api/calendar/event-notifications') return json({ requests: [], responses: [] })
       return json([])
@@ -285,9 +320,12 @@ describe('TodayPage', () => {
     const rows = await screen.findAllByRole('button', { name: 'Apuntarme' })
     await user.click(rows.at(-1)!)
     await user.click(screen.getByRole('button', { name: 'Sí, me apunto' }))
-    await waitFor(() => expect(screen.getByText('✓ Vas')).toBeTruthy())
-    // La grande sigue siendo la de hoy, y la de mañana sigue en la lista, ahora con «✓ Vas».
-    expect(screen.getByText(/Próxima clase · hoy/u)).toBeTruthy()
-    expect(screen.getByText('Clase 2')).toBeTruthy()
+    // La grande pasa a ser la de mañana, a la que va; la de hoy baja a la lista.
+    expect(await screen.findByText(/Tu próxima clase · mañana/u)).toBeTruthy()
+    expect(screen.getByText('Clase 1').closest('li')).toBeTruthy()
+    // Y al decir que no va, vuelve la de hoy.
+    await user.click(screen.getByRole('button', { name: 'No puedo ir' }))
+    await user.click(screen.getByRole('button', { name: 'No voy' }))
+    expect(await screen.findByText(/Próxima clase · hoy/u)).toBeTruthy()
   })
 })

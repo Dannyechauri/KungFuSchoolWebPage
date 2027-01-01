@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { apiRequest, onUnauthorized } from '../../api/client'
+import { apiRequest, ApiRequestError, onUnauthorized } from '../../api/client'
 import { AuthContext, type AuthUser } from './authContext'
 import { canUseWeb } from './permissions'
 import { isInstalledApp } from './accountLinks'
@@ -7,6 +7,10 @@ import { isInstalledApp } from './accountLinks'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
+  // Sin conexión no se sabe si hay sesión: se dice y se reintenta, en vez de mandar a la pantalla de entrar.
+  const [connectionLost, setConnectionLost] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const retryConnection = useCallback(() => setAttempt((count) => count + 1), [])
 
   // Si el backend da la sesión por caducada en cualquier pantalla, se vuelve al login.
   useEffect(() => onUnauthorized(() => setUser(null)), [])
@@ -17,6 +21,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void apiRequest<AuthUser>('/api/auth/me')
       .then((currentUser) => {
         if (!active) return
+        setConnectionLost(false)
+        setIsCheckingSession(false)
         if (canUseWeb(currentUser.role)) {
           setUser(currentUser)
           return
@@ -24,17 +30,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
         void apiRequest('/api/auth/logout', { method: 'DELETE' }).catch(() => undefined)
       })
-      .catch(() => {
-        if (active) setUser(null)
-      })
-      .finally(() => {
-        if (active) setIsCheckingSession(false)
+      .catch((error: unknown) => {
+        if (!active) return
+        const unreachable = !(error instanceof ApiRequestError) || error.status === 0 || (error.status >= 502 && error.status <= 504)
+        setConnectionLost(unreachable)
+        setIsCheckingSession(unreachable)
+        if (!unreachable) setUser(null)
       })
 
     return () => {
       active = false
     }
-  }, [])
+  }, [attempt])
 
   const login = useCallback(async (email: string, password: string) => {
     const currentUser = await apiRequest<AuthUser>('/api/auth/login', {
@@ -61,5 +68,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  return <AuthContext.Provider value={{ user, isCheckingSession, login, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, isCheckingSession, connectionLost, retryConnection, login, logout }}>{children}</AuthContext.Provider>
 }

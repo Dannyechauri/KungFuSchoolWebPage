@@ -9,6 +9,25 @@ afterEach(() => {
 })
 
 describe('PasswordChangeForm', () => {
+  it('muestra cada contraseña independientemente', async () => {
+    const user = userEvent.setup()
+    render(<PasswordChangeForm />)
+    await user.click(screen.getByText('Cambiar contraseña'))
+    const current = screen.getByLabelText('Contraseña actual') as HTMLInputElement
+    const next = screen.getByLabelText('Nueva contraseña') as HTMLInputElement
+    const confirmation = screen.getByLabelText('Confirmar nueva contraseña') as HTMLInputElement
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar nueva contraseña' }))
+    expect(current.type).toBe('password')
+    expect(next.type).toBe('text')
+    expect(confirmation.type).toBe('password')
+    await user.click(screen.getByRole('button', { name: 'Mostrar confirmación de contraseña' }))
+    expect(confirmation.type).toBe('text')
+    await user.click(screen.getByRole('button', { name: 'Ocultar nueva contraseña' }))
+    expect(next.type).toBe('password')
+    expect(confirmation.type).toBe('text')
+  })
+
   it('exige que la nueva contraseña coincida con la confirmación', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

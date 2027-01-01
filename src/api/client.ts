@@ -1,3 +1,5 @@
+import { noteAnswer, noteFailure } from './connection'
+
 const apiUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/u, '')
 
 /** Tiempo máximo de espera de una petición antes de dar el error de servidor sin respuesta. */
@@ -52,12 +54,17 @@ export async function apiRequest<Response>(path: string, options: RequestInit = 
     })
   } catch (error) {
     if (callerSignal?.aborted) throw error
+    noteFailure()
     if (timedOut) throw new ApiRequestError('El servidor no responde. Inténtalo de nuevo en unos segundos.', 0)
     throw new ApiRequestError('No se pudo conectar con el servidor. Revisa la conexión e inténtalo de nuevo.', 0)
   } finally {
     clearTimeout(timer)
     callerSignal?.removeEventListener('abort', abortFromCaller)
   }
+
+  // 502–504: el servidor intermedio contesta, pero la escuela no (p. ej. mientras se actualiza).
+  if (response.status >= 502 && response.status <= 504) noteFailure()
+  else noteAnswer()
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)

@@ -38,7 +38,8 @@ function installApi(
     if (impactMatch) {
       const hasAssignments = [...(rows.cursos_agendados ?? []), ...(rows.horarios_recurrentes ?? [])]
         .some((row) => String(row.id_instructor) === impactMatch[1])
-      return jsonResponse({ hasAssignments })
+      // Como el backend: tener clases u horarios propios es historial (no se puede borrar).
+      return jsonResponse({ hasAssignments, hasClassHistory: hasAssignments })
     }
     const commentsMatch = /\/api\/database\/students\/(\d+)\/comments(?:\/(\d+))?$/u.exec(url)
     if (commentsMatch) {
@@ -166,7 +167,7 @@ afterEach(() => {
 })
 
 describe('gestión amigable de datos', () => {
-  it('avisa antes de eliminar un instructor con cursos y respeta la cancelación', async () => {
+  it('avisa de que las clases de un instructor borrado quedan sin instructor y respeta la cancelación', async () => {
     const writes = installApi(
       ['instructores'],
       { instructores: [textColumn('id_instructor', true), textColumn('nombre')] },
@@ -179,7 +180,7 @@ describe('gestión amigable de datos', () => {
     await user.click(await screen.findByRole('button', { name: 'Instructores' }))
     await user.click(await screen.findByRole('button', { name: 'Eliminar Chen Wei' }))
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Se eliminarán sus sesiones y horarios'))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('se quedarán sin instructor'))
     expect(writes).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Eliminar Chen Wei' }))
     await waitFor(() => expect(writes).toContainEqual(expect.objectContaining({ table: 'instructores', method: 'DELETE', id: '12' })))
@@ -273,7 +274,10 @@ describe('gestión amigable de datos', () => {
     await user.click(addButton)
     expect(screen.getByRole('heading', { name: 'Nuevo registro' })).toBeTruthy()
     expect(screen.getByLabelText('Correo electrónico')).toBeTruthy()
-    expect(screen.getByLabelText('Contraseña inicial (mín. 8 caracteres)')).toBeTruthy()
+    const password = screen.getByLabelText('Contraseña inicial (mín. 8 caracteres)') as HTMLInputElement
+    expect(password.type).toBe('password')
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña inicial' }))
+    expect(password.type).toBe('text')
   })
 
   it('ofrece opciones legibles al elegir el tipo de curso y envía el valor esperado', async () => {
@@ -436,8 +440,8 @@ describe('gestión amigable de datos', () => {
           { id_alumno: 7, id_forma: 1, fecha_aprendida: '2025-03-01' },
           { id_alumno: 7, id_forma: 2, fecha_aprendida: '2025-02-01' },
         ],
-        alumno_forma_progreso: [{ id_alumno: 7, id_forma: 3, porcentaje: 65, fecha_actualizacion: '2025-03-04' }],
-        grado_forma: [{ id_grado: 4, id_forma: 1, es_opcional: false }, { id_grado: 4, id_forma: 2, es_opcional: true }],
+        alumno_forma_progreso: [{ id_alumno: 7, id_forma: 3, porcentaje: 65, fecha_actualizacion: '2025-03-04', opcional: true }],
+        grado_forma: [{ id_grado: 4, id_forma: 1, es_opcional: false }, { id_grado: 4, id_forma: 2, es_opcional: false }],
         formas: [
           { id_forma: 1, id_estilo: 9, nombre: 'Forma Base' },
           { id_forma: 2, id_estilo: 9, nombre: 'Forma Avanzada' },
@@ -610,8 +614,8 @@ describe('gestión amigable de datos', () => {
     await waitFor(() => expect(screen.queryByText('Revisar postura la próxima semana.')).toBeNull())
   })
 
-  it('permite al instructor quitar una forma conocida de la ficha del alumno', async () => {
-    const writes = installApi(
+  it('el instructor ve lo que sabe el alumno, pero no lo quita: eso es solo del admin', async () => {
+    installApi(
       ['alumnos', 'grados', 'formas', 'estilos', 'alumno_forma', 'grado_forma'],
       {
         alumnos: [
@@ -636,16 +640,11 @@ describe('gestión amigable de datos', () => {
     renderAdminPage('INSTRUCTOR')
 
     await user.click(await screen.findByRole('button', { name: 'Ver ficha Ana Sol' }))
-    await user.click(await screen.findByRole('button', { name: 'Quitar como sabida: Forma Base' }))
-
-    expect(writes).toContainEqual(expect.objectContaining({
-      table: 'alumno_forma',
-      method: 'DELETE',
-      id: '7,1',
-    }))
+    expect((await screen.findAllByText('Forma Base')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Quitar como sabida/u })).toBeNull()
   })
 
-  it('permite configurar formas obligatorias y opcionales dentro de un grado', async () => {
+  it('permite configurar las formas obligatorias de un grado, sin opcionales', async () => {
     const writes = installApi(
       ['grados', 'formas', 'estilos', 'grado_forma'],
       {
@@ -664,9 +663,7 @@ describe('gestión amigable de datos', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Editar Cinta Verde' }))
     expect(await screen.findByRole('heading', { name: 'Formas de este grado' })).toBeTruthy()
-    const optionalCheckbox = screen.getAllByRole('checkbox', { name: 'Opcional' })[0]!
-    await user.click(optionalCheckbox)
-    expect(writes).toContainEqual(expect.objectContaining({ table: 'grado_forma', method: 'PUT', payload: { es_opcional: true } }))
+    expect(screen.queryByRole('checkbox', { name: 'Opcional' })).toBeNull()
 
     expect(await screen.findByLabelText('Añadir forma al grado')).toBeTruthy()
     await user.selectOptions(screen.getByLabelText('Añadir forma al grado'), '2')

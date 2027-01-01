@@ -1,0 +1,21 @@
+/* Bagua y gotas: van dentro de index.html (vite.config.ts) para que se vean desde el primer instante, antes de
+   que cargue el resto, al cambiar de idioma. */
+.mo-loader { --mo-ink: var(--color-ink, #251915); --mo-red: var(--color-red, #9b1f22); --mo-gold: var(--color-gold, #c99a3a); --mo-paper: var(--color-paper, #fffaf2); display: block; width: 100%; height: 100%; overflow: visible; }
+.mo-loader * { transform-origin: 0 0; }
+
+/* En oscuro, el borde de la tela se aclara para que el cinturón negro no se pierda. */
+:root[data-theme='dark'] .mo-loader { --mo-edge: #c4ae9b; }
+
+/* Bagua: los trigramas se encienden en rueda y el taiji gira despacio. */
+.mo-tri { stroke: var(--mo-ink); opacity: 0.16; animation: mo-tri 1.6s linear infinite; animation-delay: calc(var(--i) * 0.2s - 1.6s); }
+@keyframes mo-tri { 0% { opacity: 1; stroke: var(--mo-red); } 45% { opacity: 0.45; } 90%, 100% { opacity: 0.16; } }
+.mo-taiji { animation: mo-turn 4.8s linear infinite; }
+@keyframes mo-turn { to { transform: rotate(1turn); } }
+
+/* Las tres gotas de tinta, iguales bajo todos los dibujos. Con el aviso de que no hay red, no salen. */
+.mo-dots { display: block; width: 52px; height: 14px; fill: var(--color-red, #9b1f22); }
+.mo-dots path { opacity: 0.2; animation: mo-dot 1.05s ease-in-out infinite; }
+.mo-dots path:nth-child(2) { animation-delay: 0.18s; }
+.mo-dots path:nth-child(3) { animation-delay: 0.36s; }
+@keyframes mo-dot { 0%, 70%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+[data-wait='down'] .mo-dots { display: none; }

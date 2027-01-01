@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
+import { defineConfig, type Plugin } from 'vite'
+import { loaderMarkup, loadingDots } from './src/motion/motion.ts'
 
 // En `vite preview` (Railway) el backend no está en 127.0.0.1:8080, así que el
 // destino del proxy /api se configura con API_PROXY_TARGET.
@@ -15,11 +17,24 @@ const previewAllowedHosts = [
   ...(process.env.PREVIEW_ALLOWED_HOSTS ?? '').split(','),
 ].map((host) => host?.trim()).filter((host): host is string => Boolean(host))
 
+// La pantalla de carga del cambio de idioma se ve antes de que arranque la app: index.html lleva dentro el
+// mismo bagua, las mismas gotas y sus estilos, sin copiarlos a mano.
+const firstPaint: Plugin = {
+  name: 'wushu-first-paint',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => html
+      .replace('/*first-paint.css*/', () => readFileSync(new URL('./src/motion/first-paint.css', import.meta.url), 'utf8'))
+      .replace('<!--bagua-->', () => loaderMarkup('bagua'))
+      .replace('<!--gotas-->', () => loadingDots),
+  },
+}
+
 // En el modo demo (npm run build:demo) las rutas son relativas para publicarla en cualquier
 // carpeta de un alojamiento estático (p. ej. GitHub Pages).
 export default defineConfig(({ mode }) => ({
   base: mode === 'demo' ? './' : '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [firstPaint, react(), tailwindcss()],
   server: {
     host: '127.0.0.1',
     port: 8000,
